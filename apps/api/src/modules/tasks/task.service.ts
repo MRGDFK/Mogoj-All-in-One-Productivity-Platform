@@ -148,7 +148,15 @@ export async function updateTask(userId: string, id: string, input: UpdateTaskIn
     ...(needsAreaResolution && { areaId }),
   };
 
-  const task = await prisma.task.update({ where: { id }, data });
+  let task;
+  if (input.ifUpdatedAt) {
+    // One conditional write, so a concurrent edit can't slip in between check and update.
+    const { count } = await prisma.task.updateMany({ where: { id, userId, updatedAt: input.ifUpdatedAt }, data });
+    if (count === 0) throw ApiError.conflict("This task was changed elsewhere");
+    task = await prisma.task.findUniqueOrThrow({ where: { id } });
+  } else {
+    task = await prisma.task.update({ where: { id }, data });
+  }
 
   let action: "updated" | "completed" | "moved" = "updated";
   if (input.status === "done" && existing.status !== "done") action = "completed";

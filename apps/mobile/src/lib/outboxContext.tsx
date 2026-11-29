@@ -1,0 +1,216 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
+import NetInfo from "@react-native-community/netinfo";
+import Storage from "expo-sqlite/kv-store";
+import * as Crypto from "expo-crypto";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InboxItem, ProcessInboxItemInput, Task } from "@mogoj/shared";
+import { useSession } from "./session";
+import { ApiRequestError } from "./apiClient";
+import { clearOfflineCache, withOfflineCache } from "./cache";
+import type { Capture } from "./capture";
+import {
+  applyRebases,
+  discardOp,
+  flushQueue,
+  mergeInbox,
+  newCaptureOp,
+  newProcessOp,
+  newTaskPatchOp,
+  rebaseOp,
+  type ItemRef,
+  type Op,
+  type TaskPatch,
+} from "./outbox";
+
+const OUTBOX_KEY = "mogoj.outbox";
+
+interface Outbox {
+  queue: Op[];
+  /** Device has a network connection (NetInfo); false shows the offline marker. */
+  online: boolean;
+  capture(capture: Capture): void;
+  process(ref: ItemRef, title: string, input: ProcessInboxItemInput): void;
+  /** `task` is the server version (its updatedAt is the version the edit is based on). */
+  editTask(task: Task, patch: TaskPatch): void;
+  /** Conflict → "keep mine": re-send the failed edit on top of the server's current version. */
+  keepMine(id: string, serverUpdatedAt: string): void;
+  retry(id: string): void;
+  discard(id: string): void;
+  flush(): Promise<void>;
+  /** Drops queued work and cached lists (sign-out). */
+  clear(): Promise<void>;
+}
+
+const OutboxContext = createContext<Outbox | null>(null);
+
+export function OutboxProvider({ children }: { children: ReactNode }) {
+  const { api, status } = useSession();
+  const queryClient = useQueryClient();
+  const [queue, setQueue] = useState<Op[]>([]);
+  const [online, setOnline] = useState(true);
+  const queueRef = useRef<Op[]>([]);
+  const loaded = useRef(false);
+  const flushing = useRef<Promise<void> | null>(null);
+  const writes = useRef<Promise<unknown>>(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Synchronous in-memory update, persisted in order.
+  const update = useCallback((fn: (q: Op[]) => Op[]) => {
+    const next = fn(queueRef.current);
+    queueRef.current = next;
+    setQueue(next);
+    writes.current = writes.current.then(() => Storage.setItem(OUTBOX_KEY, JSON.stringify(next)));
+  }, []);
+
+  const send = useCallback(
+    async (op: Op): Promise<string | void> => {
+      if (op.kind === "capture") return (await api.request<InboxItem>("POST", "/inbox", op.input)).id;
+      if (op.kind === "taskPatch") {
+        const body = { ...op.patch, ifUpdatedAt: op.baseUpdatedAt };
+        return (await api.request<Task>("PATCH", `/tasks/${op.taskId}`, body)).updatedAt;
+      }
+      let itemId = op.ref.itemId;
+      if (!itemId) {
+        // The capture synced in an earlier flush: find its server id by clientId.
+        const all = await api.request<InboxItem[]>("GET", "/inbox");
+        itemId = all.find((i) => i.clientId === op.ref.clientId)?.id;
+        if (!itemId) throw new ApiRequestError(404, "This capture isn't on the server");
+      }
+      await api.request("POST", `/inbox/${itemId}/process`, op.input);
+    },
+    [api],
+  );
+
+  const flush = useCallback((): Promise<void> => {
+    if (!loaded.current || status !== "signedIn") return Promise.resolve();
+    flushing.current ??= (async () => {
+      const snapshot = queueRef.current;
+      const result = await flushQueue(snapshot, send, Date.now());
+      // Refetch first so a synced row never blinks out between leaving the queue and the list updating.
+      // A conflicted edit also refetches, so "keep mine / use theirs" sees the latest server version.
+      const conflicted = result.queue.some((o) => o.kind === "taskPatch" && o.failed);
+      if (result.sent.length || conflicted) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["inbox"] }),
+          queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+          queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        ]);
+      }
+      // Merge into the live queue: ops added or discarded during the flush are kept as they are.
+      const inSnapshot = new Set(snapshot.map((o) => o.id));
+      const updated = new Map(result.queue.map((o) => [o.id, o]));
+      update((current) =>
+        applyRebases(
+          current.filter((o) => !inSnapshot.has(o.id) || updated.has(o.id)).map((o) => updated.get(o.id) ?? o),
+          result.rebases,
+        ),
+      );
+      scheduleRetry();
+    })().finally(() => {
+      flushing.current = null;
+    });
+    return flushing.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [send, status, queryClient, update]);
+
+  // Wake up when the earliest backed-off op is due.
+  function scheduleRetry() {
+    if (timer.current) clearTimeout(timer.current);
+    const due = queueRef.current.filter((o) => !o.failed).map((o) => o.nextAttemptAt);
+    if (!due.length) return;
+    timer.current = setTimeout(() => void flush(), Math.max(0, Math.min(...due) - Date.now()));
+  }
+
+  useEffect(() => {
+    Storage.getItem(OUTBOX_KEY).then((raw) => {
+      const saved = raw ? (JSON.parse(raw) as Op[]) : [];
+      // Queues saved by Milestone 2 have no `kind` on captures.
+      const migrated = saved.map((o) => ({ ...o, kind: o.kind ?? "capture" }) as Op);
+      queueRef.current = migrated;
+      setQueue(migrated);
+      loaded.current = true;
+      void flush();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (status === "signedIn") void flush();
+    const net = NetInfo.addEventListener((s) => {
+      setOnline(s.isConnected !== false); // null = not known yet: don't claim offline
+      if (s.isConnected) void flush();
+    });
+    const app = AppState.addEventListener("change", (s) => {
+      if (s === "active") void flush();
+    });
+    return () => {
+      net();
+      app.remove();
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [status, flush]);
+
+  const value: Outbox = {
+    queue,
+    online,
+    capture({ title, type, body }) {
+      const op = newCaptureOp(title, Crypto.randomUUID(), Date.now(), { type, ...(body && { body }) });
+      update((q) => [...q, op]);
+      void flush();
+    },
+    process(ref, title, input) {
+      const op = newProcessOp(ref, title, input, Crypto.randomUUID(), Date.now());
+      update((q) => [...q, op]);
+      void flush();
+    },
+    editTask(task, patch) {
+      const op = newTaskPatchOp(task, patch, Crypto.randomUUID(), Date.now());
+      update((q) => [...q, op]);
+      void flush();
+    },
+    keepMine(id, serverUpdatedAt) {
+      update((q) => rebaseOp(q, id, serverUpdatedAt, Date.now()));
+      void flush();
+    },
+    retry(id) {
+      update((q) =>
+        q.map((o) => (o.id === id ? { ...o, failed: undefined, error: undefined, attempts: 0, nextAttemptAt: Date.now() } : o)),
+      );
+      void flush();
+    },
+    discard(id) {
+      update((q) => discardOp(q, id));
+    },
+    flush,
+    async clear() {
+      update(() => []);
+      await writes.current;
+      await clearOfflineCache();
+    },
+  };
+
+  return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>;
+}
+
+/**
+ * The inbox as the phone shows it: unprocessed server items plus unsynced captures, minus items
+ * processed offline. One cached query shared by the Inbox tab and the tab-bar badge.
+ */
+export function useInboxRows() {
+  const { api, status } = useSession();
+  const { queue } = useOutbox();
+  const query = useQuery({
+    queryKey: ["inbox", "captured"],
+    enabled: status === "signedIn",
+    // Offline: show the last list we saw.
+    queryFn: () => withOfflineCache("mogoj.inboxCache", () => api.request<InboxItem[]>("GET", "/inbox?status=captured")),
+  });
+  return { query, rows: mergeInbox(query.data ?? [], queue) };
+}
+
+export function useOutbox(): Outbox {
+  const o = useContext(OutboxContext);
+  if (!o) throw new Error("useOutbox must be used inside OutboxProvider");
+  return o;
+}

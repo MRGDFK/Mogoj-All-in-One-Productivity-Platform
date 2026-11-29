@@ -1,0 +1,184 @@
+import { useEffect, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import type { Task } from "@mogoj/shared";
+import { useOutbox } from "../lib/outboxContext";
+import { dayKey, deadlineLabel, dueDateForDay, localDayKey } from "../lib/deadline";
+import type { TaskPatch, TaskRow } from "../lib/outbox";
+import { colors, radius, space } from "../lib/theme";
+import { Button, Chip, styles as ui } from "./ui";
+import { Sheet } from "./Sheet";
+
+export const STATUSES: { value: Task["status"]; label: string }[] = [
+  { value: "todo", label: "To do" },
+  { value: "in_progress", label: "In progress" },
+  { value: "in_review", label: "In review" },
+  { value: "done", label: "Done" },
+];
+
+export const PRIORITIES: { value: Task["priority"]; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+  { value: "critical", label: "Critical" },
+];
+
+// A yyyy-MM-dd key as a local Date, for the picker.
+const keyToLocalDate = (key: string) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
+};
+
+/** Edits a task. `row.task` is what the phone shows (pending edits applied); `serverTask` is the version edits are based on. */
+export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; serverTask?: Task; onClose: () => void }) {
+  const outbox = useOutbox();
+  // Keep the last task while the sheet slides away.
+  const [shown, setShown] = useState<Task | undefined>(row?.task);
+  const [base, setBase] = useState<Task | undefined>(serverTask);
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<Task["status"]>("todo");
+  const [priority, setPriority] = useState<Task["priority"]>("medium");
+  const [dueKey, setDueKey] = useState<string | null>(null);
+  const [iosPicker, setIosPicker] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = row?.task;
+    if (!t) return;
+    setShown(t);
+    setBase(serverTask);
+    setTitle(t.title);
+    setStatus(t.status);
+    setPriority(t.priority);
+    setDueKey(t.dueDate ? dayKey(t.dueDate) : null);
+    setIosPicker(false);
+    setError(null);
+  }, [row, serverTask]);
+
+  function pickDate() {
+    const value = dueKey ? keyToLocalDate(dueKey) : new Date();
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        value,
+        mode: "date",
+        onChange: (event, date) => {
+          if (event.type === "set" && date) setDueKey(localDayKey(date));
+        },
+      });
+    } else {
+      setIosPicker((v) => !v);
+    }
+  }
+
+  function save() {
+    if (!shown || !base) return onClose();
+    const trimmed = title.trim();
+    if (!trimmed) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      return setError("A task needs a title");
+    }
+    const patch: TaskPatch = {};
+    if (trimmed !== shown.title) patch.title = trimmed;
+    if (status !== shown.status) patch.status = status;
+    if (priority !== shown.priority) patch.priority = priority;
+    const shownKey = shown.dueDate ? dayKey(shown.dueDate) : null;
+    if (dueKey !== shownKey) patch.dueDate = dueKey ? dueDateForDay(dueKey) : null;
+    if (Object.keys(patch).length) {
+      outbox.editTask(base, patch);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    onClose();
+  }
+
+  const due = dueKey ? deadlineLabel(dueDateForDay(dueKey)) : null;
+  const dueText = dueKey
+    ? `${keyToLocalDate(dueKey).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${due?.label}`
+    : "No due date";
+
+  return (
+    <Sheet visible={!!row} onClose={onClose}>
+      <TextInput
+        style={[ui.input, s.title]}
+        value={title}
+        onChangeText={(t) => {
+          setTitle(t);
+          setError(null);
+        }}
+        maxLength={300}
+        multiline
+        accessibilityLabel="Task title"
+      />
+
+      <Text style={ui.section}>STATUS</Text>
+      <View style={s.row}>
+        {STATUSES.map((o) => (
+          <Chip key={o.value} label={o.label} selected={status === o.value} onPress={() => setStatus(o.value)} />
+        ))}
+      </View>
+
+      <Text style={ui.section}>PRIORITY</Text>
+      <View style={s.row}>
+        {PRIORITIES.map((o) => (
+          <Chip key={o.value} label={o.label} dot={colors.prio[o.value]} selected={priority === o.value} onPress={() => setPriority(o.value)} />
+        ))}
+      </View>
+
+      <Text style={ui.section}>DUE DATE</Text>
+      <View style={[s.row, { alignItems: "center" }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change due date"
+          onPress={pickDate}
+          style={({ pressed }) => [s.date, pressed && { backgroundColor: colors.cardPressed }]}
+        >
+          <Ionicons name="calendar-outline" size={16} color={due?.tone === "overdue" ? colors.destructive : colors.foreground} />
+          <Text style={[s.dateText, due?.tone === "overdue" && { color: colors.destructive }]}>{dueText}</Text>
+        </Pressable>
+        {dueKey ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear due date" onPress={() => setDueKey(null)} style={s.clear}>
+            <Ionicons name="close" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {iosPicker ? (
+        <DateTimePicker
+          value={dueKey ? keyToLocalDate(dueKey) : new Date()}
+          mode="date"
+          display="inline"
+          themeVariant="dark"
+          onChange={(_, date) => date && setDueKey(localDayKey(date))}
+        />
+      ) : null}
+
+      {error ? <Text style={ui.error}>{error}</Text> : null}
+      <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.sm }}>
+        <View style={{ flex: 1 }}>
+          <Button label="Cancel" tone="plain" onPress={onClose} />
+        </View>
+        <View style={{ flex: 2 }}>
+          <Button label="Save" onPress={save} />
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
+const s = StyleSheet.create({
+  title: { fontSize: 18, fontWeight: "600", paddingVertical: space.sm, marginBottom: space.sm },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginBottom: space.sm },
+  date: {
+    minHeight: 40,
+    paddingHorizontal: space.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderColor: colors.border,
+    borderWidth: 1,
+  },
+  dateText: { color: colors.foreground, fontSize: 15 },
+  clear: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+});

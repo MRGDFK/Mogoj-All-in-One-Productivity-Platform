@@ -49,17 +49,25 @@ export const updateTaskSchema = z.object({
   priority: z
     .enum([Priority.LOW, Priority.MEDIUM, Priority.HIGH, Priority.CRITICAL])
     .optional(),
+  // "" means no change; null clears the date (coerce would turn null into 1970).
   dueDate: z.preprocess(
-    (val) => (val === "" || val === null ? undefined : val),
-    z.coerce.date().optional().nullable()
+    (val) => (val === "" ? undefined : val),
+    z.union([z.null(), z.coerce.date()]).optional()
   ),
   startDate: z.preprocess(
-    (val) => (val === "" || val === null ? undefined : val),
-    z.coerce.date().optional().nullable()
+    (val) => (val === "" ? undefined : val),
+    z.union([z.null(), z.coerce.date()]).optional()
   ),
   tags: z.array(tagSchema).max(20).optional(),
   isRecurring: z.boolean().optional(),
   order: z.number().optional(),
+  // Optimistic concurrency (mobile offline edits): only update if the task is
+  // still at this version, otherwise 409. The web never sends it.
+  ifUpdatedAt: z
+    .string()
+    .datetime({ offset: true })
+    .transform((s) => new Date(s))
+    .optional(),
 });
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 

@@ -1,0 +1,76 @@
+import { Easing } from "react-native-reanimated";
+import type { ViewStyle } from "react-native";
+
+// "Frosted graphite", ported from apps/web/app/globals.css.
+export const colors = {
+  background: "#0a0b0e",
+  backgroundTop: "#12141b",
+  foreground: "#ececef",
+  muted: "#8b8f99",
+  card: "rgba(255,255,255,0.035)",
+  cardPressed: "rgba(255,255,255,0.07)",
+  well: "rgba(0,0,0,0.4)",
+  border: "rgba(255,255,255,0.10)",
+  hairline: "rgba(255,255,255,0.08)",
+  highlight: "rgba(255,255,255,0.09)",
+  overlay: "#181b22",
+  brand: "#7c9cff",
+  brandSoft: "rgba(124,156,255,0.15)",
+  destructive: "#e5484d",
+  prio: {
+    low: "#3fb27f",
+    medium: "#d9a13b",
+    high: "#ec7a3c",
+    critical: "#e5484d",
+  },
+} as const;
+
+/**
+ * The web's surface recipes (globals.css `glass`, `glass-overlay`, `glass-frost`, card rows).
+ * Floating surfaces (overlay, frost) are solid: on Android the web's 98% still let page text ghost
+ * through (seen on device), so they use the web's own no-blur fallback colours. The glass look
+ * comes from the edge, inner highlight and glow.
+ */
+export const surfaces = {
+  card: {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    borderWidth: 1,
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), 0 10px 30px rgba(0,0,0,0.25)",
+  },
+  glass: {
+    backgroundColor: "rgba(20,22,27,0.58)",
+    borderColor: colors.hairline,
+    borderWidth: 1,
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), 0 8px 32px rgba(0,0,0,0.35)",
+  },
+  overlay: {
+    backgroundColor: colors.overlay,
+    borderColor: "rgba(255,255,255,0.12)",
+    borderWidth: 1,
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.1), 0 24px 64px rgba(0,0,0,0.5), 0 0 80px -12px rgba(124,156,255,0.4)",
+  },
+  frost: {
+    backgroundColor: "#14161b",
+    borderColor: colors.hairline,
+    borderWidth: 1,
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), 0 8px 32px rgba(0,0,0,0.45)",
+  },
+  well: {
+    backgroundColor: colors.well,
+    borderColor: colors.border,
+    borderWidth: 1,
+    boxShadow: "inset 0 1px 2px rgba(0,0,0,0.4)",
+  },
+} satisfies Record<string, ViewStyle>;
+
+/** --ease-soft and --dur-fast/base/slow. */
+export const motion = {
+  fast: 120,
+  base: 200,
+  slow: 320,
+  ease: Easing.bezier(0.22, 1, 0.36, 1),
+} as const;
+
+export const radius = { sm: 12, md: 16, lg: 24, pill: 999 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;

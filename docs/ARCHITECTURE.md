@@ -70,6 +70,12 @@ apps/
     lib/                        # api client, utils, colors, entityName, priorityBreath, tiptap, deadline,
                                 #   shortcut, calendarGrid, timeline, kanbanColors, areaMetrics, quickAddTarget (pure logic + tests)
     store/useUIStore.ts         # ephemeral UI state (Zustand)
+  mobile/                       # Expo SDK 58 app (Expo Router), Android first, runs in Expo Go
+    src/app/                    # routes: login, (tabs)/{inbox,tasks,projects,more}; custom floating tab bar with the + (Quick Capture)
+    src/lib/                    # apiClient, session (SecureStore), outbox (offline queue: capture/process/task edits, tested),
+                                #   capture, deadline, projects, cache, theme (web glass recipes + --ease-soft/--dur-* motion)
+    src/components/             # ui (glass Card/PressableCard touch spotlight/Chip/Button/Screen), Sheet (spring + drag-to-close),
+                                #   TabBar, QuickCapture, ProcessSheet, TaskSheet, TaskItem
 packages/
   shared/src/{schemas,types,constants}
 docs/ARCHITECTURE.md            # this file
@@ -269,7 +275,7 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `refr
 | auth | `POST /register` · `POST /login` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` |
 | areas | `GET /` · `POST /` · `GET /:id` · `GET /:id/dashboard` · `PATCH /:id` · `DELETE /:id` |
 | projects | `GET /` · `POST /` · `GET /:id` · `GET /:id/kanban` · `PATCH /:id` · `DELETE /:id` |
-| tasks | `GET /` · `POST /` · `GET /:id` · `PATCH /:id` · `DELETE /:id` · `GET /:id/subtasks` · `POST /:id/subtasks` · `POST /:id/worklogs` |
+| tasks | `GET /` (optional `updatedSince`) · `POST /` · `GET /:id` · `PATCH /:id` (optional `ifUpdatedAt`: 409 if the task changed since that version; `dueDate`/`startDate: null` clears) · `DELETE /:id` · `GET /:id/subtasks` · `POST /:id/subtasks` · `POST /:id/worklogs` |
 | resources | `GET /` · `POST /` · `POST /upload-url` · `GET /:id` · `PATCH /:id` · `DELETE /:id` |
 | notes | `GET /` · `POST /` · `GET /:id` · `PATCH /:id` · `DELETE /:id` |
 | inbox | `GET /` · `POST /` · `PATCH /:id` · `DELETE /:id` · `POST /:id/process` |
@@ -281,16 +287,19 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `refr
 **Environment**
 - `apps/api/.env`: `DATABASE_URL` (port 5433), `PORT=4000`, `NODE_ENV`, `WEB_ORIGIN=http://localhost:3000`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CSRF_SECRET`, and five `R2_*` values (validated at startup by `src/config/env.ts`).
 - `apps/web/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1`.
+- `apps/mobile/.env.local` (optional): `EXPO_PUBLIC_API_URL=http://<Mac LAN IP>:4000/api/v1`. Unset means production.
 
 **Running**
 - `make dev`: starts Postgres in Docker (detached), then streams web (:3000) and api (:4000) logs together. Ctrl+C stops both apps; Postgres keeps running.
 - First run: `pnpm db:migrate`, optionally `pnpm db:seed` (demo login `demo@mogoj.app` / `password123`).
+- Mobile: `pnpm --filter @mogoj/mobile start`, then scan the QR code with Expo Go (phone on the same Wi-Fi as the Mac). The app has no `dev` script on purpose, so `make dev` / `pnpm dev` never start Expo.
+- Mobile monorepo pins: `@types/react` in `apps/mobile` matches web's 19.2.x (excluded from `expo install` checks) and the root `pnpm.overrides` keeps `eslint-config-expo` on `eslint-plugin-react-hooks` 5.2.0. Both stop pnpm hoisting from swapping web's implicitly hoisted copies (`@dnd-kit` types, web's `FlatCompat` plugins) for the Expo versions.
 
 **Verification**
 - `pnpm typecheck` and `pnpm lint` (zero warnings allowed) across all workspaces.
 - Unit tests (136 today) use Node's built-in runner; no framework is installed. They cover pure logic only: `apps/web/lib/*.test.ts` (colors, entity names, priority breathing, kanban colors, area metrics, shortcuts, calendar grid, timeline math, …) and api helpers in `apps/api/src/modules/**/*.test.ts` and `apps/api/src/utils/*.test.ts` (throughput, bearer/CSRF client detection, inbox retry rules, task query parsing).
   ```bash
-  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts
+  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts "$R"/apps/mobile/src/lib/*.test.ts
   ```
   Web lib files under test use relative imports because `@/` doesn't resolve under Node. There are no component, API integration or E2E tests (roadmap P0-3). Evidence reports for past work are in `.claude/tdd/`.
 - Don't run `next build` while `make dev` is running: both write `apps/web/.next`, and the build breaks the dev server's chunks.
