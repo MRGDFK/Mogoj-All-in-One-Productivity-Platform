@@ -14,10 +14,12 @@ export const createProjectSchema = z.object({
   endDate: z.coerce.date().optional(),
   coverImage: z.string().url().optional(),
   order: z.number().optional(),
+  // Client-generated id so an offline create can be retried without duplicating (mobile).
+  clientId: z.string().uuid().optional(),
 });
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 
-export const updateProjectSchema = createProjectSchema.partial().extend({
+export const updateProjectSchema = createProjectSchema.omit({ clientId: true }).partial().extend({
   description: z.string().max(2000).optional().nullable(),
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),

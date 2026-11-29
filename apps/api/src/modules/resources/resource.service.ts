@@ -12,6 +12,7 @@ import type {
 import { prisma } from "../../config/db.js";
 import { r2 } from "../../config/r2.js";
 import { ApiError } from "../../utils/ApiError.js";
+import { createOnce } from "../../utils/createOnce.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
 
@@ -73,7 +74,18 @@ export async function listResources(userId: string, query: ResourceQuery) {
   });
 }
 
+// A retried create with the same clientId returns the first resource (mobile offline queue).
 export async function createResource(userId: string, input: CreateResourceInput) {
+  const { record, created } = await createOnce(
+    input.clientId,
+    () => prisma.resource.findFirst({ where: { userId, clientId: input.clientId }, include: resourceInclude }),
+    () => insertResource(userId, input),
+  );
+  if (created) await writeActivityLog({ userId, entityType: "resource", entityId: record.id, action: "created" });
+  return record;
+}
+
+async function insertResource(userId: string, input: CreateResourceInput) {
   await assertProjectsOwnership(userId, input.projectIds);
   await assertAreasOwnership(userId, input.areaIds);
   await assertTasksOwnership(userId, input.taskIds);
@@ -90,11 +102,10 @@ export async function createResource(userId: string, input: CreateResourceInput)
     areas: { connect: input.areaIds.map((id) => ({ id })) },
     tasks: { connect: input.taskIds.map((id) => ({ id })) },
     tags: { connect: tagRecords.map((t) => ({ id: t.id })) },
+    clientId: input.clientId,
   };
 
-  const resource = await prisma.resource.create({ data, include: resourceInclude });
-  await writeActivityLog({ userId, entityType: "resource", entityId: resource.id, action: "created" });
-  return resource;
+  return prisma.resource.create({ data, include: resourceInclude });
 }
 
 export async function getResourceById(userId: string, id: string) {

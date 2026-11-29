@@ -11,7 +11,10 @@ import { clearOfflineCache, withOfflineCache } from "./cache";
 import type { Capture } from "./capture";
 import {
   applyRebases,
+  CREATE_PATH,
   discardOp,
+  newCreateOp,
+  type Entity,
   flushQueue,
   mergeInbox,
   newCaptureOp,
@@ -31,6 +34,8 @@ interface Outbox {
   online: boolean;
   capture(capture: Capture): void;
   process(ref: ItemRef, title: string, input: ProcessInboxItemInput): void;
+  /** Queue a new task/project/resource from a create form (input from buildCreate). */
+  create(entity: Entity, input: Record<string, unknown>): void;
   /** `task` is the server version (its updatedAt is the version the edit is based on). */
   editTask(task: Task, patch: TaskPatch): void;
   /** Conflict → "keep mine": re-send the failed edit on top of the server's current version. */
@@ -66,6 +71,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   const send = useCallback(
     async (op: Op): Promise<string | void> => {
       if (op.kind === "capture") return (await api.request<InboxItem>("POST", "/inbox", op.input)).id;
+      if (op.kind === "create") {
+        await api.request("POST", CREATE_PATH[op.entity], op.input);
+        return;
+      }
       if (op.kind === "taskPatch") {
         const body = { ...op.patch, ifUpdatedAt: op.baseUpdatedAt };
         return (await api.request<Task>("PATCH", `/tasks/${op.taskId}`, body)).updatedAt;
@@ -162,6 +171,10 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     process(ref, title, input) {
       const op = newProcessOp(ref, title, input, Crypto.randomUUID(), Date.now());
       update((q) => [...q, op]);
+      void flush();
+    },
+    create(entity, input) {
+      update((q) => [...q, newCreateOp(entity, input, Crypto.randomUUID(), Date.now())]);
       void flush();
     },
     editTask(task, patch) {

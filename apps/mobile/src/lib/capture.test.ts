@@ -1,7 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCapture } from "./capture";
+import { buildCapture, fillFromDictation } from "./capture";
 import { newCaptureOp } from "./outbox";
+
+// Dictation (web useDictation + append): fills the title first, then the description.
+test("dictation fills an empty title first", () => {
+  assert.deepEqual(fillFromDictation({ title: "", description: "" }, "call the bank"), { title: "call the bank", description: "" });
+  assert.deepEqual(fillFromDictation({ title: "   ", description: "" }, "call the bank"), { title: "call the bank", description: "" });
+});
+
+test("once there's a title, dictation goes into the description, joined with a space", () => {
+  assert.deepEqual(fillFromDictation({ title: "Call the bank", description: "" }, "about the card"), {
+    title: "Call the bank",
+    description: "about the card",
+  });
+  assert.deepEqual(fillFromDictation({ title: "Call the bank", description: "about the card  " }, "before Friday"), {
+    title: "Call the bank",
+    description: "about the card before Friday",
+  });
+});
+
+test("blank dictation changes nothing", () => {
+  const fields = { title: "x", description: "y" };
+  assert.deepEqual(fillFromDictation(fields, "   "), fields);
+});
 
 // Same rules as apps/web/lib/inboxCapture.ts (web Quick Capture).
 

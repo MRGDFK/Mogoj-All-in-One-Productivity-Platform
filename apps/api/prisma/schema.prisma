@@ -163,6 +163,8 @@ model Project {
   endDate     DateTime?
   coverImage  String?
   order       Float         @default(0)
+  // Client-generated id (mobile offline create): a retried create returns the same row.
+  clientId    String?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -174,6 +176,7 @@ model Project {
 
   @@index([userId, status])
   @@index([areaId])
+  @@unique([userId, clientId])
   @@map("projects")
 }
 
@@ -204,6 +207,8 @@ model Task {
   tags        Json       @default("[]")
   isRecurring Boolean    @default(false)
   order       Float      @default(0)
+  // Client-generated id (mobile offline create): a retried create returns the same row.
+  clientId    String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -217,6 +222,7 @@ model Task {
   @@index([areaId])
   @@index([parentTaskId])
   @@index([dueDate])
+  @@unique([userId, clientId])
   @@map("tasks")
 }
 
@@ -252,6 +258,8 @@ model Resource {
   url       String?
   icon      String?
   tags      Tag[]      @relation("ResourceTags")
+  // Client-generated id (mobile offline create): a retried create returns the same row.
+  clientId    String?
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -259,6 +267,7 @@ model Resource {
   promotedFromInboxItem InboxItem? @relation("PromotedResource")
 
   @@index([userId])
+  @@unique([userId, clientId])
   @@map("resources")
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import { useSession } from "../../lib/session";
 import { useOutbox } from "../../lib/outboxContext";
 import { withOfflineCache } from "../../lib/cache";
 import { groupProjects, type ListedProject, type ProjectSection } from "../../lib/projects";
-import { applyTaskEdits, type TaskRow } from "../../lib/outbox";
+import { applyTaskEdits, pendingCreates, type TaskRow } from "../../lib/outbox";
 import { colors, motion, radius, space } from "../../lib/theme";
 import { EmptyState, PressableCard, Screen, styles, useBottomInset } from "../../components/ui";
 import { Sheet } from "../../components/Sheet";
@@ -61,6 +61,10 @@ export default function Projects() {
   });
 
   const sections = useMemo(() => groupProjects(projects.data ?? []), [projects.data]);
+  const created = useMemo(() => {
+    const serverIds = new Set((projects.data ?? []).map((p) => (p as { clientId?: string | null }).clientId).filter((c): c is string => !!c));
+    return pendingCreates(outbox.queue, "project", serverIds);
+  }, [projects.data, outbox.queue]);
   const projectTasks = useMemo(
     () => (shown ? applyTaskEdits((tasks.data ?? []).filter((t) => t.projectId === shown.id), outbox.queue) : []),
     [shown, tasks.data, outbox.queue],
@@ -83,6 +87,36 @@ export default function Projects() {
         style={{ marginHorizontal: -space.lg }}
         contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: bottom, flexGrow: 1 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor="#1a1d24" />}
+        ListHeaderComponent={
+          created.length ? (
+            <View style={{ gap: space.sm }}>
+              <Text style={[styles.section, { marginTop: space.md }]}>Waiting to sync · {created.length}</Text>
+              {created.map((c) => (
+                <PressableCard
+                  key={c.key}
+                  disabled={c.sync !== "failed"}
+                  onPress={() =>
+                    Alert.alert("Couldn't create this project", c.error ?? "The server rejected it.", [
+                      { text: "Discard", style: "destructive", onPress: () => outbox.discard(c.opId) },
+                      { text: "Try again", onPress: () => outbox.retry(c.opId) },
+                    ])
+                  }
+                  style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
+                >
+                  <EntityIcon size={18} background fallback={FolderKanban} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.text, { fontWeight: "600" }]} numberOfLines={2}>
+                      {c.title}
+                    </Text>
+                    <Text style={c.sync === "failed" ? styles.error : styles.muted} numberOfLines={2}>
+                      {c.sync === "failed" ? `${c.error ?? "Couldn't sync"}. Tap for options` : "Waiting to sync"}
+                    </Text>
+                  </View>
+                </PressableCard>
+              ))}
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           projects.isPending ? (
             <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />

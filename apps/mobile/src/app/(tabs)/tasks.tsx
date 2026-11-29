@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useSession } from "../../lib/session";
 import { useOutbox } from "../../lib/outboxContext";
 import { withOfflineCache } from "../../lib/cache";
-import { applyTaskEdits, type TaskRow } from "../../lib/outbox";
+import type { Task } from "@mogoj/shared";
+import { applyTaskEdits, pendingCreates, type TaskRow } from "../../lib/outbox";
 import { colors, motion, space } from "../../lib/theme";
 import { EmptyState, Screen, styles, useBottomInset } from "../../components/ui";
 import { STATUSES, TaskSheet } from "../../components/TaskSheet";
@@ -28,7 +29,26 @@ export default function Tasks() {
     queryFn: () => withOfflineCache("mogoj.tasks", () => api.request<ListedTask[]>("GET", "/tasks")),
   });
 
-  const rows = useMemo(() => applyTaskEdits(tasks.data ?? [], outbox.queue), [tasks.data, outbox.queue]);
+  const rows = useMemo(() => {
+    const serverIds = new Set((tasks.data ?? []).map((t) => (t as { clientId?: string | null }).clientId).filter((c): c is string => !!c));
+    // Tasks made on the phone and not synced yet: shown first in To do until the server returns them.
+    const created: TaskRow[] = pendingCreates(outbox.queue, "task", serverIds).map((c) => ({
+      key: c.key,
+      opId: c.opId,
+      sync: c.sync,
+      error: c.error,
+      task: {
+        id: c.key,
+        title: c.title,
+        status: "todo",
+        priority: (c.input.priority as Task["priority"]) ?? "medium",
+        dueDate: (c.input.dueDate as string | undefined) ?? null,
+        tags: [],
+        updatedAt: "",
+      } as unknown as Task,
+    }));
+    return [...created, ...applyTaskEdits(tasks.data ?? [], outbox.queue)];
+  }, [tasks.data, outbox.queue]);
   const sections = STATUSES.map((st) => {
     const data = rows.filter((r) => r.task.status === st.value);
     return { key: st.value, title: st.label, count: data.length, data: st.value === "done" && !showDone ? [] : data };
@@ -48,6 +68,8 @@ export default function Tasks() {
   }
 
   function onRowPress(row: TaskRow) {
+    // A new task still on its way to the server has nothing to edit yet.
+    if (row.sync === "pending" && !serverTask(row.task.id)) return;
     if (row.sync !== "failed" || !row.opId) return setEditing(row);
     const opId = row.opId;
     if (row.status === 409) {

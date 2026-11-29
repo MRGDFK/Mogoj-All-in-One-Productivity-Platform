@@ -23,6 +23,8 @@ export const createResourceSchema = z
     url: z.string().url().optional(),
     icon: z.string().max(500).optional(),
     tags: z.array(tagSchema).max(20).default([]),
+    // Client-generated id so an offline create can be retried without duplicating (mobile).
+    clientId: z.string().uuid().optional(),
   })
   .refine((data) => data.projectIds.length > 0 || data.areaIds.length > 0, {
     message: "Resource must belong to at least one project or area",

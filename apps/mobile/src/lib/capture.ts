@@ -8,6 +8,20 @@ export interface Capture {
   body?: TipTapDocument;
 }
 
+const append = (current: string, heard: string) => (current.trim() ? `${current.trimEnd()} ${heard}` : heard);
+
+/** Dictated text fills the title first, then the description (web Quick Capture's dictation rule). */
+export function fillFromDictation(
+  fields: { title: string; description: string },
+  heard: string,
+): { title: string; description: string } {
+  const text = heard.trim();
+  if (!text) return fields;
+  return fields.title.trim()
+    ? { title: fields.title, description: append(fields.description, text) }
+    : { title: append(fields.title, text), description: fields.description };
+}
+
 const paragraphs = (lines: string[]): TipTapDocument => ({
   type: "doc",
   content: lines.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),

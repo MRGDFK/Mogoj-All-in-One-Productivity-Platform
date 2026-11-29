@@ -3,6 +3,7 @@ import { KANBAN_COLUMNS, type TaskStatus } from "@mogoj/shared";
 import type { CreateProjectInput, UpdateProjectInput, ProjectQuery } from "@mogoj/shared";
 import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
+import { createOnce } from "../../utils/createOnce.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 
 async function assertAreaOwnership(userId: string, areaId: string) {
@@ -37,7 +38,18 @@ export async function listProjects(userId: string, query: ProjectQuery) {
   return projects.map(withTaskCounts);
 }
 
+// A retried create with the same clientId returns the first project (mobile offline queue).
 export async function createProject(userId: string, input: CreateProjectInput) {
+  const { record, created } = await createOnce(
+    input.clientId,
+    () => prisma.project.findFirst({ where: { userId, clientId: input.clientId } }),
+    () => insertProject(userId, input),
+  );
+  if (created) await writeActivityLog({ userId, entityType: "project", entityId: record.id, action: "created" });
+  return record;
+}
+
+async function insertProject(userId: string, input: CreateProjectInput) {
   await assertAreaOwnership(userId, input.areaId);
 
   let order = input.order;
@@ -61,11 +73,10 @@ export async function createProject(userId: string, input: CreateProjectInput) {
     endDate: input.endDate,
     coverImage: input.coverImage,
     order,
+    clientId: input.clientId,
   };
 
-  const project = await prisma.project.create({ data });
-  await writeActivityLog({ userId, entityType: "project", entityId: project.id, action: "created" });
-  return project;
+  return prisma.project.create({ data });
 }
 
 export async function getProjectById(userId: string, id: string) {

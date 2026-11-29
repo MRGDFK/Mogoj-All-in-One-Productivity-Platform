@@ -31,6 +31,8 @@ export const createTaskSchema = z
     tags: z.array(tagSchema).max(20).default([]),
     isRecurring: z.boolean().default(false),
     order: z.number().optional(),
+    // Client-generated id so an offline create can be retried without duplicating (mobile).
+    clientId: z.string().uuid().optional(),
   })
   .refine((data) => data.projectId ?? data.areaId, {
     message: "Task must belong to either a project or an area",

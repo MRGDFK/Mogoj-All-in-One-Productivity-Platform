@@ -4,6 +4,9 @@
 // clientId and POST /inbox/:id/process is retry-safe (Phase 1).
 import {
   createInboxItemSchema,
+  createProjectSchema,
+  createResourceSchema,
+  createTaskSchema,
   processInboxItemSchema,
   updateTaskSchema,
   type InboxItem,
@@ -62,7 +65,95 @@ export interface TaskPatchOp extends OpBase {
   baseUpdatedAt: string;
 }
 
-export type Op = CaptureOp | ProcessOp | TaskPatchOp;
+export type Entity = "task" | "project" | "resource";
+
+/** A task/project/resource made from the phone's create forms; input carries the clientId (retry-safe POST). */
+export interface CreateOp extends OpBase {
+  kind: "create";
+  entity: Entity;
+  title: string;
+  input: Record<string, unknown> & { clientId: string };
+}
+
+export type Op = CaptureOp | ProcessOp | TaskPatchOp | CreateOp;
+
+export const CREATE_PATH: Record<Entity, string> = { task: "/tasks", project: "/projects", resource: "/resources" };
+
+export interface CreateFields {
+  title: string;
+  areaId?: string;
+  projectId?: string;
+  priority?: Task["priority"];
+  /** Noon-UTC ISO string (deadline.ts), tasks only. */
+  dueDate?: string | null;
+  /** Resources: note or link (pdf/image need an upload, web only). */
+  type?: "note" | "link";
+  url?: string;
+}
+
+const SCHEMAS = { task: createTaskSchema, project: createProjectSchema, resource: createResourceSchema };
+
+/**
+ * Create-form fields → request body, with friendly messages first and the shared schema as the
+ * final check (so the phone never queues something the API would reject for shape).
+ */
+export function buildCreate(entity: Entity, f: CreateFields): { input: Record<string, unknown> } | { error: string } {
+  const title = f.title.trim();
+  if (!title) return { error: "Give it a title" };
+  const priority = f.priority ?? "medium";
+  let input: Record<string, unknown>;
+  if (entity === "project") {
+    if (!f.areaId) return { error: "Choose an area" };
+    input = { name: title, areaId: f.areaId, priority };
+  } else {
+    if (!f.areaId && !f.projectId) return { error: "Choose an area or a project" };
+    if (entity === "task") {
+      input = { title, priority, ...(f.projectId ? { projectId: f.projectId } : { areaId: f.areaId }), ...(f.dueDate && { dueDate: f.dueDate }) };
+    } else {
+      const type = f.type ?? "note";
+      const url = f.url?.trim();
+      if (type === "link" && !(url && /^https?:\/\/[^\s.]+\.\S+$/i.test(url))) return { error: "Add a link (https://…)" };
+      input = {
+        title,
+        type,
+        ...(type === "link" && { url }),
+        projectIds: f.projectId ? [f.projectId] : [],
+        areaIds: f.projectId ? [] : [f.areaId!],
+      };
+    }
+  }
+  return SCHEMAS[entity].safeParse(input).success ? { input } : { error: "Check the details and try again" };
+}
+
+export function newCreateOp(entity: Entity, input: Record<string, unknown>, clientId: string, now: number): CreateOp {
+  return {
+    id: clientId,
+    kind: "create",
+    entity,
+    title: String(input.title ?? input.name ?? ""),
+    input: { ...input, clientId },
+    createdAt: now,
+    attempts: 0,
+    nextAttemptAt: now,
+  };
+}
+
+export interface PendingCreate {
+  key: string;
+  title: string;
+  sync: "pending" | "failed";
+  error?: string;
+  opId: string;
+  input: CreateOp["input"];
+}
+
+/** Unsynced creates of one kind (newest first) to show at the top of a list, until the server returns their clientId. */
+export function pendingCreates(queue: Op[], entity: Entity, serverClientIds: Set<string>): PendingCreate[] {
+  return queue
+    .filter((o): o is CreateOp => o.kind === "create" && o.entity === entity && !serverClientIds.has(o.id))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((o) => ({ key: o.id, title: o.title, sync: o.failed ? "failed" : "pending", ...(o.error && { error: o.error }), opId: o.id, input: o.input }));
+}
 
 export interface Rebase {
   taskId: string;
@@ -263,7 +354,14 @@ export function attentionItems(queue: Op[]): AttentionItem[] {
       id: o.id,
       kind: o.kind,
       title: o.kind === "capture" ? o.input.title : o.title,
-      action: o.kind === "capture" ? "Capture" : o.kind === "process" ? PROCESS_ACTIONS[o.input.target] : "Task edit",
+      action:
+        o.kind === "capture"
+          ? "Capture"
+          : o.kind === "process"
+            ? PROCESS_ACTIONS[o.input.target]
+            : o.kind === "create"
+              ? `New ${o.entity}`
+              : "Task edit",
       error: o.error ?? "The server rejected it",
       conflict: o.kind === "taskPatch" && o.status === 409,
     }));

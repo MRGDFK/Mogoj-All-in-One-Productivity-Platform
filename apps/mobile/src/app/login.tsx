@@ -7,6 +7,7 @@ import { useSession } from "../lib/session";
 import { ApiRequestError } from "../lib/apiClient";
 import { colors, radius, space, surfaces } from "../lib/theme";
 import { Button, Card, styles } from "../components/ui";
+import { MogojMark } from "../components/MogojMark";
 
 const loginStyles = StyleSheet.create({
   mark: {
@@ -16,8 +17,10 @@ const loginStyles = StyleSheet.create({
     marginBottom: space.lg,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.brand,
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4), 0 12px 32px rgba(0,0,0,0.5), 0 0 40px -6px rgba(124,156,255,0.7)",
+    backgroundColor: "#151820",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), 0 12px 32px rgba(0,0,0,0.5), 0 0 40px -10px rgba(124,156,255,0.6)",
   },
 });
 
@@ -50,7 +53,7 @@ export default function Login() {
         style={{ flex: 1, justifyContent: "center", padding: space.lg }}
       >
         <View style={loginStyles.mark}>
-          <Text style={{ color: colors.background, fontSize: 26, fontWeight: "800" }}>M</Text>
+          <MogojMark size={36} />
         </View>
         <Text style={[styles.title, { marginBottom: space.xs }]}>Mogoj</Text>
         <Text style={[styles.muted, { marginBottom: space.xl }]}>Capture now, sort it out later.</Text>

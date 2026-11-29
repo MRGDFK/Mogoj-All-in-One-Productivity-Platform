@@ -8,6 +8,7 @@ import type {
 } from "@mogoj/shared";
 import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
+import { createOnce } from "../../utils/createOnce.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
 
@@ -73,7 +74,18 @@ async function resolveAreaId(userId: string, projectId: string | null | undefine
   return requestedAreaId ?? null;
 }
 
+// A retried create with the same clientId returns the first task (mobile offline queue).
 export async function createTask(userId: string, input: CreateTaskInput) {
+  const { record, created } = await createOnce(
+    input.clientId,
+    () => prisma.task.findFirst({ where: { userId, clientId: input.clientId } }),
+    () => insertTask(userId, input),
+  );
+  if (created) await writeActivityLog({ userId, entityType: "task", entityId: record.id, action: "created" });
+  return record;
+}
+
+async function insertTask(userId: string, input: CreateTaskInput) {
   const areaId = await resolveAreaId(userId, input.projectId, input.areaId);
 
   if (input.parentTaskId) {
@@ -100,11 +112,10 @@ export async function createTask(userId: string, input: CreateTaskInput) {
     tags: toJsonInput(input.tags),
     isRecurring: input.isRecurring,
     order,
+    clientId: input.clientId,
   };
 
-  const task = await prisma.task.create({ data });
-  await writeActivityLog({ userId, entityType: "task", entityId: task.id, action: "created" });
-  return task;
+  return prisma.task.create({ data });
 }
 
 export async function getTaskById(userId: string, id: string) {

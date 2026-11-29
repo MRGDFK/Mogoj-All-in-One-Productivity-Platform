@@ -9,7 +9,10 @@ import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import type { InboxType } from "@mogoj/shared";
 import { useOutbox } from "../lib/outboxContext";
-import { buildCapture } from "../lib/capture";
+import { buildCapture, fillFromDictation } from "../lib/capture";
+import { useDictation } from "../lib/dictation";
+import type { Entity } from "../lib/outbox";
+import { CreateSheet } from "./CreateSheet";
 import { colors, motion, radius, space, surfaces } from "../lib/theme";
 
 const TYPES: { value: InboxType; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -29,10 +32,20 @@ export function useQuickCapture() {
 
 export function QuickCaptureProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(false);
+  const [creating, setCreating] = useState<Entity | null>(null);
   return (
     <QuickCaptureContext.Provider value={{ open: () => setVisible(true) }}>
       {children}
-      <QuickCaptureDialog visible={visible} onClose={() => setVisible(false)} />
+      <QuickCaptureDialog
+        visible={visible}
+        onClose={() => setVisible(false)}
+        onCreate={(entity) => {
+          setVisible(false);
+          // Let Quick Capture finish closing before the sheet opens (one modal at a time).
+          setTimeout(() => setCreating(entity), motion.base + 60);
+        }}
+      />
+      <CreateSheet entity={creating} onClose={() => setCreating(null)} />
     </QuickCaptureContext.Provider>
   );
 }
@@ -81,7 +94,22 @@ function TypePicker({ value, onChange }: { value: InboxType; onChange: (t: Inbox
  * The web's phone Quick Capture: a frosted card that drops in from the top (clear of the keyboard),
  * title + description, a "Save as" type, and send. Saved offline-first through the outbox.
  */
-function QuickCaptureDialog({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+const CREATE_ACTIONS: { entity: Entity; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { entity: "task", label: "Task", icon: "checkbox-outline" },
+  { entity: "project", label: "Project", icon: "folder-outline" },
+  { entity: "resource", label: "Resource", icon: "document-text-outline" },
+];
+
+function QuickCaptureDialog({
+  visible,
+  onClose,
+  onCreate,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onCreate: (entity: Entity) => void;
+}) {
+  const [menu, setMenu] = useState(false);
   const insets = useSafeAreaInsets();
   const outbox = useOutbox();
   const router = useRouter();
@@ -91,6 +119,15 @@ function QuickCaptureDialog({ visible, onClose }: { visible: boolean; onClose: (
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<InboxType>("task");
+  const [micError, setMicError] = useState<string | null>(null);
+  const dictation = useDictation(
+    (heard) => {
+      const next = fillFromDictation({ title, description }, heard);
+      setTitle(next.title);
+      setDescription(next.description);
+    },
+    setMicError,
+  );
   const show = useSharedValue(0);
 
   useEffect(() => {
@@ -154,7 +191,7 @@ function QuickCaptureDialog({ visible, onClose }: { visible: boolean; onClose: (
           autoFocus
           value={title}
           onChangeText={setTitle}
-          placeholder="What would you like to capture?"
+          placeholder={dictation.listening && !title ? "Listening…" : "What would you like to capture?"}
           placeholderTextColor={colors.muted}
           maxLength={300}
           returnKeyType="next"
@@ -167,27 +204,77 @@ function QuickCaptureDialog({ visible, onClose }: { visible: boolean; onClose: (
           ref={descRef}
           value={description}
           onChangeText={setDescription}
-          placeholder="Description"
+          placeholder={dictation.listening && title ? "Listening…" : "Description"}
           placeholderTextColor={colors.muted}
           multiline
           accessibilityLabel="Description"
           style={styles.description}
         />
         <TypePicker value={type} onChange={setType} />
+        {menu ? (
+          <View style={styles.menu}>
+            {CREATE_ACTIONS.map((a) => (
+              <Pressable
+                key={a.entity}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${a.label.toLowerCase()}`}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setMenu(false);
+                  onCreate(a.entity);
+                }}
+                style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.cardPressed }]}
+              >
+                <Ionicons name={a.icon} size={18} color={colors.foreground} />
+                <Text style={styles.menuText}>{`Add ${a.label.toLowerCase()}`}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open Inbox"
+              onPress={() => {
+                setMenu(false);
+                onClose();
+                router.navigate("/inbox");
+              }}
+              style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.cardPressed }]}
+            >
+              <Ionicons name="file-tray-outline" size={18} color={colors.foreground} />
+              <Text style={styles.menuText}>Open Inbox</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={styles.toolbar}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open Inbox"
-            onPress={() => {
-              onClose();
-              router.navigate("/inbox");
-            }}
-            style={({ pressed }) => [styles.tool, pressed && { backgroundColor: colors.cardPressed }]}
+            accessibilityLabel="More options"
+            accessibilityState={{ expanded: menu }}
+            onPress={() => setMenu((m) => !m)}
+            style={({ pressed }) => [styles.tool, (pressed || menu) && { backgroundColor: colors.cardPressed }]}
           >
-            <Ionicons name="file-tray-outline" size={18} color={colors.muted} />
-            <Text style={styles.toolText}>Inbox</Text>
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
+            <Text style={styles.toolText}>More</Text>
           </Pressable>
           <View style={{ flex: 1 }} />
+          {dictation.supported ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={dictation.listening ? "Stop dictation" : "Dictate"}
+              accessibilityState={{ selected: dictation.listening }}
+              onPress={() => {
+                setMicError(null);
+                void Haptics.selectionAsync();
+                void dictation.toggle();
+              }}
+              style={({ pressed }) => [
+                styles.mic,
+                dictation.listening && styles.micOn,
+                pressed && { transform: [{ scale: 0.94 }] },
+              ]}
+            >
+              <Ionicons name={dictation.listening ? "mic" : "mic-outline"} size={20} color={dictation.listening ? colors.foreground : colors.muted} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Save to Inbox"
@@ -198,6 +285,7 @@ function QuickCaptureDialog({ visible, onClose }: { visible: boolean; onClose: (
             <Ionicons name="arrow-up" size={22} color={colors.background} />
           </Pressable>
         </View>
+        {micError ? <Text style={styles.micError}>{micError}</Text> : null}
       </Animated.View>
     </Modal>
   );
@@ -247,6 +335,28 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: "row", alignItems: "center", marginTop: space.xs },
   tool: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: space.md, borderRadius: radius.pill },
   toolText: { color: colors.muted, fontSize: 14, fontWeight: "500" },
+  menu: {
+    borderRadius: radius.md,
+    backgroundColor: "rgba(0,0,0,0.25)",
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 4,
+  },
+  menuItem: { flexDirection: "row", alignItems: "center", gap: space.md, height: 44, paddingHorizontal: space.md, borderRadius: radius.sm },
+  menuText: { color: colors.foreground, fontSize: 15, fontWeight: "500" },
+  mic: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    marginRight: space.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  micOn: { backgroundColor: colors.brandSoft, borderColor: "rgba(124,156,255,0.55)", boxShadow: "0 0 20px -4px rgba(124,156,255,0.7)" },
+  micError: { color: colors.destructive, fontSize: 13, paddingHorizontal: space.sm },
   send: {
     width: 44,
     height: 44,
