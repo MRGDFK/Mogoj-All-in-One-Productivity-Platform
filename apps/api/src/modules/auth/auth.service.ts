@@ -103,10 +103,10 @@ export async function refreshTokens(rawRefreshToken: string): Promise<{ userId: 
   return { userId: existing.userId, ...tokens };
 }
 
-export async function revokeRefreshToken(rawRefreshToken: string): Promise<void> {
+export async function revokeRefreshToken(rawRefreshToken: string, userId?: string): Promise<void> {
   const tokenHash = hashToken(rawRefreshToken);
   await prisma.refreshToken.updateMany({
-    where: { tokenHash, revokedAt: null },
+    where: { tokenHash, revokedAt: null, ...(userId && { userId }) },
     data: { revokedAt: new Date() },
   });
 }

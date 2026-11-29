@@ -9,6 +9,7 @@ import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
+import { decideProcess, isUniqueViolation, processedTarget } from "./idempotency.js";
 
 async function assertProjectOwnership(userId: string, projectId: string) {
   const project = await prisma.project.findFirst({ where: { id: projectId, userId } });
@@ -36,15 +37,32 @@ export async function getUnprocessedCount(userId: string) {
 }
 
 export async function createInboxItem(userId: string, input: CreateInboxItemInput) {
+  const { clientId } = input;
+  // Retried capture (same clientId): hand back the original, no second log.
+  if (clientId) {
+    const existing = await prisma.inboxItem.findFirst({ where: { userId, clientId } });
+    if (existing) return existing;
+  }
+
   const data: Prisma.InboxItemUncheckedCreateInput = {
     userId,
     title: input.title,
     body: toJsonInput(input.body),
     type: input.type,
     attachments: input.attachments,
+    clientId,
   };
 
-  const item = await prisma.inboxItem.create({ data });
+  let item;
+  try {
+    item = await prisma.inboxItem.create({ data });
+  } catch (err) {
+    // A concurrent retry with the same clientId won the insert.
+    if (clientId && isUniqueViolation(err)) {
+      return prisma.inboxItem.findFirstOrThrow({ where: { userId, clientId } });
+    }
+    throw err;
+  }
   await writeActivityLog({ userId, entityType: "inbox", entityId: item.id, action: "created" });
   return item;
 }
@@ -76,17 +94,61 @@ export async function deleteInboxItem(userId: string, id: string) {
   await writeActivityLog({ userId, entityType: "inbox", entityId: id, action: "deleted" });
 }
 
+// Thrown inside a process transaction when another request processed the
+// item first; rolls back the record this request just created.
+class AlreadyProcessed extends Error {}
+
+function alreadyProcessedError(item: Parameters<typeof processedTarget>[0]) {
+  const done = processedTarget(item);
+  return ApiError.conflict(
+    done === "discard"
+      ? "This inbox item has already been processed (discarded)"
+      : `This inbox item has already been processed into a ${done}`,
+  );
+}
+
+// Marks the item processed only if it is still captured, so two concurrent
+// calls can't both promote it.
+async function claimInboxItem(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  id: string,
+  link: Prisma.InboxItemUncheckedUpdateManyInput = {},
+) {
+  const { count } = await tx.inboxItem.updateMany({
+    where: { id, userId, status: "captured" },
+    data: { status: "processed", processedAt: new Date(), ...link },
+  });
+  if (count === 0) throw new AlreadyProcessed();
+  return tx.inboxItem.findFirstOrThrow({ where: { id, userId } });
+}
+
+// Safe to retry: the same target returns the already-processed item (same
+// shape as the first success, no new record or log); another target is 409.
 export async function processInboxItem(userId: string, id: string, input: ProcessInboxItemInput) {
   const item = await getInboxItemById(userId, id);
-  if (item.status === "processed") {
-    throw ApiError.conflict("This inbox item has already been processed");
-  }
+  const decision = decideProcess(item, input.target);
+  if (decision === "return-existing") return item;
+  if (decision === "conflict") throw alreadyProcessedError(item);
 
+  try {
+    return await promoteInboxItem(userId, id, item, input);
+  } catch (err) {
+    if (!(err instanceof AlreadyProcessed)) throw err;
+    const fresh = await getInboxItemById(userId, id);
+    if (decideProcess(fresh, input.target) === "return-existing") return fresh;
+    throw alreadyProcessedError(fresh);
+  }
+}
+
+async function promoteInboxItem(
+  userId: string,
+  id: string,
+  item: Awaited<ReturnType<typeof getInboxItemById>>,
+  input: ProcessInboxItemInput,
+) {
   if (input.target === "discard") {
-    const updated = await prisma.inboxItem.update({
-      where: { id },
-      data: { status: "processed", processedAt: new Date() },
-    });
+    const updated = await claimInboxItem(prisma, userId, id);
     await writeActivityLog({ userId, entityType: "inbox", entityId: id, action: "promoted" });
     return updated;
   }
@@ -114,10 +176,10 @@ export async function processInboxItem(userId: string, id: string, input: Proces
       projectId: input.projectId,
       areaId,
     };
-    const task = await prisma.task.create({ data: taskData });
-    const updated = await prisma.inboxItem.update({
-      where: { id },
-      data: { status: "processed", processedAt: new Date(), promotedToTaskId: task.id },
+    const { task, updated } = await prisma.$transaction(async (tx) => {
+      const task = await tx.task.create({ data: taskData });
+      const updated = await claimInboxItem(tx, userId, id, { promotedToTaskId: task.id });
+      return { task, updated };
     });
 
     await writeActivityLog({ userId, entityType: "task", entityId: task.id, action: "created" });
@@ -128,12 +190,12 @@ export async function processInboxItem(userId: string, id: string, input: Proces
   if (input.target === "project") {
     await assertAreaOwnership(userId, input.areaId);
 
-    const project = await prisma.project.create({
-      data: { userId, areaId: input.areaId, name: item.title },
-    });
-    const updated = await prisma.inboxItem.update({
-      where: { id },
-      data: { status: "processed", processedAt: new Date(), promotedToProjectId: project.id },
+    const { project, updated } = await prisma.$transaction(async (tx) => {
+      const project = await tx.project.create({
+        data: { userId, areaId: input.areaId, name: item.title },
+      });
+      const updated = await claimInboxItem(tx, userId, id, { promotedToProjectId: project.id });
+      return { project, updated };
     });
 
     await writeActivityLog({ userId, entityType: "project", entityId: project.id, action: "created" });
@@ -156,10 +218,10 @@ export async function processInboxItem(userId: string, id: string, input: Proces
     projects: input.projectId ? { connect: [{ id: input.projectId }] } : undefined,
     areas: input.areaId ? { connect: [{ id: input.areaId }] } : undefined,
   };
-  const resource = await prisma.resource.create({ data: resourceData });
-  const updated = await prisma.inboxItem.update({
-    where: { id },
-    data: { status: "processed", processedAt: new Date(), promotedToResourceId: resource.id },
+  const { resource, updated } = await prisma.$transaction(async (tx) => {
+    const resource = await tx.resource.create({ data: resourceData });
+    const updated = await claimInboxItem(tx, userId, id, { promotedToResourceId: resource.id });
+    return { resource, updated };
   });
 
   await writeActivityLog({ userId, entityType: "resource", entityId: resource.id, action: "created" });

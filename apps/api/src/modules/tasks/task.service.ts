@@ -25,6 +25,7 @@ export async function listTasks(userId: string, query: TaskQuery) {
     ...(query.status && { status: query.status }),
     ...(query.priority && { priority: query.priority }),
     ...(query.q && { title: { contains: query.q, mode: "insensitive" } }),
+    ...(query.updatedSince && { updatedAt: { gt: query.updatedSince } }),
     ...((query.dueBefore || query.dueAfter) && {
       dueDate: {
         ...(query.dueBefore && { lte: query.dueBefore }),

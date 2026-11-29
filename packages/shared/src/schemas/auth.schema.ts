@@ -13,6 +13,13 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// Mobile clients (X-Client-Type: mobile) send the refresh token in the body
+// of /auth/refresh and /auth/logout instead of a cookie.
+export const refreshTokenBodySchema = z.object({
+  refreshToken: z.string().min(1),
+});
+export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
+
 export const updateProfileSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   avatar: z.string().url().optional().nullable(),
@@ -30,3 +37,13 @@ export const authUserSchema = z.object({
   updatedAt: z.date(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
+
+// Body of /auth/login, /auth/register (user set) and /auth/refresh (no user)
+// for X-Client-Type: mobile. Web clients get cookies instead.
+export interface MobileTokenPair {
+  accessToken: string;
+  refreshToken: string;
+}
+export interface MobileAuthResponse extends MobileTokenPair {
+  user: AuthUser;
+}

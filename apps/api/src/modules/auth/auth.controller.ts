@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { refreshTokenBodySchema } from "@mogoj/shared";
 import type { RegisterInput, LoginInput, UpdateProfileInput } from "@mogoj/shared";
 import * as authService from "./auth.service.js";
 import { sendSuccess } from "../../utils/ApiResponse.js";
@@ -14,6 +15,16 @@ import {
   csrfTokenCookieOptions,
 } from "../../utils/cookieOptions.js";
 import type { IssuedTokens } from "./auth.service.js";
+import { isMobileClient } from "../../utils/clientAuth.js";
+
+// X-Client-Type: mobile gets tokens in the JSON body and no cookies.
+const isMobile = (req: Request) => isMobileClient(req.header("x-client-type"));
+
+function bodyRefreshToken(req: Request): string {
+  const parsed = refreshTokenBodySchema.safeParse(req.body);
+  if (!parsed.success) throw ApiError.unauthorized("Missing refresh token");
+  return parsed.data.refreshToken;
+}
 
 function setAuthCookies(res: Response, tokens: IssuedTokens): void {
   res.cookie(ACCESS_TOKEN_COOKIE, tokens.accessToken, accessTokenCookieOptions);
@@ -31,6 +42,11 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
   if (!env.ALLOW_REGISTRATION) throw ApiError.forbidden("Registration is disabled");
   const input = req.body as RegisterInput;
   const { user, tokens } = await authService.registerUser(input);
+  if (isMobile(req)) {
+    const { accessToken, refreshToken } = tokens;
+    sendSuccess(res, 201, "Account created", { accessToken, refreshToken, user });
+    return;
+  }
   setAuthCookies(res, tokens);
   sendSuccess(res, 201, "Account created", user);
 });
@@ -38,11 +54,22 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const input = req.body as LoginInput;
   const { user, tokens } = await authService.loginUser(input);
+  if (isMobile(req)) {
+    const { accessToken, refreshToken } = tokens;
+    sendSuccess(res, 200, "Logged in", { accessToken, refreshToken, user });
+    return;
+  }
   setAuthCookies(res, tokens);
   sendSuccess(res, 200, "Logged in", user);
 });
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
+  if (isMobile(req)) {
+    // Scoped to the Bearer user when one was verified (bearerAuthIfPresent).
+    await authService.revokeRefreshToken(bodyRefreshToken(req), req.user?.id);
+    sendSuccess(res, 200, "Logged out", null);
+    return;
+  }
   const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE] as string | undefined;
   if (refreshToken) {
     await authService.revokeRefreshToken(refreshToken);
@@ -52,6 +79,11 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
+  if (isMobile(req)) {
+    const { accessToken, refreshToken } = await authService.refreshTokens(bodyRefreshToken(req));
+    sendSuccess(res, 200, "Session refreshed", { accessToken, refreshToken });
+    return;
+  }
   const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE] as string | undefined;
   if (!refreshToken) {
     throw ApiError.unauthorized("Missing refresh token");

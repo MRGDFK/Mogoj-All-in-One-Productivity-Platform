@@ -13,6 +13,8 @@ export const createInboxItemSchema = z.object({
     .enum([InboxType.TASK, InboxType.PROJECT, InboxType.NOTE, InboxType.IDEA])
     .default(InboxType.TASK),
   attachments: z.array(z.string().url()).max(10).default([]),
+  // Client-generated id so an offline capture can be retried without duplicating.
+  clientId: z.string().uuid().optional(),
 });
 export type CreateInboxItemInput = z.infer<typeof createInboxItemSchema>;
 

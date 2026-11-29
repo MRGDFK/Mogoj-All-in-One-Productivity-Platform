@@ -88,5 +88,11 @@ export const taskQuerySchema = z.object({
   // Defaults to true so the "All Tasks" list shows top-level tasks with
   // subtasks nested underneath, instead of a flat mix of both.
   topLevelOnly: z.coerce.boolean().default(true),
+  // Delta sync: only tasks with updatedAt strictly after this instant.
+  updatedSince: z
+    .string()
+    .datetime({ offset: true })
+    .transform((s) => new Date(s))
+    .optional(),
 });
 export type TaskQuery = z.infer<typeof taskQuerySchema>;

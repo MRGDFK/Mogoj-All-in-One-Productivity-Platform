@@ -288,9 +288,9 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `refr
 
 **Verification**
 - `pnpm typecheck` and `pnpm lint` (zero warnings allowed) across all workspaces.
-- Unit tests (85 today) use Node's built-in runner; no framework is installed. They cover pure logic only: `apps/web/lib/*.test.ts` (colors, entity names, priority breathing, kanban colors, area metrics, shortcuts, calendar grid, timeline math, …) and `apps/api/src/modules/dashboard/throughput.test.ts`.
+- Unit tests (136 today) use Node's built-in runner; no framework is installed. They cover pure logic only: `apps/web/lib/*.test.ts` (colors, entity names, priority breathing, kanban colors, area metrics, shortcuts, calendar grid, timeline math, …) and api helpers in `apps/api/src/modules/**/*.test.ts` and `apps/api/src/utils/*.test.ts` (throughput, bearer/CSRF client detection, inbox retry rules, task query parsing).
   ```bash
-  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/dashboard/*.test.ts
+  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts
   ```
   Web lib files under test use relative imports because `@/` doesn't resolve under Node. There are no component, API integration or E2E tests (roadmap P0-3). Evidence reports for past work are in `.claude/tdd/`.
 - Don't run `next build` while `make dev` is running: both write `apps/web/.next`, and the build breaks the dev server's chunks.

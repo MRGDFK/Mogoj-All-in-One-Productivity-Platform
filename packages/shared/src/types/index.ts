@@ -158,6 +158,7 @@ export interface InboxItem {
   promotedToTaskId: string | null;
   promotedToProjectId: string | null;
   promotedToResourceId: string | null;
+  clientId: string | null;
   attachments: string[];
   createdAt: string;
   updatedAt: string;

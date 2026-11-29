@@ -324,9 +324,12 @@ model InboxItem {
   promotedToResource    Resource? @relation("PromotedResource", fields: [promotedToResourceId], references: [id], onDelete: SetNull)
 
   attachments String[] @default([])
+  // Client-generated id (mobile) so a retried capture returns the same row.
+  clientId    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([userId, clientId])
   @@index([userId, status])
   @@map("inbox_items")
 }
