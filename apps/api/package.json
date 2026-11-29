@@ -14,6 +14,7 @@
     "build": "tsup src/listen.ts --format esm --target node20 --clean",
     "start": "node dist/listen.js",
     "db:migrate:deploy": "prisma migrate deploy",
+    "migrate:vercel": "if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; else echo \"skip prisma migrate deploy (VERCEL_ENV=${VERCEL_ENV:-unset})\"; fi",
     "lint": "eslint src --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },

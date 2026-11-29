@@ -4,12 +4,12 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 
 ## Vercel project: API (root directory `apps/api`)
 
-`vercel.json` runs `prisma generate`, bundles `src/app.ts` with tsup into `dist/app.js` (inlining `@mogoj/shared`), and pins the region to `sin1`. The Vercel entry is `apps/api/index.js`, which re-exports that bundle so Vercel's own TS compile is skipped. `src/listen.ts` is local-only. Enable "Include source files outside of the Root Directory" (Project → Settings → Build and Deployment → Root Directory) on both projects. Don't set `NODE_ENV` as a Vercel env var: it makes the install skip devDependencies (prisma, tsup), and Vercel already sets it at runtime.
+`vercel.json` runs `migrate:vercel` (production builds only, see below), then `prisma generate`, bundles `src/app.ts` with tsup into `dist/app.js` (inlining `@mogoj/shared`), and pins the region to `sin1`. The Vercel entry is `apps/api/index.js`, which re-exports that bundle so Vercel's own TS compile is skipped. `src/listen.ts` is local-only. Enable "Include source files outside of the Root Directory" (Project → Settings → Build and Deployment → Root Directory) on both projects. Don't set `NODE_ENV` as a Vercel env var: it makes the install skip devDependencies (prisma, tsup), and Vercel already sets it at runtime.
 
 | Env var | Notes |
 |---|---|
 | `DATABASE_URL` | Neon **pooled** connection string |
-| `DIRECT_URL` | Neon **direct** (non-pooled) string, used by `prisma migrate` |
+| `DIRECT_URL` | Neon **direct** (non-pooled) string, used by `prisma migrate`. Must be set in the **Production** scope: production builds migrate with it |
 | `WEB_ORIGIN` | The web project's public URL |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CSRF_SECRET` | Each at least 32 chars |
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional |
@@ -33,9 +33,19 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 
 ## Migrations against Neon
 
-From your machine, with `DATABASE_URL` and `DIRECT_URL` exported for Neon in that shell only:
+**Automatic on production builds.** The API build starts with `pnpm run migrate:vercel`, which runs `prisma migrate deploy` only when `VERCEL_ENV=production` and prints "skip" for preview and local builds. Pending migrations are applied before the new code goes live: Vercel only switches traffic after a successful build, so a failed migration fails the deployment and the previous version keeps serving. Prisma's advisory lock serializes concurrent builds. `migrate deploy` only applies pending migrations; it never resets, drops or creates migrations.
+
+**Every migration must work with the code that is currently live** (expand, then contract). The migration runs while the old version is still serving, and Vercel's instant rollback restores code but not the schema.
+- One deploy: add a nullable column, a new table or an index.
+- Two deploys: rename/drop a column or make it NOT NULL. First deploy adds the new shape plus code that handles both; second deploy removes the old shape.
+- Never edit an applied migration, and never run `migrate reset` or `db push` against Neon.
+
+If the Preview scope points at the production database, previews of branches with new schema will fail (the guard keeps them from migrating it). Use a Neon branch for previews if you need them working.
+
+**Manual run** (status checks, or applying without a deploy), with `DATABASE_URL` and `DIRECT_URL` exported for Neon in that shell only:
 
 ```bash
+pnpm --filter @mogoj/api exec prisma migrate status
 pnpm db:migrate:deploy
 ```
 
