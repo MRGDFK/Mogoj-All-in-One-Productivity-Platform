@@ -1,3 +1,4 @@
+import type { Recurrence } from "../recurrence";
 // Generic API response envelope shared by every endpoint.
 
 export interface ApiSuccessResponse<T> {
@@ -99,6 +100,8 @@ export interface Task {
   startDate: string | null;
   tags: Tag[];
   isRecurring: boolean;
+  /** Set on the open copy of a repeating task; moves to the next copy when it's completed */
+  recurrence: Recurrence | null;
   order: number;
   createdAt: string;
   updatedAt: string;

@@ -110,6 +110,9 @@ function SidePanel({ visible, onClose }: { visible: boolean; onClose: () => void
           <MogojMark size={22} />
           <Text style={s.brand}>Mogoj</Text>
           <View style={{ flex: 1 }} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => go("/search")} hitSlop={8} style={({ pressed }) => [s.icon, pressed && s.pressed]}>
+            <Ionicons name="search" size={19} color={colors.muted} />
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={onClose} hitSlop={8} style={({ pressed }) => [s.icon, pressed && s.pressed]}>
             <Ionicons name="close" size={20} color={colors.muted} />
           </Pressable>

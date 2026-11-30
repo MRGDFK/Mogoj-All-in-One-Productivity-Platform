@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-na
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import type { Task } from "@mogoj/shared";
+import { REPEAT_PRESETS, recurrenceLabel, repeatPresetKey, ruleForPreset, type Recurrence, type Task } from "@mogoj/shared";
 import { useOutbox } from "../lib/outboxContext";
 import { dayKey, deadlineLabel, dueDateForDay, localDayKey } from "../lib/deadline";
 import type { TaskPatch, TaskRow } from "../lib/outbox";
@@ -41,6 +41,7 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
   const [status, setStatus] = useState<Task["status"]>("todo");
   const [priority, setPriority] = useState<Task["priority"]>("medium");
   const [dueKey, setDueKey] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<Recurrence | null>(null);
   const [iosPicker, setIosPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,6 +54,7 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     setStatus(t.status);
     setPriority(t.priority);
     setDueKey(t.dueDate ? dayKey(t.dueDate) : null);
+    setRepeat(t.recurrence ?? null);
     setIosPicker(false);
     setError(null);
   }, [row, serverTask]);
@@ -85,6 +87,7 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     if (priority !== shown.priority) patch.priority = priority;
     const shownKey = shown.dueDate ? dayKey(shown.dueDate) : null;
     if (dueKey !== shownKey) patch.dueDate = dueKey ? dueDateForDay(dueKey) : null;
+    if (JSON.stringify(repeat) !== JSON.stringify(shown.recurrence ?? null)) patch.recurrence = repeat;
     if (Object.keys(patch).length) {
       outbox.editTask(base, patch);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -149,6 +152,28 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
           display="inline"
           themeVariant="dark"
           onChange={(_, date) => date && setDueKey(localDayKey(date))}
+        />
+      ) : null}
+
+      <Text style={ui.section}>REPEAT</Text>
+      <View style={s.row}>
+        <Chip label="Never" selected={!repeat} onPress={() => setRepeat(null)} />
+        {REPEAT_PRESETS.map((p) => (
+          <Chip
+            key={p.key}
+            label={p.label}
+            selected={repeatPresetKey(repeat) === p.key}
+            onPress={() => setRepeat(ruleForPreset(p.key, repeat?.basis))}
+          />
+        ))}
+        {repeat && repeatPresetKey(repeat) === "custom" ? <Chip label={recurrenceLabel(repeat)} selected onPress={() => {}} /> : null}
+      </View>
+      {repeat ? (
+        <Chip
+          label="Count from when it's done"
+          icon={<Ionicons name="checkmark-done" size={15} color={repeat.basis === "done" ? colors.foreground : colors.muted} />}
+          selected={repeat.basis === "done"}
+          onPress={() => setRepeat({ ...repeat, basis: repeat.basis === "done" ? "due" : "done" })}
         />
       ) : null}
 

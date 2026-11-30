@@ -75,7 +75,20 @@ export default function Home() {
     <Screen
       title="HQ"
       subtitle={[DATE_FMT.format(new Date()), stats?.summary].filter(Boolean).join(" · ")}
-      right={<OfflineMarker />}
+      right={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
+          <OfflineMarker />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Search"
+            onPress={() => router.push("/search")}
+            hitSlop={8}
+            style={({ pressed }) => [s.searchButton, pressed && { backgroundColor: colors.cardPressed }]}
+          >
+            <Ionicons name="search" size={20} color={colors.foreground} />
+          </Pressable>
+        </View>
+      }
     >
       <ScrollView
         style={{ marginHorizontal: -space.lg }}
@@ -201,6 +214,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 }
 
 const s = StyleSheet.create({
+  searchButton: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   strip: { flexDirection: "row", padding: 0 },
   cell: { flex: 1, minHeight: 72, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: space.xs },
   divider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.hairline },

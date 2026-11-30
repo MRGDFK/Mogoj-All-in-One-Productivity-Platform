@@ -1,0 +1,85 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { planReminders, readNotificationPrefs, withNotificationPrefs, type ReminderTask } from "./reminders";
+
+// Times are local (the device schedules in its own timezone); due dates are noon-UTC calendar days.
+const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
+const due = (s: string) => `${s}T12:00:00.000Z`;
+const on = readNotificationPrefs({ notifications: { enabled: true } });
+
+const tasks: ReminderTask[] = [
+  { id: "a", title: "Pay rent", dueDate: due("2026-12-01"), status: "todo" },
+  { id: "b", title: "Call bank", dueDate: due("2026-12-01"), status: "in_progress" },
+  { id: "c", title: "Old thing", dueDate: due("2026-11-28"), status: "todo" },
+  { id: "d", title: "Finished", dueDate: due("2026-12-01"), status: "done" },
+  { id: "e", title: "No date", dueDate: null, status: "todo" },
+];
+
+test("prefs default to off with 08:00 digest and 09:00 due reminders; bad values fall back", () => {
+  assert.deepEqual(readNotificationPrefs({}), {
+    enabled: false,
+    digest: true,
+    digestTime: "08:00",
+    dueReminders: true,
+    reminderTime: "09:00",
+  });
+  assert.equal(readNotificationPrefs({ notifications: { enabled: true, digestTime: "25:99" } }).digestTime, "08:00");
+  assert.equal(readNotificationPrefs(null).enabled, false);
+});
+
+test("saving notification prefs keeps every other preference", () => {
+  const next = withNotificationPrefs({ quickCaptureShortcut: "mod+j", notifications: { enabled: false } }, { ...on, digestTime: "07:30" });
+  assert.equal(next.quickCaptureShortcut, "mod+j");
+  assert.deepEqual(next.notifications, { ...on, digestTime: "07:30" });
+});
+
+test("turned off → nothing is scheduled", () => {
+  assert.deepEqual(planReminders(tasks, readNotificationPrefs({}), local(2026, 11, 30, 10)), []);
+});
+
+test("one due-day reminder per open dated task, at the reminder time on its due day", () => {
+  const plan = planReminders(tasks, { ...on, digest: false }, local(2026, 11, 30, 10));
+  assert.deepEqual(
+    plan.map((r) => [r.id, r.at.getTime(), r.taskId]),
+    [
+      ["due:a:2026-12-01", local(2026, 12, 1, 9).getTime(), "a"],
+      ["due:b:2026-12-01", local(2026, 12, 1, 9).getTime(), "b"],
+    ],
+  );
+  assert.equal(plan[0]!.title, "Pay rent");
+  assert.equal(plan[0]!.body, "Due today");
+});
+
+test("reminders already in the past are skipped", () => {
+  const plan = planReminders(tasks, { ...on, digest: false }, local(2026, 12, 1, 9, 30));
+  assert.deepEqual(plan, []);
+});
+
+test("daily digest counts that day's due tasks and the overdue ones; empty days are skipped", () => {
+  const plan = planReminders(tasks, { ...on, dueReminders: false }, local(2026, 11, 30, 10), 3);
+  // Nov 30 08:00 already passed; Dec 1: 2 due + 1 overdue (c); Dec 2: a and b would be overdue too (3)
+  assert.deepEqual(
+    plan.map((r) => [r.id, r.at.getTime(), r.body]),
+    [
+      ["digest:2026-12-01", local(2026, 12, 1, 8).getTime(), "2 due today · 1 overdue"],
+      ["digest:2026-12-02", local(2026, 12, 2, 8).getTime(), "3 overdue"],
+    ],
+  );
+  assert.equal(plan[0]!.taskId, undefined);
+});
+
+test("nothing open and dated → no digest", () => {
+  assert.deepEqual(planReminders([tasks[3]!, tasks[4]!], on, local(2026, 11, 30, 6)), []);
+});
+
+test("results are sorted by time and capped", () => {
+  const many: ReminderTask[] = Array.from({ length: 100 }, (_, i) => ({
+    id: `t${i}`,
+    title: `T${i}`,
+    dueDate: due(`2026-12-0${(i % 7) + 1}`),
+    status: "todo",
+  }));
+  const plan = planReminders(many, on, local(2026, 11, 30, 6), 7, 60);
+  assert.equal(plan.length, 60);
+  for (let i = 1; i < plan.length; i++) assert.ok(plan[i - 1]!.at <= plan[i]!.at);
+});

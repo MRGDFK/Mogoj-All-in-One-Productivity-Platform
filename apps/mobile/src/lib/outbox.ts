@@ -12,6 +12,7 @@ import {
   type InboxItem,
   type InboxType,
   type ProcessInboxItemInput,
+  type Recurrence,
   type Task,
   type TipTapDocument,
 } from "@mogoj/shared";
@@ -54,6 +55,7 @@ export interface TaskPatch {
   status?: Task["status"];
   priority?: Task["priority"];
   dueDate?: string | null;
+  recurrence?: Recurrence | null;
 }
 
 export interface TaskPatchOp extends OpBase {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TaskStatus, Priority } from "../constants/enums";
 import { tagSchema } from "./resource.schema";
+import { recurrenceSchema } from "../recurrence";
 
 const tiptapDocSchema = z.object({
   type: z.literal("doc"),
@@ -30,6 +31,7 @@ export const createTaskSchema = z
     ),
     tags: z.array(tagSchema).max(20).default([]),
     isRecurring: z.boolean().default(false),
+    recurrence: recurrenceSchema.nullable().optional(),
     order: z.number().optional(),
     // Client-generated id so an offline create can be retried without duplicating (mobile).
     clientId: z.string().uuid().optional(),
@@ -59,6 +61,7 @@ export const updateTaskSchema = z.object({
   ),
   tags: z.array(tagSchema).max(20).optional(),
   isRecurring: z.boolean().optional(),
+  recurrence: recurrenceSchema.nullable().optional(),
   order: z.number().optional(),
   // Optimistic concurrency (mobile offline edits): only update if the task is
   // still at this version, otherwise 409. The web never sends it.

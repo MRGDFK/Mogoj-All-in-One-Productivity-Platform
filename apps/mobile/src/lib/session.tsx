@@ -25,6 +25,8 @@ interface Session {
   api: ApiClient;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** PATCH /auth/profile replaces preferences wholesale: pass the merged object. */
+  savePreferences(preferences: Record<string, unknown>): Promise<void>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -73,6 +75,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await api.logout();
       setUser(null);
       setStatus("signedOut");
+    },
+    async savePreferences(preferences) {
+      const before = user;
+      if (before) setUser({ ...before, preferences });
+      try {
+        setUser(await api.request<AuthUser>("PATCH", "/auth/profile", { preferences }));
+      } catch (err) {
+        setUser(before);
+        throw err;
+      }
     },
   };
 

@@ -12,6 +12,8 @@ import { Label } from "@/components/shared/Label";
 import { Avatar } from "@/components/shared/Avatar";
 import { useRouter } from "next/navigation";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
+import { useNotificationPrefs } from "@/hooks/useNotificationPrefs";
+import type { NotificationPrefs } from "@mogoj/shared";
 import {
   DEFAULT_QUICK_CAPTURE_SHORTCUT,
   eventToShortcut,
@@ -80,6 +82,8 @@ export default function SettingsPage() {
       </form>
 
       <ShortcutSetting />
+
+      <NotificationSetting />
 
       <div className="mt-6 border-t border-border pt-4">
         <Button
@@ -158,5 +162,139 @@ function ShortcutSetting() {
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
+  );
+}
+
+type Permission = NotificationPermission | "unsupported";
+const browserPermission = (): Permission => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
+
+function NotificationSetting() {
+  const { prefs, setPrefs } = useNotificationPrefs();
+  const [permission, setPermission] = useState<Permission>("default");
+  useEffect(() => setPermission(browserPermission()), []);
+  const set = (patch: Partial<NotificationPrefs>) => setPrefs({ ...prefs, ...patch });
+
+  async function toggle(enabled: boolean) {
+    set({ enabled });
+    if (enabled && permission === "default") setPermission(await Notification.requestPermission());
+  }
+
+  function test() {
+    if (permission === "granted") new Notification("Mogoj reminders are on", { body: "This is how a reminder looks.", icon: "/favicon.ico" });
+    toast("Mogoj reminders are on", { description: "This is how a reminder looks." });
+  }
+
+  return (
+    <div className="mt-6 space-y-3 border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-medium">Notifications</h2>
+          <p className="text-xs text-muted-foreground">
+            A morning summary and a reminder on each task&apos;s due day. In the browser they show while Mogoj is open; the phone app
+            notifies even when it&apos;s closed.
+          </p>
+        </div>
+        <Toggle label="Notifications" checked={prefs.enabled} onChange={toggle} />
+      </div>
+
+      {prefs.enabled && (
+        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <TimedOption
+            label="Morning summary"
+            hint="What's due today and what's overdue."
+            checked={prefs.digest}
+            time={prefs.digestTime}
+            onChange={(digest) => set({ digest })}
+            onTime={(digestTime) => set({ digestTime })}
+          />
+          <TimedOption
+            label="Due-day reminders"
+            hint="One per task, on the day it's due."
+            checked={prefs.dueReminders}
+            time={prefs.reminderTime}
+            onChange={(dueReminders) => set({ dueReminders })}
+            onTime={(reminderTime) => set({ reminderTime })}
+          />
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-muted-foreground">
+              {permission === "granted"
+                ? "Browser notifications allowed."
+                : permission === "denied"
+                  ? "This browser blocks notifications for Mogoj, so reminders show inside the app. Allow them in the site settings."
+                  : permission === "unsupported"
+                    ? "This browser has no notifications, so reminders show inside the app."
+                    : "Reminders show inside the app until you allow browser notifications."}
+            </p>
+            <div className="flex shrink-0 gap-1">
+              {permission === "default" && (
+                <Button variant="outline" size="sm" onClick={async () => setPermission(await Notification.requestPermission())}>
+                  Allow
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={test}>
+                Send a test
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TimedOption({
+  label,
+  hint,
+  checked,
+  time,
+  onChange,
+  onTime,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  time: string;
+  onChange: (v: boolean) => void;
+  onTime: (v: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-sm">{label}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <input
+          type="time"
+          aria-label={`${label} time`}
+          value={time}
+          disabled={!checked}
+          onChange={(e) => e.target.value && onTime(e.target.value)}
+          className="h-8 rounded-lg border border-white/10 bg-black/40 px-2 text-xs disabled:opacity-40"
+        />
+        <Toggle label={label} checked={checked} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
+function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`spotlight relative h-6 w-11 shrink-0 rounded-full border transition-colors duration-(--dur-fast) ${
+        checked ? "border-brand/60 bg-brand/80" : "border-white/10 bg-white/[0.06]"
+      }`}
+    >
+      <span
+        className={`absolute left-0 top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full bg-white shadow transition-transform duration-(--dur-fast) ease-(--ease-soft) ${
+          checked ? "translate-x-[22px]" : "translate-x-[2px]"
+        }`}
+      />
+    </button>
   );
 }

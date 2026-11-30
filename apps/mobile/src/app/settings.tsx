@@ -10,6 +10,7 @@ import { API_URL } from "../lib/config";
 import { colors, motion, space } from "../lib/theme";
 import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../components/ui";
 import { OfflineMarker } from "../components/TabBar";
+import { NotificationSettings } from "../components/NotificationSettings";
 
 export default function Settings() {
   const { user, signOut } = useSession();
@@ -98,6 +99,10 @@ export default function Settings() {
               <Text style={[styles.text, { flex: 1 }]}>{outbox.online ? syncText : `Offline · ${syncText}`}</Text>
             </View>
           </Card>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(60)}>
+          <NotificationSettings />
         </Animated.View>
 
         {attention.length ? (

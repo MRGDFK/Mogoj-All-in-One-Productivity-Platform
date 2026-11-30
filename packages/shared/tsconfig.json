@@ -4,5 +4,7 @@
     "outDir": "dist",
     "rootDir": "src"
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Tests run under tsx (node:test); like apps/mobile, they stay out of tsc.
+  "exclude": ["src/**/*.test.ts"]
 }

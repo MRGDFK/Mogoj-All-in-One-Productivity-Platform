@@ -8,6 +8,7 @@ import { CompletionIcon } from "@/components/shared/CompletionIcon";
 import { cn } from "@/lib/utils";
 import { PriorityBadge } from "@/components/tasks/PriorityBadge";
 import { DeadlineBadge } from "@/components/tasks/DeadlineBadge";
+import { RepeatMark } from "@/components/tasks/RepeatPicker";
 import { EntityIcon } from "@/components/shared/EntityIcon";
 
 interface TaskListRowProps {
@@ -63,6 +64,7 @@ function TaskListRowImpl({ task, onClick, onMenuClick }: TaskListRowProps) {
         <div className="flex items-center gap-1.5 empty:hidden sm:contents">
           <PriorityBadge priority={task.priority} status={task.status} />
           <DeadlineBadge dueDate={task.dueDate} />
+          <RepeatMark rule={task.recurrence} />
         </div>
       </div>
 

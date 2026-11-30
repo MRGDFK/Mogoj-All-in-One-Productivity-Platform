@@ -7,6 +7,7 @@ import { getDeadlineDisplay } from "@/lib/deadline";
 import { docToText } from "@/lib/tiptap";
 import { breatheClass } from "@/lib/priorityBreath";
 import { cn } from "@/lib/utils";
+import { RepeatMark } from "@/components/tasks/RepeatPicker";
 
 const DEADLINE_COLOR: Record<string, string> = {
   red: "text-red-400",
@@ -82,7 +83,7 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
         </span>
       )}
 
-      {(subtasks.length > 0 || resourceCount > 0 || deadline) && (
+      {(subtasks.length > 0 || resourceCount > 0 || deadline || task.recurrence) && (
         <div className="flex items-center gap-3 border-t border-border pt-2 font-mono text-[11px] tabular-nums text-muted-foreground">
           {subtasks.length > 0 && (
             <span className="inline-flex items-center gap-1" title="Subtasks done">
@@ -96,8 +97,9 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
               {resourceCount}
             </span>
           )}
+          <RepeatMark rule={task.recurrence} className="ml-auto" />
           {deadline && (
-            <span className={cn("ml-auto inline-flex items-center gap-1", !done && DEADLINE_COLOR[deadline.color])}>
+            <span className={cn("inline-flex items-center gap-1", !task.recurrence && "ml-auto", !done && DEADLINE_COLOR[deadline.color])}>
               <CalendarClock className="h-3.5 w-3.5" />
               {deadline.label}
             </span>

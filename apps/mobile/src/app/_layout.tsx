@@ -1,4 +1,5 @@
-import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Stack, router, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "../lib/session";
@@ -6,10 +7,13 @@ import { OutboxProvider } from "../lib/outboxContext";
 import { colors } from "../lib/theme";
 import { QuickCaptureProvider } from "../components/QuickCapture";
 import { SidePanelProvider } from "../components/SidePanel";
+import { setupNotifications } from "../lib/notifications";
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
+  // Tapping a reminder opens its screen (Tasks for a due-day reminder, HQ for the summary).
+  useEffect(() => setupNotifications((url) => router.push(url as Href)), []);
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>

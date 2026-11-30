@@ -1,4 +1,5 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma, type Task } from "@prisma/client";
+import { nextInstance, recurrenceSchema } from "@mogoj/shared";
 import type {
   CreateTaskInput,
   UpdateTaskInput,
@@ -110,7 +111,8 @@ async function insertTask(userId: string, input: CreateTaskInput) {
     dueDate: input.dueDate,
     startDate: input.startDate,
     tags: toJsonInput(input.tags),
-    isRecurring: input.isRecurring,
+    isRecurring: input.isRecurring || Boolean(input.recurrence),
+    recurrence: input.recurrence ? toJsonInput(input.recurrence) : undefined,
     order,
     clientId: input.clientId,
   };
@@ -154,6 +156,10 @@ export async function updateTask(userId: string, id: string, input: UpdateTaskIn
     ...(input.startDate !== undefined && { startDate: input.startDate }),
     ...(input.tags !== undefined && { tags: toJsonInput(input.tags) }),
     ...(input.isRecurring !== undefined && { isRecurring: input.isRecurring }),
+    ...(input.recurrence !== undefined && {
+      recurrence: input.recurrence ? toJsonInput(input.recurrence) : Prisma.DbNull,
+      isRecurring: Boolean(input.recurrence),
+    }),
     ...(input.order !== undefined && { order: input.order }),
     ...(input.projectId !== undefined && { projectId: input.projectId }),
     ...(needsAreaResolution && { areaId }),
@@ -174,7 +180,66 @@ export async function updateTask(userId: string, id: string, input: UpdateTaskIn
   else if (input.projectId !== undefined || input.areaId !== undefined) action = "moved";
 
   await writeActivityLog({ userId, entityType: "task", entityId: task.id, action });
+
+  if (action === "completed" && task.recurrence && !task.parentTaskId) {
+    const next = await spawnNextOccurrence(userId, task);
+    if (next) {
+      await writeActivityLog({ userId, entityType: "task", entityId: next.id, action: "created" });
+      task = await prisma.task.findUniqueOrThrow({ where: { id } });
+    }
+  }
   return task;
+}
+
+/**
+ * Completing a repeating task creates its next copy (subtasks reset to todo) and moves the rule
+ * onto it. Clearing the rule on the finished task is the guard: a second "done" spawns nothing.
+ */
+async function spawnNextOccurrence(userId: string, done: Task) {
+  const parsed = recurrenceSchema.safeParse(done.recurrence);
+  if (!parsed.success) return null;
+  const { dueDate, rule } = nextInstance(parsed.data, done.dueDate, new Date());
+  const startDate =
+    done.startDate && done.dueDate ? new Date(done.startDate.getTime() + (dueDate.getTime() - done.dueDate.getTime())) : null;
+  const subtasks = await prisma.task.findMany({ where: { userId, parentTaskId: done.id }, orderBy: { order: "asc" } });
+  const order = await nextOrder(userId, "todo", done.projectId ?? undefined, done.areaId ?? undefined);
+
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.task.updateMany({
+      where: { id: done.id, userId, recurrence: { not: Prisma.DbNull } },
+      data: { recurrence: Prisma.DbNull, isRecurring: false },
+    });
+    if (count === 0) return null;
+    return tx.task.create({
+      data: {
+        userId,
+        projectId: done.projectId,
+        areaId: done.areaId,
+        title: done.title,
+        description: toJsonInput(done.description ?? undefined),
+        status: "todo",
+        priority: done.priority,
+        dueDate,
+        startDate,
+        tags: toJsonInput(done.tags),
+        isRecurring: true,
+        recurrence: toJsonInput(rule),
+        order,
+        subtasks: {
+          create: subtasks.map((s) => ({
+            userId,
+            projectId: done.projectId,
+            areaId: done.areaId,
+            title: s.title,
+            description: toJsonInput(s.description ?? undefined),
+            priority: s.priority,
+            tags: toJsonInput(s.tags),
+            order: s.order,
+          })),
+        },
+      },
+    });
+  });
 }
 
 export async function deleteTask(userId: string, id: string) {

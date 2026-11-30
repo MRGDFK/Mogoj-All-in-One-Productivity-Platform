@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronRight, FolderKanban } from "lucide-react";
 import { EntityIcon } from "@/components/shared/EntityIcon";
-import type { CreateTaskInput, Priority, TaskStatus } from "@mogoj/shared";
+import type { CreateTaskInput, Priority, Recurrence, TaskStatus } from "@mogoj/shared";
 import { createTaskSchema } from "@mogoj/shared";
 import { useProjects } from "@/hooks/useProjects";
 import { useAreas } from "@/hooks/useAreas";
@@ -16,6 +16,7 @@ import { Modal } from "@/components/shared/Modal";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 import { Textarea } from "@/components/shared/Textarea";
+import { RepeatPicker } from "@/components/tasks/RepeatPicker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/Select";
 import { PriorityIcon, PRIORITY_LABELS } from "@/components/shared/PriorityIcon";
 import { StatusIcon, STATUS_LABELS } from "@/components/shared/StatusIcon";
@@ -44,7 +45,7 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
   const [status, setStatus] = useState<TaskStatus>("todo");
   const [dueDate, setDueDate] = useState(defaultDueDate ?? "");
   const [dueTime, setDueTime] = useState("");
-  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurrence, setRecurrence] = useState<Recurrence | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const contextProject = defaultProjectId ? projects?.find((p) => p.id === defaultProjectId) : undefined;
@@ -58,7 +59,7 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
     setStatus("todo");
     setDueDate(defaultDueDate ?? "");
     setDueTime("");
-    setIsRecurring(false);
+    setRecurrence(null);
     setError(null);
   }
 
@@ -73,7 +74,8 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
       priority,
       status,
       dueDate: dueDate ? new Date(`${dueDate}T${dueTime || "12:00"}`) : undefined,
-      isRecurring,
+      isRecurring: Boolean(recurrence),
+      recurrence,
       tags: [],
     } satisfies Partial<CreateTaskInput>);
     if (!parsed.success) {
@@ -200,17 +202,9 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <input
-            id="task-recurring"
-            type="checkbox"
-            checked={isRecurring}
-            onChange={(e) => setIsRecurring(e.target.checked)}
-            className="h-3.5 w-3.5 cursor-pointer"
-          />
-          <label htmlFor="task-recurring" className="cursor-pointer">
-            Recurring task — repeats automatically on completion
-          </label>
+        <div className="space-y-1.5">
+          <Label>Repeat</Label>
+          <RepeatPicker value={recurrence} onChange={setRecurrence} />
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}

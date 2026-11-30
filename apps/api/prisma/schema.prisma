@@ -206,6 +206,8 @@ model Task {
   startDate   DateTime?
   tags        Json       @default("[]")
   isRecurring Boolean    @default(false)
+  /// Repeat rule (@mogoj/shared recurrenceSchema); null = not repeating
+  recurrence  Json?
   order       Float      @default(0)
   // Client-generated id (mobile offline create): a retried create returns the same row.
   clientId    String?

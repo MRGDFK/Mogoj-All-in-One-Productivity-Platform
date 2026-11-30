@@ -7,6 +7,7 @@ import { ResourceDetailSheet } from "@/components/resources/ResourceDetailSheet"
 import { QuickCaptureDialog } from "@/components/layout/QuickCaptureDialog";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { GlobalCreateDialogs } from "@/components/layout/createActions";
+import { WebReminders } from "@/components/layout/WebReminders";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   // Floating chrome: sidebar and header sit inset from the window edges as glass panels
@@ -22,6 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <ProjectDetailSheet />
       <ResourceDetailSheet />
       <QuickCaptureDialog />
+      <WebReminders />
       <GlobalCreateDialogs />
       <MobileTabBar />
     </div>

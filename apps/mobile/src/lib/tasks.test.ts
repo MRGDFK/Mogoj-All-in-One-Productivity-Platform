@@ -124,3 +124,11 @@ test("discarding a failed edit ('use theirs') shows the server version again", (
   const rows = applyTaskEdits([task("t1")], discardOp([failed], eid(1)));
   assert.deepEqual([rows[0]!.task.status, rows[0]!.sync], ["todo", "synced"]);
 });
+
+test("a Repeat edit is validated, queued and shown; null stops the repeat", () => {
+  const weekly = { freq: "weekly" as const, interval: 1, basis: "due" as const };
+  const op = edit(1, { recurrence: weekly });
+  assert.deepEqual(applyTaskEdits([task("t1")], [op])[0]!.task.recurrence, weekly);
+  assert.equal(applyTaskEdits([task("t1", { recurrence: weekly })], [edit(2, { recurrence: null })])[0]!.task.recurrence, null);
+  assert.throws(() => edit(3, { recurrence: { freq: "hourly" } as never }));
+});
