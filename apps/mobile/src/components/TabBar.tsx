@@ -7,14 +7,16 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useInboxRows, useOutbox } from "../lib/outboxContext";
 import { colors, motion, radius, surfaces } from "../lib/theme";
-import { useQuickCapture } from "./QuickCapture";
+import { useRouter } from "expo-router";
+import { usePanel } from "./SidePanel";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type IconName = keyof typeof Ionicons.glyphMap;
 
-// Routes not listed here (projects) stay reachable but get no tab: Projects opens from More.
+// Routes not listed here (projects) stay reachable but get no tab: they open from the side panel.
+// "more" isn't a route: it opens the side panel.
 const TABS: Record<string, { label: string; on: IconName; off: IconName }> = {
-  home: { label: "Home", on: "grid", off: "grid-outline" },
+  home: { label: "HQ", on: "grid", off: "grid-outline" },
   inbox: { label: "Inbox", on: "file-tray-full", off: "file-tray-outline" },
   tasks: { label: "Tasks", on: "checkbox", off: "checkbox-outline" },
   more: { label: "More", on: "menu", off: "menu-outline" },
@@ -50,7 +52,7 @@ function TabButton({ name, focused, badge, onPress }: { name: string; focused: b
 }
 
 function PlusButton() {
-  const capture = useQuickCapture();
+  const router = useRouter();
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: -12 }, { scale: scale.value }] }));
   return (
@@ -63,7 +65,7 @@ function PlusButton() {
           onPressOut={() => (scale.value = withSpring(1, { damping: 12, stiffness: 240 }))}
           onPress={() => {
             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            capture.open();
+            router.push("/capture");
           }}
           style={styles.plusHit}
         >
@@ -77,6 +79,7 @@ function PlusButton() {
 /** The web's floating frosted bottom bar: Inbox · Tasks · (+) · Projects · More. Slides away while typing. */
 export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
+  const panel = usePanel();
   const { rows } = useInboxRows();
   const hidden = useSharedValue(0);
 
@@ -121,6 +124,15 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
       {shown.slice(0, 2)}
       <PlusButton />
       {shown.slice(2)}
+      <TabButton
+        name="more"
+        focused={false}
+        badge={0}
+        onPress={() => {
+          void Haptics.selectionAsync();
+          panel.open();
+        }}
+      />
     </Animated.View>
   );
 }

@@ -10,6 +10,12 @@ export interface Capture {
 
 const append = (current: string, heard: string) => (current.trim() ? `${current.trimEnd()} ${heard}` : heard);
 
+/** Full-page capture (one text box): dictated words continue whatever is already typed. */
+export function appendHeard(text: string, heard: string): string {
+  const words = heard.trim();
+  return words ? append(text, words) : text;
+}
+
 /** Dictated text fills the title first, then the description (web Quick Capture's dictation rule). */
 export function fillFromDictation(
   fields: { title: string; description: string },

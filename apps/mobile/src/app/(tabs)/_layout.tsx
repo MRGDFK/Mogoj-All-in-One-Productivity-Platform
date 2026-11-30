@@ -16,7 +16,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="inbox" options={{ title: "Inbox" }} />
       <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
       <Tabs.Screen name="projects" options={{ title: "Projects" }} />
-      <Tabs.Screen name="more" options={{ title: "More" }} />
     </Tabs>
   );
 }

@@ -3,15 +3,15 @@ import { useRouter } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSession } from "../../lib/session";
-import { useOutbox } from "../../lib/outboxContext";
-import { attentionItems, type AttentionItem } from "../../lib/outbox";
-import { API_URL } from "../../lib/config";
-import { colors, motion, space } from "../../lib/theme";
-import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../../components/ui";
-import { OfflineMarker } from "../../components/TabBar";
+import { useSession } from "../lib/session";
+import { useOutbox } from "../lib/outboxContext";
+import { attentionItems, type AttentionItem } from "../lib/outbox";
+import { API_URL } from "../lib/config";
+import { colors, motion, space } from "../lib/theme";
+import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../components/ui";
+import { OfflineMarker } from "../components/TabBar";
 
-export default function More() {
+export default function Settings() {
   const { user, signOut } = useSession();
   const outbox = useOutbox();
   const queryClient = useQueryClient();
@@ -60,7 +60,7 @@ export default function More() {
   const initial = (user?.name ?? user?.email ?? "?").trim().charAt(0).toUpperCase();
 
   return (
-    <Screen title="More" right={<OfflineMarker />}>
+    <Screen title="Settings" onBack right={<OfflineMarker />}>
       <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: bottom }}>
         <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease)}>
           <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
@@ -84,18 +84,6 @@ export default function More() {
               {user?.email ? <Text style={styles.muted}>{user.email}</Text> : null}
             </View>
           </Card>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(20)}>
-          <PressableCard
-            accessibilityRole="button"
-            onPress={() => router.navigate("/projects")}
-            style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
-          >
-            <Ionicons name="folder-open-outline" size={20} color={colors.foreground} />
-            <Text style={[styles.text, { flex: 1, fontWeight: "600" }]}>Projects</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </PressableCard>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(40)}>

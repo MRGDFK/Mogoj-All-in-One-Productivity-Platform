@@ -5,6 +5,7 @@ import { SessionProvider } from "../lib/session";
 import { OutboxProvider } from "../lib/outboxContext";
 import { colors } from "../lib/theme";
 import { QuickCaptureProvider } from "../components/QuickCapture";
+import { SidePanelProvider } from "../components/SidePanel";
 
 const queryClient = new QueryClient();
 
@@ -14,14 +15,18 @@ export default function RootLayout() {
       <SessionProvider>
         <OutboxProvider>
           <QuickCaptureProvider>
-            <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-                animation: "fade",
-              }}
-            />
+            <SidePanelProvider>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                  animation: "fade",
+                }}
+              >
+                <Stack.Screen name="capture" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
+              </Stack>
+            </SidePanelProvider>
           </QuickCaptureProvider>
         </OutboxProvider>
       </SessionProvider>

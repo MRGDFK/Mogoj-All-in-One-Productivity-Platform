@@ -53,7 +53,7 @@ export function QuickCaptureProvider({ children }: { children: ReactNode }) {
 }
 
 /** "Save as" picker: the highlight slides between options (the web's layoutId pill). */
-function TypePicker({ value, onChange }: { value: InboxType; onChange: (t: InboxType) => void }) {
+export function TypePicker({ value, onChange }: { value: InboxType; onChange: (t: InboxType) => void }) {
   const [width, setWidth] = useState(0);
   const index = TYPES.findIndex((t) => t.value === value);
   const x = useSharedValue(0);

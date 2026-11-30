@@ -1,7 +1,7 @@
 import Storage from "expo-sqlite/kv-store";
 import { ApiRequestError } from "./apiClient";
 
-export const CACHE_KEYS = ["mogoj.inboxCache", "mogoj.areas", "mogoj.projects", "mogoj.tasks", "mogoj.dashboard"] as const;
+export const CACHE_KEYS = ["mogoj.inboxCache", "mogoj.areas", "mogoj.projects", "mogoj.tasks", "mogoj.dashboard", "mogoj.resources", "mogoj.archive"] as const;
 type CacheKey = (typeof CACHE_KEYS)[number];
 
 /** Loads from the API and remembers the result; offline, returns the last result instead. */

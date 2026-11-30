@@ -11,9 +11,15 @@ import {
 } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
+import Constants, { ExecutionEnvironment } from "expo-constants";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { colors, motion, radius, space, surfaces } from "../lib/theme";
+
+// Expo Go's dev-menu button sits top-right; installed builds don't have it, so titles get the full row
+const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 /** Glowing progress track (0..1); the fill eases to its value, from empty on first show. */
 export function Progress({ value }: { value: number }) {
@@ -179,17 +185,49 @@ export function Chip({
 }
 
 /** Tab screen: graphite gradient backdrop, large title row (with an optional right slot), content below. */
-export function Screen({ title, right, children }: { title?: string; right?: ReactNode; children: ReactNode }) {
+export function Screen({
+  title,
+  subtitle,
+  right,
+  onBack,
+  children,
+}: {
+  title?: string;
+  subtitle?: string;
+  right?: ReactNode;
+  /** Pushed screens (Settings, Areas, Resources...): a back chevron before the title. */
+  onBack?: boolean;
+  children: ReactNode;
+}) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   return (
     <View style={styles.screen}>
       <LinearGradient colors={[colors.backgroundTop, colors.background]} locations={[0, 0.55]} style={StyleSheet.absoluteFill} />
       <View style={{ flex: 1, paddingTop: insets.top + space.md, paddingHorizontal: space.lg }}>
         {title ? (
-          <View style={styles.titleRow}>
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-            </Text>
+          <View style={[styles.titleRow, IN_EXPO_GO && { paddingRight: 64 }]}>
+            {onBack ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Back"
+                onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
+                hitSlop={8}
+                style={({ pressed }) => [styles.back, pressed && { backgroundColor: colors.cardPressed }]}
+              >
+                <Ionicons name="chevron-back" size={22} color={colors.foreground} />
+              </Pressable>
+            ) : null}
+            <View style={{ flexShrink: 1, flexGrow: 1, gap: 2 }}>
+              <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text style={styles.muted} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
             {right}
           </View>
         ) : null}
@@ -216,7 +254,15 @@ export const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: space.lg,
     minHeight: 44,
-    paddingRight: 64, // Expo Go's dev-menu button sits top-right during development
+    gap: space.sm,
+  },
+  back: {
+    width: 40,
+    height: 40,
+    marginLeft: -space.sm,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   card: { ...surfaces.card, borderRadius: radius.md, padding: space.lg, overflow: "hidden" },
   track: { height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.4)", overflow: "hidden" },

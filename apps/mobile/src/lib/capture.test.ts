@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCapture, fillFromDictation } from "./capture";
+import { appendHeard, buildCapture, fillFromDictation } from "./capture";
 import { newCaptureOp } from "./outbox";
+
+test("full-page capture: dictation fills an empty box, then continues the text", () => {
+  assert.equal(appendHeard("", " buy milk "), "buy milk");
+  assert.equal(appendHeard("Groceries\nbuy milk  ", "and eggs"), "Groceries\nbuy milk and eggs");
+  assert.equal(appendHeard("keep", "   "), "keep");
+});
 
 // Dictation (web useDictation + append): fills the title first, then the description.
 test("dictation fills an empty title first", () => {
