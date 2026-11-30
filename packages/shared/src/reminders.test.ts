@@ -83,3 +83,30 @@ test("results are sorted by time and capped", () => {
   assert.equal(plan.length, 60);
   for (let i = 1; i < plan.length; i++) assert.ok(plan[i - 1]!.at <= plan[i]!.at);
 });
+
+test("a task's own reminder fires at its exact time, even with the Reminders switch off", () => {
+  const at = local(2026, 12, 3, 14, 25);
+  const list: ReminderTask[] = [
+    { id: "r", title: "Dentist", dueDate: due("2026-12-03"), status: "todo", remindAt: at.toISOString() },
+    { id: "x", title: "Done one", dueDate: null, status: "done", remindAt: at.toISOString() },
+    { id: "p", title: "Past", dueDate: null, status: "todo", remindAt: local(2026, 11, 29, 9).toISOString() },
+  ];
+  const plan = planReminders(list, readNotificationPrefs({}), local(2026, 11, 30, 10));
+  assert.deepEqual(
+    plan.map((r) => [r.id, r.kind, r.at.getTime(), r.taskId, r.title]),
+    [[`at:r:${at.toISOString()}`, "at", at.getTime(), "r", "Dentist"]],
+  );
+});
+
+test("a task with its own reminder gets no extra due-day reminder; reminders past the 7-day window still count", () => {
+  const far = local(2026, 12, 20, 7, 5);
+  const list: ReminderTask[] = [
+    { id: "r", title: "Dentist", dueDate: due("2026-12-01"), status: "todo", remindAt: local(2026, 12, 1, 14).toISOString() },
+    { id: "f", title: "Far away", dueDate: null, status: "todo", remindAt: far.toISOString() },
+  ];
+  const plan = planReminders(list, { ...on, digest: false }, local(2026, 11, 30, 10));
+  assert.deepEqual(
+    plan.map((r) => r.id),
+    [`at:r:${local(2026, 12, 1, 14).toISOString()}`, `at:f:${far.toISOString()}`],
+  );
+});

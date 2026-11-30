@@ -61,14 +61,15 @@ async function schedule(tasks: ReminderTask[], prefs: NotificationPrefs) {
   const N = load();
   if (!N) return;
   await N.cancelAllScheduledNotificationsAsync();
-  if (!prefs.enabled || !(await N.getPermissionsAsync()).granted) return;
+  // The plan itself honours the switch (a task's own reminder fires even when it's off).
+  if (!(await N.getPermissionsAsync()).granted) return;
   if (Platform.OS === "android") {
     await N.setNotificationChannelAsync(CHANNEL, { name: "Reminders", importance: N.AndroidImportance.HIGH });
   }
   for (const r of planReminders(tasks, prefs, new Date())) {
     await N.scheduleNotificationAsync({
       identifier: r.id,
-      content: { title: r.title, body: r.body, data: { url: r.kind === "due" ? "/tasks" : "/home" } },
+      content: { title: r.title, body: r.body, data: { url: r.kind === "digest" ? "/home" : "/tasks" } },
       trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
     });
   }

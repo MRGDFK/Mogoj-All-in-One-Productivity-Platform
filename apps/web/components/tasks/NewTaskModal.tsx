@@ -17,6 +17,7 @@ import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 import { Textarea } from "@/components/shared/Textarea";
 import { RepeatPicker } from "@/components/tasks/RepeatPicker";
+import { ReminderInput } from "@/components/tasks/ReminderInput";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/Select";
 import { PriorityIcon, PRIORITY_LABELS } from "@/components/shared/PriorityIcon";
 import { StatusIcon, STATUS_LABELS } from "@/components/shared/StatusIcon";
@@ -44,7 +45,7 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
   const [priority, setPriority] = useState<Priority>("medium");
   const [status, setStatus] = useState<TaskStatus>("todo");
   const [dueDate, setDueDate] = useState(defaultDueDate ?? "");
-  const [dueTime, setDueTime] = useState("");
+  const [remindAt, setRemindAt] = useState<string | null>(null);
   const [recurrence, setRecurrence] = useState<Recurrence | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +59,7 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
     setPriority("medium");
     setStatus("todo");
     setDueDate(defaultDueDate ?? "");
-    setDueTime("");
+    setRemindAt(null);
     setRecurrence(null);
     setError(null);
   }
@@ -73,7 +74,9 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
       projectId: projectId === NO_PROJECT ? undefined : projectId,
       priority,
       status,
-      dueDate: dueDate ? new Date(`${dueDate}T${dueTime || "12:00"}`) : undefined,
+      // Due dates are calendar days at noon UTC; the exact time lives in the reminder.
+      dueDate: dueDate ? new Date(`${dueDate}T12:00:00Z`) : undefined,
+      remindAt: remindAt ? new Date(remindAt) : undefined,
       isRecurring: Boolean(recurrence),
       recurrence,
       tags: [],
@@ -173,14 +176,10 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="task-due-date">Due date</Label>
             <Input id="task-due-date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="task-due-time">Due time</Label>
-            <Input id="task-due-time" type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>Status</Label>
@@ -205,6 +204,15 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
         <div className="space-y-1.5">
           <Label>Repeat</Label>
           <RepeatPicker value={recurrence} onChange={setRecurrence} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Remind me</Label>
+          <ReminderInput
+            value={remindAt}
+            onChange={setRemindAt}
+            className="h-9 rounded-lg border border-input bg-white/[0.03] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+          />
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}

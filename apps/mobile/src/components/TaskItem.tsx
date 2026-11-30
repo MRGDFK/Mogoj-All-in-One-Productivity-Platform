@@ -1,9 +1,9 @@
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import type { Task } from "@mogoj/shared";
+import { recurrenceLabel, type Task } from "@mogoj/shared";
 import type { TaskRow } from "../lib/outbox";
-import { deadlineLabel } from "../lib/deadline";
+import { deadlineLabel, reminderLabel } from "../lib/deadline";
 import { colors, space } from "../lib/theme";
 import FolderKanban from "lucide-react-native/icons/folder-kanban";
 import { PressableCard, styles } from "./ui";
@@ -32,6 +32,7 @@ export function TaskItem({ row, onPress, onToggle, hidePlace }: { row: TaskRow; 
   const due = deadlineLabel(t.dueDate);
   const place = hidePlace ? undefined : (t.project ?? t.area ?? undefined);
   const prio = colors.prio[t.priority];
+  const remind = done ? null : reminderLabel(t.remindAt);
   return (
     <PressableCard onPress={onPress} style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingLeft: space.lg + 2 }}>
       {/* Priority edge, like the web's list rows */}
@@ -81,6 +82,15 @@ export function TaskItem({ row, onPress, onToggle, hidePlace }: { row: TaskRow; 
                 {due.label}
               </Text>
             </View>
+          ) : null}
+          {remind ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessible accessibilityLabel={`Reminder ${remind}`}>
+              <Ionicons name="notifications-outline" size={13} color={colors.brand} />
+              <Text style={[styles.muted, { color: colors.brand, fontVariant: ["tabular-nums"] }]}>{remind}</Text>
+            </View>
+          ) : null}
+          {t.recurrence && !done ? (
+            <Ionicons name="repeat" size={14} color={colors.muted} accessibilityLabel={`Repeats: ${recurrenceLabel(t.recurrence)}`} />
           ) : null}
           {row.sync === "pending" ? <Ionicons name="cloud-upload-outline" size={14} color={colors.muted} accessibilityLabel="Waiting to sync" /> : null}
         </View>

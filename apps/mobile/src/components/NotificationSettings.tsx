@@ -55,7 +55,8 @@ export function NotificationSettings() {
 
   return (
     <Card style={{ gap: space.md }}>
-      <Row label="Reminders" hint="A morning summary and a nudge on each task's due day, even when the app is closed.">
+      <Text style={styles.section}>Notifications</Text>
+      <Row label="Reminders" hint="A morning summary and a nudge on each task's due day, even when the app is closed. Reminders you set on a task always show.">
         <Switch value={prefs.enabled} onValueChange={toggle} disabled={saving} trackColor={{ true: colors.brand }} accessibilityLabel="Reminders" />
       </Row>
       {prefs.enabled ? (

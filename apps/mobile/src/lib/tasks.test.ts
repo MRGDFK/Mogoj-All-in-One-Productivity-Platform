@@ -132,3 +132,10 @@ test("a Repeat edit is validated, queued and shown; null stops the repeat", () =
   assert.equal(applyTaskEdits([task("t1", { recurrence: weekly })], [edit(2, { recurrence: null })])[0]!.task.recurrence, null);
   assert.throws(() => edit(3, { recurrence: { freq: "hourly" } as never }));
 });
+
+test("a reminder edit is validated, queued and shown; null clears it", () => {
+  const at = "2026-12-03T08:30:00.000Z";
+  assert.equal(applyTaskEdits([task("t1")], [edit(1, { remindAt: at })])[0]!.task.remindAt, at);
+  assert.equal(applyTaskEdits([task("t1", { remindAt: at })], [edit(2, { remindAt: null })])[0]!.task.remindAt, null);
+  assert.throws(() => edit(3, { remindAt: "next tuesday" }));
+});

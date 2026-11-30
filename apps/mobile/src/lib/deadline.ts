@@ -30,3 +30,16 @@ export function deadlineLabel(
   if (diff === 0) return { label: "Today", tone: "today" };
   return { label: diff === 1 ? "Tomorrow" : `In ${diff}d`, tone: "soon" };
 }
+
+/** When a task's own reminder fires, short enough for a row: "2:25 PM", "Tomorrow 9:00 AM", "Fri 9:00 AM", "20 Dec". Past or none → null. */
+export function reminderLabel(remindAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!remindAt) return null;
+  const at = new Date(remindAt);
+  if (at <= now) return null;
+  const days = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days === 0) return time;
+  if (days === 1) return `Tomorrow ${time}`;
+  if (days < 7) return `${at.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
+  return at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}

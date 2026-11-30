@@ -102,6 +102,7 @@ export interface Task {
   isRecurring: boolean;
   /** Set on the open copy of a repeating task; moves to the next copy when it's completed */
   recurrence: Recurrence | null;
+  remindAt: string | null;
   order: number;
   createdAt: string;
   updatedAt: string;

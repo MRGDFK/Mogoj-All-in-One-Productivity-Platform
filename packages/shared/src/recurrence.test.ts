@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextInstance, recurrenceLabel, recurrenceSchema, repeatPresetKey, REPEAT_PRESETS } from "./recurrence";
+import { nextInstance, recurrenceLabel, recurrenceSchema, repeatPresetKey, REPEAT_PRESETS, shiftReminder } from "./recurrence";
 
 // Due dates are calendar days stored at noon UTC.
 const day = (s: string) => new Date(`${s}T12:00:00.000Z`);
@@ -89,4 +89,16 @@ test("presets round-trip: each preset's rule maps back to its key; custom rules 
   assert.equal(repeatPresetKey(rule({ freq: "daily", interval: 4 })), "custom");
   // basis doesn't change the preset (it's a separate toggle)
   assert.equal(repeatPresetKey(rule({ freq: "weekly", basis: "done" })), "weekly");
+});
+
+test("the next copy's reminder keeps its offset from the due date", () => {
+  const remind = new Date("2026-11-30T08:30:00.000Z");
+  const next = shiftReminder(remind, new Date("2026-11-30T12:00:00.000Z"), new Date("2026-12-03T12:00:00.000Z"));
+  assert.equal(next.toISOString(), "2026-12-03T08:30:00.000Z");
+});
+
+test("without a due date the reminder keeps its time of day on the next due day", () => {
+  const remind = new Date("2026-11-28T17:45:00.000Z");
+  const next = shiftReminder(remind, null, new Date("2026-12-01T12:00:00.000Z"));
+  assert.equal(next.toISOString(), "2026-12-01T17:45:00.000Z");
 });

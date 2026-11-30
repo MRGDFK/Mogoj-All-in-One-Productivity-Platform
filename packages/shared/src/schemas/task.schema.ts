@@ -32,6 +32,10 @@ export const createTaskSchema = z
     tags: z.array(tagSchema).max(20).default([]),
     isRecurring: z.boolean().default(false),
     recurrence: recurrenceSchema.nullable().optional(),
+    remindAt: z.preprocess(
+      (val) => (val === "" || val === null ? undefined : val),
+      z.coerce.date().optional()
+    ),
     order: z.number().optional(),
     // Client-generated id so an offline create can be retried without duplicating (mobile).
     clientId: z.string().uuid().optional(),
@@ -62,6 +66,11 @@ export const updateTaskSchema = z.object({
   tags: z.array(tagSchema).max(20).optional(),
   isRecurring: z.boolean().optional(),
   recurrence: recurrenceSchema.nullable().optional(),
+  // null clears the reminder
+  remindAt: z.preprocess(
+    (val) => (val === "" ? undefined : val),
+    z.union([z.null(), z.coerce.date()]).optional()
+  ),
   order: z.number().optional(),
   // Optimistic concurrency (mobile offline edits): only update if the task is
   // still at this version, otherwise 409. The web never sends it.

@@ -208,6 +208,8 @@ model Task {
   isRecurring Boolean    @default(false)
   /// Repeat rule (@mogoj/shared recurrenceSchema); null = not repeating
   recurrence  Json?
+  /// Exact reminder time set by the user; null = none
+  remindAt    DateTime?
   order       Float      @default(0)
   // Client-generated id (mobile offline create): a retried create returns the same row.
   clientId    String?

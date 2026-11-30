@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, deadlineLabel, dueDateForDay, localDayKey } from "./deadline";
+import { dayKey, deadlineLabel, dueDateForDay, localDayKey, reminderLabel } from "./deadline";
 
 // Same rules as apps/web/lib/calendarGrid.ts + deadline.ts: due dates are calendar
 // days stored as noon UTC, read by UTC day; "today" is the viewer's local day.
@@ -35,4 +35,16 @@ test("deadlineLabel matches the web labels", () => {
 test("deadlineLabel compares against the local day late at night too", () => {
   const lateNight = new Date(2026, 10, 29, 23, 50);
   assert.equal(deadlineLabel(dueDateForDay("2026-11-29"), lateNight)?.label, "Today");
+});
+
+test("reminderLabel: time today, Tomorrow, weekday this week, date later; past → null", () => {
+  const now = new Date(2026, 11, 1, 10, 0); // Tue 1 Dec, 10:00 local
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m);
+  assert.equal(reminderLabel(at(1, 14, 25).toISOString(), now), time(at(1, 14, 25)));
+  assert.equal(reminderLabel(at(2, 9).toISOString(), now), `Tomorrow ${time(at(2, 9))}`);
+  assert.equal(reminderLabel(at(4, 9).toISOString(), now), `${at(4, 9).toLocaleDateString(undefined, { weekday: "short" })} ${time(at(4, 9))}`);
+  assert.equal(reminderLabel(at(20, 9).toISOString(), now), at(20, 9).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  assert.equal(reminderLabel(at(1, 9).toISOString(), now), null);
+  assert.equal(reminderLabel(null, now), null);
 });

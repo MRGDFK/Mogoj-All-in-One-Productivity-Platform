@@ -63,6 +63,12 @@ export function nextInstance(rule: Recurrence, due: Date | null, doneAt: Date): 
   return { dueDate: next, rule: keepsDay ? { ...rule, monthDay } : rule };
 }
 
+/** The next copy's reminder: same offset from its due day (or from its own day when there was no due date). */
+export function shiftReminder(remindAt: Date, oldDue: Date | null, newDue: Date): Date {
+  const from = oldDue ? toNoon(oldDue) : toNoon(remindAt);
+  return new Date(remindAt.getTime() + (newDue.getTime() - from.getTime()));
+}
+
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const EVERY = { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" } as const;
 const UNIT = { daily: "day", weekly: "week", monthly: "month", yearly: "year" } as const;

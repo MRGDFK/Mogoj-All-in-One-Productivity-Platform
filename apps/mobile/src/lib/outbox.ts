@@ -56,6 +56,8 @@ export interface TaskPatch {
   priority?: Task["priority"];
   dueDate?: string | null;
   recurrence?: Recurrence | null;
+  /** Exact reminder time (ISO), or null to clear */
+  remindAt?: string | null;
 }
 
 export interface TaskPatchOp extends OpBase {

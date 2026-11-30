@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -7,6 +7,7 @@ import { REPEAT_PRESETS, recurrenceLabel, repeatPresetKey, ruleForPreset, type R
 import { useOutbox } from "../lib/outboxContext";
 import { dayKey, deadlineLabel, dueDateForDay, localDayKey } from "../lib/deadline";
 import type { TaskPatch, TaskRow } from "../lib/outbox";
+import { requestNotificationPermission } from "../lib/notifications";
 import { colors, radius, space } from "../lib/theme";
 import { Button, Chip, styles as ui } from "./ui";
 import { Sheet } from "./Sheet";
@@ -31,6 +32,9 @@ const keyToLocalDate = (key: string) => {
   return new Date(y!, m! - 1, d!);
 };
 
+const remindText = (d: Date) =>
+  `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+
 /** Edits a task. `row.task` is what the phone shows (pending edits applied); `serverTask` is the version edits are based on. */
 export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; serverTask?: Task; onClose: () => void }) {
   const outbox = useOutbox();
@@ -42,7 +46,9 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
   const [priority, setPriority] = useState<Task["priority"]>("medium");
   const [dueKey, setDueKey] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Recurrence | null>(null);
+  const [remindAt, setRemindAt] = useState<Date | null>(null);
   const [iosPicker, setIosPicker] = useState(false);
+  const [iosRemindPicker, setIosRemindPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,7 +61,9 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     setPriority(t.priority);
     setDueKey(t.dueDate ? dayKey(t.dueDate) : null);
     setRepeat(t.recurrence ?? null);
+    setRemindAt(t.remindAt ? new Date(t.remindAt) : null);
     setIosPicker(false);
+    setIosRemindPicker(false);
     setError(null);
   }, [row, serverTask]);
 
@@ -74,6 +82,50 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     }
   }
 
+  // Default: the due day (or today) at 9:00, or the next hour when that has passed.
+  function remindDefault() {
+    const d = dueKey ? keyToLocalDate(dueKey) : new Date();
+    d.setHours(9, 0, 0, 0);
+    if (d > new Date()) return d;
+    const next = new Date();
+    next.setHours(next.getHours() + 1, 0, 0, 0);
+    return next;
+  }
+
+  function pickReminder() {
+    const value = remindAt ?? remindDefault();
+    setError(null);
+    if (Platform.OS !== "android") {
+      if (!remindAt) setRemindAt(value);
+      return setIosRemindPicker((v) => !v);
+    }
+    DateTimePickerAndroid.open({
+      value,
+      mode: "date",
+      onChange: (e, day) => {
+        if (e.type !== "set" || !day) return;
+        DateTimePickerAndroid.open({
+          value,
+          mode: "time",
+          onChange: (e2, time) => {
+            if (e2.type !== "set" || !time) return;
+            const at = new Date(day);
+            at.setHours(time.getHours(), time.getMinutes(), 0, 0);
+            setRemindAt(at);
+          },
+        });
+      },
+    });
+  }
+
+  async function askPermission() {
+    if (await requestNotificationPermission()) return;
+    Alert.alert("Notifications are blocked", "Allow notifications for Mogoj in your phone's settings so this reminder can show.", [
+      { text: "Not now", style: "cancel" },
+      { text: "Open settings", onPress: () => void Linking.openSettings() },
+    ]);
+  }
+
   function save() {
     if (!shown || !base) return onClose();
     const trimmed = title.trim();
@@ -88,6 +140,15 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     const shownKey = shown.dueDate ? dayKey(shown.dueDate) : null;
     if (dueKey !== shownKey) patch.dueDate = dueKey ? dueDateForDay(dueKey) : null;
     if (JSON.stringify(repeat) !== JSON.stringify(shown.recurrence ?? null)) patch.recurrence = repeat;
+    const remindIso = remindAt ? remindAt.toISOString() : null;
+    if (remindIso !== (shown.remindAt ? new Date(shown.remindAt).toISOString() : null)) {
+      if (remindAt && remindAt <= new Date()) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        return setError("Pick a reminder time in the future");
+      }
+      patch.remindAt = remindIso;
+      if (remindAt) void askPermission();
+    }
     if (Object.keys(patch).length) {
       outbox.editTask(base, patch);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -153,6 +214,35 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
           themeVariant="dark"
           onChange={(_, date) => date && setDueKey(localDayKey(date))}
         />
+      ) : null}
+
+      <Text style={ui.section}>REMIND ME</Text>
+      <View style={[s.row, { alignItems: "center" }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={remindAt ? `Reminder: ${remindText(remindAt)}. Change` : "Set a reminder"}
+          onPress={pickReminder}
+          style={({ pressed }) => [s.date, pressed && { backgroundColor: colors.cardPressed }]}
+        >
+          <Ionicons name={remindAt ? "notifications" : "notifications-outline"} size={16} color={remindAt ? colors.foreground : colors.muted} />
+          <Text style={[s.dateText, !remindAt && { color: colors.muted }]}>{remindAt ? remindText(remindAt) : "No reminder"}</Text>
+        </Pressable>
+        {remindAt ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Remove reminder"
+            onPress={() => {
+              setRemindAt(null);
+              setIosRemindPicker(false);
+            }}
+            style={s.clear}
+          >
+            <Ionicons name="close" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+      {iosRemindPicker && remindAt ? (
+        <DateTimePicker value={remindAt} mode="datetime" display="inline" themeVariant="dark" onChange={(_, d) => d && setRemindAt(d)} />
       ) : null}
 
       <Text style={ui.section}>REPEAT</Text>

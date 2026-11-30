@@ -23,7 +23,7 @@ function claim(id: string): boolean {
 }
 
 /**
- * Web reminders: the same plan as the phone (digest + due-day), fired while a Mogoj tab is open.
+ * Web reminders: the same plan as the phone (digest, due-day and exact task reminders), fired while a Mogoj tab is open.
  * A system notification when the browser allows it, and always an in-app toast.
  * shortcut: nothing fires with every tab closed; that needs Web Push (service worker + server), add it if wanted.
  */
@@ -39,7 +39,8 @@ export function WebReminders() {
   }, []);
 
   useEffect(() => {
-    if (!prefs.enabled || !tasks) return;
+    // The plan honours the switch itself: a task's own reminder fires even when it's off.
+    if (!tasks) return;
     const now = new Date();
     const soon = planReminders(tasks, prefs, now, 2).filter((r) => r.at.getTime() - now.getTime() < DAY_MS);
 

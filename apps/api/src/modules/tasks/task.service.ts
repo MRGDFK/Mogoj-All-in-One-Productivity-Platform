@@ -1,5 +1,5 @@
 import { Prisma, type Task } from "@prisma/client";
-import { nextInstance, recurrenceSchema } from "@mogoj/shared";
+import { nextInstance, recurrenceSchema, shiftReminder } from "@mogoj/shared";
 import type {
   CreateTaskInput,
   UpdateTaskInput,
@@ -113,6 +113,7 @@ async function insertTask(userId: string, input: CreateTaskInput) {
     tags: toJsonInput(input.tags),
     isRecurring: input.isRecurring || Boolean(input.recurrence),
     recurrence: input.recurrence ? toJsonInput(input.recurrence) : undefined,
+    remindAt: input.remindAt,
     order,
     clientId: input.clientId,
   };
@@ -156,6 +157,7 @@ export async function updateTask(userId: string, id: string, input: UpdateTaskIn
     ...(input.startDate !== undefined && { startDate: input.startDate }),
     ...(input.tags !== undefined && { tags: toJsonInput(input.tags) }),
     ...(input.isRecurring !== undefined && { isRecurring: input.isRecurring }),
+    ...(input.remindAt !== undefined && { remindAt: input.remindAt }),
     ...(input.recurrence !== undefined && {
       recurrence: input.recurrence ? toJsonInput(input.recurrence) : Prisma.DbNull,
       isRecurring: Boolean(input.recurrence),
@@ -201,6 +203,7 @@ async function spawnNextOccurrence(userId: string, done: Task) {
   const { dueDate, rule } = nextInstance(parsed.data, done.dueDate, new Date());
   const startDate =
     done.startDate && done.dueDate ? new Date(done.startDate.getTime() + (dueDate.getTime() - done.dueDate.getTime())) : null;
+  const remindAt = done.remindAt ? shiftReminder(done.remindAt, done.dueDate, dueDate) : null;
   const subtasks = await prisma.task.findMany({ where: { userId, parentTaskId: done.id }, orderBy: { order: "asc" } });
   const order = await nextOrder(userId, "todo", done.projectId ?? undefined, done.areaId ?? undefined);
 
@@ -221,6 +224,7 @@ async function spawnNextOccurrence(userId: string, done: Task) {
         priority: done.priority,
         dueDate,
         startDate,
+        remindAt,
         tags: toJsonInput(done.tags),
         isRecurring: true,
         recurrence: toJsonInput(rule),

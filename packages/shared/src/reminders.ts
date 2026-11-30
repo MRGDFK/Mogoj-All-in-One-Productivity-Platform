@@ -31,12 +31,14 @@ export interface ReminderTask {
   /** ISO string at noon UTC; its UTC date is the due day */
   dueDate: string | null;
   status: string;
+  /** Exact reminder time set on the task (ISO); fires even with the Reminders switch off */
+  remindAt?: string | null;
 }
 
 export interface PlannedReminder {
   /** Stable across re-plans, so a reminder already shown can be recognised */
   id: string;
-  kind: "digest" | "due";
+  kind: "digest" | "due" | "at";
   at: Date;
   title: string;
   body: string;
@@ -53,12 +55,18 @@ function localAt(key: string, hhmm: string) {
 
 /**
  * What to notify over the next `days` local days: a morning digest (due today + overdue) and one
- * reminder per open task on its due day. Pure; the caller schedules (mobile) or times (web) them.
+ * reminder per open task on its due day, plus every task's own exact reminder (those ignore the
+ * switch and the window; a task with one gets no extra due-day reminder). Pure; the caller
+ * schedules (mobile) or times (web) them.
  */
 export function planReminders(tasks: ReminderTask[], prefs: NotificationPrefs, now: Date, days = 7, cap = 60): PlannedReminder[] {
-  if (!prefs.enabled) return [];
-  const open = tasks.filter((t) => t.dueDate && t.status !== "done").map((t) => ({ ...t, key: t.dueDate!.slice(0, 10) }));
   const out: PlannedReminder[] = [];
+  for (const t of tasks) {
+    if (!t.remindAt || t.status === "done") continue;
+    out.push({ id: `at:${t.id}:${t.remindAt}`, kind: "at", at: new Date(t.remindAt), title: t.title, body: "Reminder", taskId: t.id });
+  }
+  const open = tasks.filter((t) => t.dueDate && t.status !== "done").map((t) => ({ ...t, key: t.dueDate!.slice(0, 10) }));
+  if (!prefs.enabled) return finish(out, now, cap);
 
   for (let i = 0; i < days; i++) {
     const key = localKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
@@ -71,11 +79,14 @@ export function planReminders(tasks: ReminderTask[], prefs: NotificationPrefs, n
       }
     }
     if (prefs.dueReminders) {
-      for (const t of open.filter((t) => t.key === key)) {
+      for (const t of open.filter((t) => t.key === key && !t.remindAt)) {
         out.push({ id: `due:${t.id}:${key}`, kind: "due", at: localAt(key, prefs.reminderTime), title: t.title, body: "Due today", taskId: t.id });
       }
     }
   }
 
-  return out.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, cap);
+  return finish(out, now, cap);
 }
+
+const finish = (out: PlannedReminder[], now: Date, cap: number) =>
+  out.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, cap);

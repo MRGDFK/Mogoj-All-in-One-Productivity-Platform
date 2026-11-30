@@ -33,6 +33,7 @@ function toTaskPatch(input: UpdateTaskInput): Partial<Task> {
   if (input.areaId !== undefined) patch.areaId = input.areaId;
   if (input.isRecurring !== undefined) patch.isRecurring = input.isRecurring;
   if (input.recurrence !== undefined) patch.recurrence = input.recurrence;
+  if (input.remindAt !== undefined) patch.remindAt = input.remindAt ? input.remindAt.toISOString() : null;
   if (input.order !== undefined) patch.order = input.order;
   if (input.dueDate !== undefined) patch.dueDate = input.dueDate ? input.dueDate.toISOString() : null;
   if (input.startDate !== undefined) patch.startDate = input.startDate ? input.startDate.toISOString() : null;
