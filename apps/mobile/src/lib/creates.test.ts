@@ -12,9 +12,10 @@ const ok = (r: ReturnType<typeof buildCreate>) => {
   return r.input;
 };
 
-test("task: needs a title and an area or project; a chosen project wins", () => {
+test("task: needs a title; area and project are optional; a chosen project wins", () => {
   assert.deepEqual(buildCreate("task", { title: " " , areaId: AREA }), { error: "Give it a title" });
-  assert.deepEqual(buildCreate("task", { title: "Pay rent" }), { error: "Choose an area or a project" });
+  // A quick task: no area, no project
+  assert.deepEqual(ok(buildCreate("task", { title: "Pay rent" })), { title: "Pay rent", priority: "medium" });
   assert.deepEqual(ok(buildCreate("task", { title: " Pay rent ", areaId: AREA, projectId: PROJECT })), {
     title: "Pay rent",
     priority: "medium",

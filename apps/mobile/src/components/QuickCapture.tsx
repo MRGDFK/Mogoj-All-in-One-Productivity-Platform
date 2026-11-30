@@ -33,12 +33,14 @@ export function useQuickCapture() {
 export function QuickCaptureProvider({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(false);
   const [creating, setCreating] = useState<Entity | null>(null);
+  const router = useRouter();
   return (
     <QuickCaptureContext.Provider value={{ open: () => setVisible(true) }}>
       {children}
       <QuickCaptureDialog
         visible={visible}
         onClose={() => setVisible(false)}
+        onOpenInbox={() => router.navigate("/inbox")}
         onCreate={(entity) => {
           setVisible(false);
           // Let Quick Capture finish closing before the sheet opens (one modal at a time).
@@ -100,19 +102,21 @@ const CREATE_ACTIONS: { entity: Entity; label: string; icon: keyof typeof Ionico
   { entity: "resource", label: "Resource", icon: "document-text-outline" },
 ];
 
-function QuickCaptureDialog({
+/** onCreate is left out by the floating capture screen, which has no app around it to open a sheet in. */
+export function QuickCaptureDialog({
   visible,
   onClose,
   onCreate,
+  onOpenInbox,
 }: {
   visible: boolean;
   onClose: () => void;
-  onCreate: (entity: Entity) => void;
+  onCreate?: (entity: Entity) => void;
+  onOpenInbox: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const insets = useSafeAreaInsets();
   const outbox = useOutbox();
-  const router = useRouter();
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const descRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [mounted, setMounted] = useState(visible);
@@ -213,7 +217,7 @@ function QuickCaptureDialog({
         <TypePicker value={type} onChange={setType} />
         {menu ? (
           <View style={styles.menu}>
-            {CREATE_ACTIONS.map((a) => (
+            {(onCreate ? CREATE_ACTIONS : []).map((a) => (
               <Pressable
                 key={a.entity}
                 accessibilityRole="button"
@@ -221,7 +225,7 @@ function QuickCaptureDialog({
                 onPress={() => {
                   void Haptics.selectionAsync();
                   setMenu(false);
-                  onCreate(a.entity);
+                  onCreate?.(a.entity);
                 }}
                 style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.cardPressed }]}
               >
@@ -235,7 +239,7 @@ function QuickCaptureDialog({
               onPress={() => {
                 setMenu(false);
                 onClose();
-                router.navigate("/inbox");
+                onOpenInbox();
               }}
               style={({ pressed }) => [styles.menuItem, pressed && { backgroundColor: colors.cardPressed }]}
             >

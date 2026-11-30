@@ -67,12 +67,31 @@ export function TodayTasks({ tasks, upcoming, inboxCount }: TodayTasksProps) {
   );
 }
 
-function TaskRow({ task, onOpen, showDeadline }: { task: Task; onOpen: () => void; showDeadline: boolean }) {
+/**
+ * showHome: name where the task lives (project, else area, else "Quick task"). Only pass it
+ * for task lists that include `area` (the HQ summary's tasks carry the project only).
+ */
+export function TaskRow({
+  task,
+  onOpen,
+  showDeadline,
+  showHome = false,
+}: {
+  task: Task;
+  onOpen: () => void;
+  showDeadline: boolean;
+  showHome?: boolean;
+}) {
   const updateTask = useUpdateTask(task.id);
   const done = task.status === "done";
+  const home = task.project?.name ?? (showHome ? (task.area?.name ?? "Quick task") : undefined);
 
   return (
-    <li className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors duration-(--dur-fast) hover:bg-white/[0.04]">
+    <li
+      className="list-row spotlight flex items-center gap-2.5 rounded-lg px-2 py-1.5"
+      style={{ "--row-accent": `var(--prio-${task.priority})` } as React.CSSProperties}
+    >
+      <span className="row-edge" aria-hidden />
       <button
         type="button"
         onClick={() => updateTask.mutate({ status: done ? "todo" : "done" })}
@@ -82,12 +101,12 @@ function TaskRow({ task, onOpen, showDeadline }: { task: Task; onOpen: () => voi
         <CompletionIcon done={done} className="h-4.5 w-4.5" />
       </button>
 
-      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left" title={task.title}>
+      <button type="button" onClick={onOpen} className="row-nudge min-w-0 flex-1 text-left" title={task.title}>
         <p className={cn("truncate text-sm", done && "text-muted-foreground line-through")}>{task.title}</p>
-        {(task.project || (showDeadline && !done)) && (
+        {(home || (showDeadline && !done)) && (
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             {showDeadline && !done && <DeadlineBadge dueDate={task.dueDate} />}
-            {task.project && <p className="truncate text-xs text-muted-foreground">{task.project.name}</p>}
+            {home && <p className="truncate text-xs text-muted-foreground">{home}</p>}
           </div>
         )}
       </button>

@@ -12,10 +12,11 @@ import { useQuickCapture } from "./QuickCapture";
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type IconName = keyof typeof Ionicons.glyphMap;
 
+// Routes not listed here (projects) stay reachable but get no tab: Projects opens from More.
 const TABS: Record<string, { label: string; on: IconName; off: IconName }> = {
+  home: { label: "Home", on: "grid", off: "grid-outline" },
   inbox: { label: "Inbox", on: "file-tray-full", off: "file-tray-outline" },
   tasks: { label: "Tasks", on: "checkbox", off: "checkbox-outline" },
-  projects: { label: "Projects", on: "folder-open", off: "folder-outline" },
   more: { label: "More", on: "menu", off: "menu-outline" },
 };
 
@@ -96,7 +97,7 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   // Like the web sidebar: how many items still wait in the Inbox (not how many are syncing).
   const badges: Record<string, number> = { inbox: rows.length };
 
-  const buttons = state.routes.map((route, index) => (
+  const buttons = state.routes.map((route, index) => !TABS[route.name] ? null : (
     <TabButton
       key={route.key}
       name={route.name}
@@ -113,11 +114,13 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
     />
   ));
 
+  const shown = buttons.filter(Boolean);
+
   return (
     <Animated.View style={[styles.bar, { bottom: insets.bottom + 12 }, barStyle]}>
-      {buttons.slice(0, 2)}
+      {shown.slice(0, 2)}
       <PlusButton />
-      {buttons.slice(2)}
+      {shown.slice(2)}
     </Animated.View>
   );
 }

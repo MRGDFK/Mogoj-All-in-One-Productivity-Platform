@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { LazyMotion, domMax } from "motion/react";
+import { LazyMotion, MotionConfig, domMax } from "motion/react";
 
 /**
  * App-shell motion setup:
@@ -39,7 +39,8 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LazyMotion features={domMax} strict>
-      {children}
+      {/* Honour the OS "reduce motion" setting: transforms/layout snap, opacity still fades */}
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </LazyMotion>
   );
 }

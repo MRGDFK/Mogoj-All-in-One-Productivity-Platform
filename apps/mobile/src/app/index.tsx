@@ -12,5 +12,5 @@ export default function Index() {
       </View>
     );
   }
-  return <Redirect href={status === "signedIn" ? "/inbox" : "/login"} />;
+  return <Redirect href={status === "signedIn" ? "/home" : "/login"} />;
 }

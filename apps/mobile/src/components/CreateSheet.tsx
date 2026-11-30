@@ -143,7 +143,7 @@ export function CreateSheet({ entity, onClose }: { entity: Entity | null; onClos
           </>
         ) : null}
 
-        <Text style={ui.section}>{kind === "project" ? "AREA" : "AREA (OR PICK A PROJECT BELOW)"}</Text>
+        <Text style={ui.section}>{kind === "project" ? "AREA" : kind === "task" ? "AREA (OPTIONAL)" : "AREA (OR PICK A PROJECT BELOW)"}</Text>
         {areas.data?.length ? (
           <View style={s.row}>
             {areas.data.map((a) => (

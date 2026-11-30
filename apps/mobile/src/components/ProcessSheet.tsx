@@ -97,7 +97,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
       {needsPlace ? (
         <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: space.md }}>
           <View style={{ gap: space.sm }}>
-            <Text style={ui.section}>{target === "project" ? "AREA" : "AREA (OR PICK A PROJECT BELOW)"}</Text>
+            <Text style={ui.section}>{target === "project" ? "AREA" : target === "task" ? "AREA (OPTIONAL)" : "AREA (OR PICK A PROJECT BELOW)"}</Text>
             {areas.data?.length ? (
               <View style={s.row}>
                 {areas.data.map((a) => (

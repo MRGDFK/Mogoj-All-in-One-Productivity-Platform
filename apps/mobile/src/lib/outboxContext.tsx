@@ -104,6 +104,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
           queryClient.invalidateQueries({ queryKey: ["inbox"] }),
           queryClient.invalidateQueries({ queryKey: ["tasks"] }),
           queryClient.invalidateQueries({ queryKey: ["projects"] }),
+          queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
         ]);
       }
       // Merge into the live queue: ops added or discarded during the flush are kept as they are.

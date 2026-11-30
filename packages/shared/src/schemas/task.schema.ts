@@ -33,11 +33,8 @@ export const createTaskSchema = z
     order: z.number().optional(),
     // Client-generated id so an offline create can be retried without duplicating (mobile).
     clientId: z.string().uuid().optional(),
-  })
-  .refine((data) => data.projectId ?? data.areaId, {
-    message: "Task must belong to either a project or an area",
-    path: ["projectId"],
   });
+// No project and no area is allowed: that's a quick task.
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
 export const updateTaskSchema = z.object({
@@ -73,7 +70,7 @@ export const updateTaskSchema = z.object({
 });
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
 
-export const createSubtaskSchema = createTaskSchema.innerType().omit({ parentTaskId: true });
+export const createSubtaskSchema = createTaskSchema.omit({ parentTaskId: true });
 export type CreateSubtaskInput = z.infer<typeof createSubtaskSchema>;
 
 export const reorderTasksSchema = z.object({

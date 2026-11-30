@@ -1,7 +1,7 @@
 import type { ActivityLogEntry } from "@mogoj/shared";
 import { Activity } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { formatRelativeTime } from "@/lib/utils";
+import { cn, formatRelativeTime } from "@/lib/utils";
 
 const ACTION_VERB: Record<ActivityLogEntry["action"], string> = {
   created: "created",
@@ -13,13 +13,13 @@ const ACTION_VERB: Record<ActivityLogEntry["action"], string> = {
   promoted: "promoted from inbox",
 };
 
-export function ActivityFeed({ activity }: { activity: ActivityLogEntry[] }) {
+export function ActivityFeed({ activity, className }: { activity: ActivityLogEntry[]; className?: string }) {
   if (activity.length === 0) {
     return <EmptyState icon={Activity} title="No activity yet" description="Recent changes will appear here." />;
   }
 
   return (
-    <ul className="space-y-2">
+    <ul className={cn("grid gap-x-6 gap-y-2", className)}>
       {activity.map((entry) => (
         <li key={entry.id} className="flex items-start gap-2 text-sm">
           <div className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/40" />

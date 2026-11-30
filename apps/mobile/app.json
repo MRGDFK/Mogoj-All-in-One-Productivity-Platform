@@ -57,7 +57,36 @@
             "com.google.android.googlequicksearchbox"
           ]
         }
-      ]
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Capture",
+              "label": "Mogoj capture",
+              "description": "One tap to capture into your inbox",
+              "minWidth": "110dp",
+              "minHeight": "40dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal"
+            },
+            {
+              "name": "Today",
+              "label": "Mogoj today",
+              "description": "Today's tasks and your inbox",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      "./plugins/withCaptureActivity"
     ],
     "scheme": "mogoj",
     "backgroundColor": "#0a0b0e",

@@ -154,10 +154,7 @@ async function promoteInboxItem(
   }
 
   if (input.target === "task") {
-    if (!input.areaId && !input.projectId) {
-      throw ApiError.badRequest("A task must be assigned to a project or an area");
-    }
-
+    // No project or area is fine: it becomes a quick task.
     // areaId always mirrors the project's area once a project is chosen —
     // same rule as task.service.ts's createTask/updateTask.
     let areaId = input.areaId;

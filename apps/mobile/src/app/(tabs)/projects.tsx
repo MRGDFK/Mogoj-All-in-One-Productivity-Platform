@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "../../lib/session";
@@ -9,7 +9,7 @@ import { withOfflineCache } from "../../lib/cache";
 import { groupProjects, type ListedProject, type ProjectSection } from "../../lib/projects";
 import { applyTaskEdits, pendingCreates, type TaskRow } from "../../lib/outbox";
 import { colors, motion, radius, space } from "../../lib/theme";
-import { EmptyState, PressableCard, Screen, styles, useBottomInset } from "../../components/ui";
+import { EmptyState, PressableCard, Progress, Screen, styles, useBottomInset } from "../../components/ui";
 import { Sheet } from "../../components/Sheet";
 import { TaskItem, type ListedTask } from "../../components/TaskItem";
 import { TaskSheet } from "../../components/TaskSheet";
@@ -24,19 +24,6 @@ const STATUS: Record<string, { label: string; color: string }> = {
   on_hold: { label: "On hold", color: colors.prio.medium },
   completed: { label: "Completed", color: colors.prio.low },
 };
-
-function Progress({ value }: { value: number }) {
-  const w = useSharedValue(0);
-  useEffect(() => {
-    w.value = withTiming(value, { duration: motion.slow * 2, easing: motion.ease });
-  }, [value, w]);
-  const fill = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
-  return (
-    <View style={s.track}>
-      <Animated.View style={[s.fill, fill]} />
-    </View>
-  );
-}
 
 type Project = ProjectSection["data"][number];
 
@@ -219,6 +206,4 @@ export default function Projects() {
 const s = StyleSheet.create({
   pill: { paddingHorizontal: 10, height: 24, borderRadius: radius.pill, borderWidth: 1, justifyContent: "center" },
   pillText: { fontSize: 12, fontWeight: "600" },
-  track: { height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.4)", overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3, backgroundColor: colors.brand, boxShadow: "0 0 10px rgba(124,156,255,0.6)" },
 });

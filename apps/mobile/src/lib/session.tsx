@@ -7,7 +7,8 @@ import { API_URL } from "./config";
 const TOKENS_KEY = "mogoj.tokens";
 
 // Tokens live in the Android Keystore / iOS Keychain, never in plain storage.
-const secureTokens: TokenStore = {
+// Exported for the widget task handler, which runs headless outside the React tree.
+export const secureTokens: TokenStore = {
   async get() {
     const raw = await SecureStore.getItemAsync(TOKENS_KEY);
     return raw ? (JSON.parse(raw) as TokenPair) : null;

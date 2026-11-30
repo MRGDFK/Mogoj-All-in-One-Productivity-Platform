@@ -105,22 +105,22 @@ export function buildCreate(entity: Entity, f: CreateFields): { input: Record<st
   if (entity === "project") {
     if (!f.areaId) return { error: "Choose an area" };
     input = { name: title, areaId: f.areaId, priority };
+  } else if (entity === "task") {
+    // Area and project are optional: a task with neither is a quick task
+    const home = f.projectId ? { projectId: f.projectId } : f.areaId ? { areaId: f.areaId } : {};
+    input = { title, priority, ...home, ...(f.dueDate && { dueDate: f.dueDate }) };
   } else {
     if (!f.areaId && !f.projectId) return { error: "Choose an area or a project" };
-    if (entity === "task") {
-      input = { title, priority, ...(f.projectId ? { projectId: f.projectId } : { areaId: f.areaId }), ...(f.dueDate && { dueDate: f.dueDate }) };
-    } else {
-      const type = f.type ?? "note";
-      const url = f.url?.trim();
-      if (type === "link" && !(url && /^https?:\/\/[^\s.]+\.\S+$/i.test(url))) return { error: "Add a link (https://…)" };
-      input = {
-        title,
-        type,
-        ...(type === "link" && { url }),
-        projectIds: f.projectId ? [f.projectId] : [],
-        areaIds: f.projectId ? [] : [f.areaId!],
-      };
-    }
+    const type = f.type ?? "note";
+    const url = f.url?.trim();
+    if (type === "link" && !(url && /^https?:\/\/[^\s.]+\.\S+$/i.test(url))) return { error: "Add a link (https://…)" };
+    input = {
+      title,
+      type,
+      ...(type === "link" && { url }),
+      projectIds: f.projectId ? [f.projectId] : [],
+      areaIds: f.projectId ? [] : [f.areaId!],
+    };
   }
   return SCHEMAS[entity].safeParse(input).success ? { input } : { error: "Check the details and try again" };
 }
@@ -244,7 +244,7 @@ export function newProcessOp(ref: ItemRef, title: string, input: ProcessInboxIte
 
 type Target = ProcessInboxItemInput["target"];
 
-/** Same rules as the web Process modal: a project needs an area; a task/resource needs a project or an area (project wins). */
+/** Same rules as the web Process modal: a project needs an area; a resource needs a project or an area; a task may have neither (project wins). */
 export function buildProcessInput(
   target: Target,
   areaId: string,
@@ -256,7 +256,7 @@ export function buildProcessInput(
   }
   if (projectId) return { input: { target, projectId } };
   if (areaId) return { input: { target, areaId } };
-  return { error: "Assign this to a project or an area" };
+  return target === "task" ? { input: { target } } : { error: "Assign this to a project or an area" };
 }
 
 /** Offline, auth hiccups, rate limits and server errors retry; other 4xx won't succeed by retrying. */

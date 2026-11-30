@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { animate, m } from "motion/react";
+import { animate, m, useReducedMotion } from "motion/react";
 import { Plus } from "lucide-react";
 import { useDashboard } from "@/hooks/useDashboard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Loader } from "@/components/shared/Loader";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
-import { ActiveProjects } from "@/components/dashboard/ActiveProjects";
-import { RecentResources } from "@/components/dashboard/RecentResources";
+import { HQWorkspace } from "@/components/dashboard/HQWorkspace";
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { ProjectActivityCard } from "@/components/dashboard/ThroughputChart";
 import { HQCalendarWidget } from "@/components/dashboard/HQCalendarWidget";
@@ -26,9 +25,10 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 function AnimatedNumber({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const from = useRef(0);
+  const reduce = useReducedMotion();
   useEffect(() => {
     const controls = animate(from.current, value, {
-      duration: 0.6,
+      duration: reduce ? 0 : 0.6,
       ease: EASE,
       onUpdate: (v) => {
         if (ref.current) ref.current.textContent = Math.round(v).toString();
@@ -36,7 +36,7 @@ function AnimatedNumber({ value }: { value: number }) {
     });
     from.current = value;
     return () => controls.stop();
-  }, [value]);
+  }, [value, reduce]);
   return <span ref={ref}>0</span>;
 }
 
@@ -111,7 +111,7 @@ function QuickCaptureButton() {
     <button
       type="button"
       onClick={() => open(true)}
-      className="glass flex h-9 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
+      className="glass spotlight flex h-9 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground outline-none transition-[color,border-color,scale] duration-(--dur-fast) ease-soft hover:border-white/[0.16] hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring active:scale-[0.97]"
     >
       <Plus className="h-4 w-4" />
       Quick capture
@@ -187,19 +187,12 @@ export function HQDashboard() {
       </Section>
     </div>,
     <div key="lists" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <Section title="Active projects" count={data.activeProjectCount} className="lg:col-span-2">
-        <ActiveProjects projects={data.activeProjects} onAddTask={(projectId) => setNewTask({ projectId })} />
-      </Section>
+      <HQWorkspace data={data} onAddTask={(projectId) => setNewTask({ projectId })} className="lg:col-span-2" />
       <HQCalendarWidget />
     </div>,
-    <div key="activity" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <Section title="Recent activity" className="lg:col-span-2">
-        <ActivityFeed activity={data.recentActivity} />
-      </Section>
-      <Section title="Recent resources">
-        <RecentResources resources={data.recentResources} />
-      </Section>
-    </div>,
+    <Section key="activity" title="Recent activity">
+      <ActivityFeed activity={data.recentActivity} className="sm:grid-cols-2 lg:grid-cols-3" />
+    </Section>,
   ];
 
   return (

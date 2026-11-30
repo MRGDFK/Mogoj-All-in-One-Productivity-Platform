@@ -86,6 +86,18 @@ export default function More() {
           </Card>
         </Animated.View>
 
+        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(20)}>
+          <PressableCard
+            accessibilityRole="button"
+            onPress={() => router.navigate("/projects")}
+            style={{ flexDirection: "row", alignItems: "center", gap: space.md }}
+          >
+            <Ionicons name="folder-open-outline" size={20} color={colors.foreground} />
+            <Text style={[styles.text, { flex: 1, fontWeight: "600" }]}>Projects</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </PressableCard>
+        </Animated.View>
+
         <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(40)}>
           <Card style={{ gap: space.xs }}>
             <Text style={styles.section}>Sync</Text>

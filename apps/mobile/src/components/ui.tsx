@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -14,6 +14,20 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { colors, motion, radius, space, surfaces } from "../lib/theme";
+
+/** Glowing progress track (0..1); the fill eases to its value, from empty on first show. */
+export function Progress({ value }: { value: number }) {
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.value = withTiming(value, { duration: motion.slow * 2, easing: motion.ease });
+  }, [value, w]);
+  const fill = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
+  return (
+    <View style={styles.track}>
+      <Animated.View style={[styles.fill, fill]} />
+    </View>
+  );
+}
 
 /** Space the floating tab bar takes at the bottom of every tab screen. */
 export function useBottomInset() {
@@ -205,6 +219,8 @@ export const styles = StyleSheet.create({
     paddingRight: 64, // Expo Go's dev-menu button sits top-right during development
   },
   card: { ...surfaces.card, borderRadius: radius.md, padding: space.lg, overflow: "hidden" },
+  track: { height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.4)", overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 3, backgroundColor: colors.brand, boxShadow: "0 0 10px rgba(124,156,255,0.6)" },
   disabled: { opacity: 0.45 },
   button: {
     minHeight: 50,

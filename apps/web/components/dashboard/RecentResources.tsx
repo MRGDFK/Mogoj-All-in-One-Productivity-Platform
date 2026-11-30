@@ -4,6 +4,7 @@ import type { Resource } from "@mogoj/shared";
 import { FileText, Link2, Image as ImageIcon, File } from "lucide-react";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useUIStore } from "@/store/useUIStore";
+import { formatRelativeTime } from "@/lib/utils";
 
 const TYPE_ICON = {
   note: FileText,
@@ -23,15 +24,20 @@ export function RecentResources({ resources }: { resources: Resource[] }) {
     <ul className="-mx-2">
       {resources.map((resource) => {
         const Icon = TYPE_ICON[resource.type];
+        const home = resource.projects[0]?.name ?? resource.areas[0]?.name;
         return (
           <li key={resource.id}>
             <button
               type="button"
               onClick={() => openResourceDetail(resource.id)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors duration-(--dur-fast) hover:bg-white/[0.04]"
+              className="list-row spotlight flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="truncate text-sm">{resource.title}</span>
+              <span className="row-nudge min-w-0 flex-1">
+                <span className="block truncate text-sm">{resource.title}</span>
+                {home && <span className="block truncate text-xs text-muted-foreground">{home}</span>}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(resource.createdAt)}</span>
             </button>
           </li>
         );
