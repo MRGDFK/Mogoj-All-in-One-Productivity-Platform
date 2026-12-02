@@ -17,8 +17,9 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   R2_BUCKET_NAME: z.string().min(1).optional(),
   R2_PUBLIC_URL: z.string().url().optional(),
-  // Comma-separated OAuth client IDs whose Google ID tokens we accept. Unset: POST /auth/google returns 503.
-  GOOGLE_CLIENT_IDS: z.string().min(1).optional(),
+  // Comma-separated OAuth client IDs whose Google ID tokens we accept. Public values, so Mogoj's
+  // Web client is the default; set the env var to replace it.
+  GOOGLE_CLIENT_IDS: z.string().min(1).default("801080388796-l4nf0jbv8pmlmu9kv6shg1h8vkh68e7h.apps.googleusercontent.com"),
   // Unset: open in dev, closed in production.
   ALLOW_REGISTRATION: z.enum(["true", "false"]).optional(),
 });

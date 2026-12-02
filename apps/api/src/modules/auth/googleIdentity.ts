@@ -2,7 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 import { env } from "../../config/env.js";
 import { ApiError } from "../../utils/ApiError.js";
 
-const clientIds = env.GOOGLE_CLIENT_IDS?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+const clientIds = env.GOOGLE_CLIENT_IDS.split(",").map((id) => id.trim()).filter(Boolean);
 const client = new OAuth2Client();
 
 export interface GoogleIdentity {

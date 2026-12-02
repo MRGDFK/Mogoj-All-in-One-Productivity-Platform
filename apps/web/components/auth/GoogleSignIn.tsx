@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useGoogleLogin } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+// Public by design (Google ships it in every sign-in page), so it lives in code; the env var overrides it.
+const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "801080388796-l4nf0jbv8pmlmu9kv6shg1h8vkh68e7h.apps.googleusercontent.com";
 
 interface GoogleIdApi {
   initialize(config: { client_id: string; callback: (r: { credential: string }) => void }): void;

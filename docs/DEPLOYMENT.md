@@ -14,7 +14,7 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CSRF_SECRET` | Each at least 32 chars |
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional |
 | `ALLOW_REGISTRATION` | `false` closes `POST /auth/register` (defaults to closed in production) and Google sign-up for new emails |
-| `GOOGLE_CLIENT_IDS` | Google Web OAuth client ID (comma-separated if several). Unset: `POST /auth/google` returns 503 |
+| `GOOGLE_CLIENT_IDS` | Optional: Google OAuth client IDs (comma-separated). Defaults to Mogoj's Web client in `config/env.ts` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Optional; without all five, `POST /resources/upload-url` returns 503 |
 
 ## Vercel project: Web (root directory `apps/web`)
@@ -22,7 +22,7 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | Env var | Notes |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | `/api/v1` (relative; requests go through the rewrite) |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Same Web OAuth client ID. Add the production origin under the client's Authorized JavaScript origins |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional override; defaults to Mogoj's Web client. Add the production origin under the client's Authorized JavaScript origins |
 | `API_ORIGIN` | The API project's public URL, no trailing slash. Read at build time; it must stay listed under `env` in `turbo.json` or Turbo strips it and the rewrite is missing |
 
 ## Deploy order
