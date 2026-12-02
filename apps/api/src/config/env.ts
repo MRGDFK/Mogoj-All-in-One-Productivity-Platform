@@ -17,6 +17,8 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   R2_BUCKET_NAME: z.string().min(1).optional(),
   R2_PUBLIC_URL: z.string().url().optional(),
+  // Comma-separated OAuth client IDs whose Google ID tokens we accept. Unset: POST /auth/google returns 503.
+  GOOGLE_CLIENT_IDS: z.string().min(1).optional(),
   // Unset: open in dev, closed in production.
   ALLOW_REGISTRATION: z.enum(["true", "false"]).optional(),
 });

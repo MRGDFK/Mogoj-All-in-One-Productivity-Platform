@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { refreshTokenBodySchema } from "@mogoj/shared";
-import type { RegisterInput, LoginInput, UpdateProfileInput } from "@mogoj/shared";
+import type { RegisterInput, LoginInput, GoogleLoginInput, UpdateProfileInput } from "@mogoj/shared";
 import * as authService from "./auth.service.js";
 import { sendSuccess } from "../../utils/ApiResponse.js";
 import { env } from "../../config/env.js";
@@ -54,6 +54,18 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const input = req.body as LoginInput;
   const { user, tokens } = await authService.loginUser(input);
+  if (isMobile(req)) {
+    const { accessToken, refreshToken } = tokens;
+    sendSuccess(res, 200, "Logged in", { accessToken, refreshToken, user });
+    return;
+  }
+  setAuthCookies(res, tokens);
+  sendSuccess(res, 200, "Logged in", user);
+});
+
+export const google = asyncHandler(async (req: Request, res: Response) => {
+  const { idToken } = req.body as GoogleLoginInput;
+  const { user, tokens } = await authService.googleSignIn(idToken);
   if (isMobile(req)) {
     const { accessToken, refreshToken } = tokens;
     sendSuccess(res, 200, "Logged in", { accessToken, refreshToken, user });

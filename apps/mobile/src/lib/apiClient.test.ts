@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ApiRequestError, createApiClient, type TokenPair, type TokenStore } from "./apiClient";
 
 type Call = { url: string; method: string; headers: Record<string, string>; body: unknown };
-type Reply = { status: number; body: unknown } | "network-error";
+type Reply = { status: number; body: unknown } | "network-error" | (() => Reply);
 
 // Fake fetch: records calls, answers from a per-path queue of replies.
 function fakeFetch(routes: Record<string, Reply[]>) {
@@ -16,7 +16,8 @@ function fakeFetch(routes: Record<string, Reply[]>) {
       headers: init.headers as Record<string, string>,
       body: init.body ? JSON.parse(init.body as string) : undefined,
     });
-    const reply = routes[path]?.shift();
+    let reply = routes[path]?.shift();
+    while (typeof reply === "function") reply = reply();
     if (!reply) throw new Error(`unexpected request ${path}`);
     if (reply === "network-error") throw new TypeError("Network request failed");
     return new Response(JSON.stringify(reply.body), { status: reply.status });
@@ -54,7 +55,7 @@ function client(routes: Record<string, Reply[]>, tokens: TokenPair | null = pair
       loggedOut++;
     },
   });
-  return { api, calls: f.calls, tokens: m.current, loggedOut: () => loggedOut };
+  return { api, calls: f.calls, tokens: m.current, store: m.store, loggedOut: () => loggedOut };
 }
 
 test("every request sends X-Client-Type: mobile and the Bearer token, and unwraps data", async () => {
@@ -118,6 +119,22 @@ test("a rejected refresh token (401) clears tokens and reports the expired sessi
   assert.equal(c.loggedOut(), 1);
 });
 
+test("a 401 refresh after another client (the widget) already rotated retries with the stored pair, not logout", async () => {
+  const routes: Record<string, Reply[]> = { "/tasks": [fail(401, "x"), ok([])] };
+  const c = client(routes);
+  // The widget rotates rt1 -> pair(2) while our refresh is in flight, so ours is rejected.
+  routes["/auth/refresh"] = [
+    () => {
+      void c.store.set(pair(2));
+      return fail(401, "Invalid refresh token");
+    },
+  ];
+  assert.deepEqual(await c.api.request("GET", "/tasks"), []);
+  assert.equal(c.calls.at(-1)!.headers.Authorization, "Bearer at2");
+  assert.deepEqual(c.tokens(), pair(2));
+  assert.equal(c.loggedOut(), 0);
+});
+
 test("a refresh that fails for other reasons (429, offline) keeps the tokens", async () => {
   const c = client({ "/tasks": [fail(401, "x"), fail(401, "x")], "/auth/refresh": [fail(429, "Too many"), "network-error"] });
   await assert.rejects(c.api.request("GET", "/tasks"), (e) => e instanceof ApiRequestError && e.status === 429);
@@ -166,4 +183,12 @@ test("logout revokes the refresh token with Bearer auth, then clears tokens even
   const offline = client({ "/auth/logout": ["network-error"] });
   await offline.api.logout();
   assert.equal(offline.tokens(), null);
+});
+
+test("loginWithGoogle posts the ID token, stores the token pair and returns the user", async () => {
+  const c = client({ "/auth/google": [ok({ ...pair(7), user: { id: "u1" } })] }, null);
+  assert.deepEqual(await c.api.loginWithGoogle("google-id-token"), { id: "u1" });
+  assert.deepEqual(c.calls[0]!.body, { idToken: "google-id-token" });
+  assert.equal(c.calls[0]!.headers["X-Client-Type"], "mobile");
+  assert.deepEqual(c.tokens(), pair(7));
 });

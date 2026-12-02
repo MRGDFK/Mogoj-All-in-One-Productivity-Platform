@@ -13,6 +13,12 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// Google Identity Services (web) / Google Sign-In (mobile) ID token, verified by the API.
+export const googleLoginSchema = z.object({
+  idToken: z.string().min(1),
+});
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+
 // Mobile clients (X-Client-Type: mobile) send the refresh token in the body
 // of /auth/refresh and /auth/logout instead of a cookie.
 export const refreshTokenBodySchema = z.object({

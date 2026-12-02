@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ApiResponse,
   AuthUser,
+  GoogleLoginInput,
   LoginInput,
   RegisterInput,
   UpdateProfileInput,
@@ -33,6 +34,20 @@ export function useLogin() {
   return useMutation({
     mutationFn: async (input: LoginInput) => {
       const { data } = await api.post<ApiResponse<AuthUser>>("/auth/login", input);
+      if (!data.success) throw new Error(data.message);
+      return data.data;
+    },
+    onSuccess: (user) => {
+      queryClient.setQueryData(ME_QUERY_KEY, user);
+    },
+  });
+}
+
+export function useGoogleLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: GoogleLoginInput) => {
+      const { data } = await api.post<ApiResponse<AuthUser>>("/auth/google", input);
       if (!data.success) throw new Error(data.message);
       return data.data;
     },

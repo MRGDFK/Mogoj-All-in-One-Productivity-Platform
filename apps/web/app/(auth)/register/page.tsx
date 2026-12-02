@@ -9,6 +9,7 @@ import { getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -79,6 +80,8 @@ export default function RegisterPage() {
           {register.isPending ? "Creating account…" : "Create account"}
         </Button>
       </form>
+
+      <GoogleSignIn />
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
         Already have an account?{" "}

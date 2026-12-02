@@ -203,6 +203,8 @@ Every service query filters by `userId`, which is the tenancy boundary.
 - **CSRF**: double-submit cookie `mogoj_csrf_token`; the web client echoes it as `X-CSRF-Token` on mutating requests.
 - **Silent refresh**: `apps/web/lib/api.ts` catches a 401, calls `/auth/refresh` once (concurrent 401s share one refresh promise), then retries the original request.
 - **Production**: cookies become `SameSite=None; Secure` for the cross-origin Vercel ↔ Railway setup.
+- **Refresh races**: a token rotated less than 60 s ago is rejected without revoking the user's other tokens (`auth/refreshPolicy.ts`), because the mobile app and its widget share one token; older reuse still revokes everything.
+- **Google Sign-In**: web (Google Identity Services button) and mobile (`@react-native-google-signin/google-signin`) send a Google ID token to `POST /auth/google`, which verifies it against `GOOGLE_CLIENT_IDS` and issues our own tokens. Identity is the Google `sub`, stored in `AuthAccount`. First sign-in with an email that already has an account links it, drops that account's password and revokes its sessions (registration never verified the email). New accounts follow `ALLOW_REGISTRATION`. Rules in `auth/googlePolicy.ts`.
 
 ### 6.3 Web data layer
 

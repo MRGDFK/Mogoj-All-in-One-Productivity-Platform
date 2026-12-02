@@ -10,6 +10,9 @@ import {
 } from "../../utils/generateToken.js";
 import { env } from "../../config/env.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
+import { decideRefresh } from "./refreshPolicy.js";
+import { decideGoogleSignIn } from "./googlePolicy.js";
+import { verifyGoogleIdToken } from "./googleIdentity.js";
 
 const PUBLIC_USER_SELECT = {
   id: true,
@@ -68,7 +71,8 @@ export async function loginUser(input: LoginInput) {
     throw ApiError.unauthorized("Invalid email or password");
   }
 
-  const valid = await bcrypt.compare(input.password, user.passwordHash);
+  // Google-only accounts have no password: same generic error, no hint which accounts exist.
+  const valid = user.passwordHash !== null && (await bcrypt.compare(input.password, user.passwordHash));
   if (!valid) {
     throw ApiError.unauthorized("Invalid email or password");
   }
@@ -78,14 +82,72 @@ export async function loginUser(input: LoginInput) {
   return { user: publicUser, tokens };
 }
 
+export async function googleSignIn(idToken: string) {
+  const google = await verifyGoogleIdToken(idToken);
+  const [linked, emailUser] = await Promise.all([
+    prisma.authAccount.findUnique({
+      where: { provider_providerAccountId: { provider: "google", providerAccountId: google.sub } },
+    }),
+    prisma.user.findUnique({ where: { email: google.email }, select: { id: true } }),
+  ]);
+  const decision = decideGoogleSignIn({
+    linkedUserId: linked?.userId ?? null,
+    emailUserId: emailUser?.id ?? null,
+    emailVerified: google.emailVerified,
+    allowRegistration: env.ALLOW_REGISTRATION,
+  });
+  const account = { provider: "google", providerAccountId: google.sub };
+
+  let userId: string;
+  switch (decision.kind) {
+    case "reject":
+      throw decision.reason === "unverified"
+        ? ApiError.unauthorized("Your Google email isn't verified")
+        : ApiError.forbidden("Registration is disabled");
+    case "login":
+      userId = decision.userId;
+      break;
+    case "link":
+      // Registration never verified the email, so whoever set the password may not own it:
+      // Google proves ownership, so drop that password and end every existing session.
+      await prisma.$transaction([
+        prisma.authAccount.create({ data: { ...account, userId: decision.userId } }),
+        prisma.user.update({ where: { id: decision.userId }, data: { passwordHash: null } }),
+        prisma.refreshToken.updateMany({
+          where: { userId: decision.userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        }),
+      ]);
+      userId = decision.userId;
+      break;
+    case "create": {
+      const created = await prisma.user.create({
+        data: {
+          name: (google.name ?? google.email.split("@")[0]!).slice(0, 100),
+          email: google.email,
+          avatar: google.picture,
+          authAccounts: { create: account },
+        },
+        select: { id: true },
+      });
+      userId = created.id;
+      break;
+    }
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PUBLIC_USER_SELECT });
+  return { user, tokens: await issueTokens(userId) };
+}
+
 export async function refreshTokens(rawRefreshToken: string): Promise<{ userId: string } & IssuedTokens> {
   const tokenHash = hashToken(rawRefreshToken);
   const existing = await prisma.refreshToken.findUnique({ where: { tokenHash } });
 
-  if (!existing || existing.revokedAt || existing.expiresAt < new Date()) {
-    // Reuse of an already-rotated/expired token: treat as a possible theft
-    // and revoke every outstanding token for that user if we can identify one.
-    if (existing?.userId) {
+  const decision = decideRefresh(existing, new Date());
+  if (decision !== "rotate" || !existing) {
+    // Reuse of a token rotated outside the grace window: treat as possible theft
+    // and revoke every outstanding token for that user.
+    if (decision === "revokeAll" && existing) {
       await prisma.refreshToken.updateMany({
         where: { userId: existing.userId, revokedAt: null },
         data: { revokedAt: new Date() },

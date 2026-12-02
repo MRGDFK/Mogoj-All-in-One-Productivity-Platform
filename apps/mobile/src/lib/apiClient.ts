@@ -70,6 +70,9 @@ export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpi
       } catch (err) {
         // Only a rejected token ends the session; offline/429/5xx keep it.
         if (err instanceof ApiRequestError && err.status === 401) {
+          // The widget runs its own client on the same store: if it rotated first, use its pair.
+          const stored = await tokens.get();
+          if (stored && stored.refreshToken !== refreshToken) return;
           await tokens.clear();
           onSessionExpired();
         }
@@ -93,11 +96,13 @@ export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpi
     }
   }
 
-  async function login<U>(email: string, password: string): Promise<U> {
-    const { user, ...pair } = await send<TokenPair & { user: U }>("POST", "/auth/login", { email, password });
+  async function signInWith<U>(path: string, body: unknown): Promise<U> {
+    const { user, ...pair } = await send<TokenPair & { user: U }>("POST", path, body);
     await tokens.set(pair);
     return user;
   }
+  const login = <U>(email: string, password: string) => signInWith<U>("/auth/login", { email, password });
+  const loginWithGoogle = <U>(idToken: string) => signInWith<U>("/auth/google", { idToken });
 
   // Best effort: revoke server-side, but always forget the tokens locally.
   async function logout(): Promise<void> {
@@ -108,7 +113,7 @@ export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpi
     await tokens.clear();
   }
 
-  return { request, login, logout };
+  return { request, login, loginWithGoogle, logout };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

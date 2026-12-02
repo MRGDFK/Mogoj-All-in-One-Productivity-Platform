@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -25,11 +25,12 @@ const loginStyles = StyleSheet.create({
 });
 
 export default function Login() {
-  const { status, signIn } = useSession();
+  const { status, signIn, signInWithGoogle } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   if (status === "signedIn") return <Redirect href="/inbox" />;
 
@@ -45,18 +46,34 @@ export default function Login() {
     }
   }
 
+  async function google() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : "Google sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <LinearGradient colors={[colors.backgroundTop, colors.background]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1, justifyContent: "center", padding: space.lg }}
-      >
-        <View style={loginStyles.mark}>
-          <MogojMark size={36} />
+      {/* Edge-to-edge Android no longer resizes for the keyboard, so pad on both platforms. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: space.lg }}
+          keyboardShouldPersistTaps="handled"
+        >
+        <View style={{ alignItems: "center" }}>
+          <View style={loginStyles.mark}>
+            <MogojMark size={36} />
+          </View>
+          <Text style={[styles.title, { marginBottom: space.xs, textAlign: "center" }]}>Mogoj</Text>
+          <Text style={[styles.muted, { marginBottom: space.xl, textAlign: "center" }]}>Capture now, sort it out later.</Text>
         </View>
-        <Text style={[styles.title, { marginBottom: space.xs }]}>Mogoj</Text>
-        <Text style={[styles.muted, { marginBottom: space.xl }]}>Capture now, sort it out later.</Text>
         <Card style={[surfaces.overlay, { gap: space.md, borderRadius: radius.lg }]}>
           <View style={{ gap: space.xs }}>
             <Text style={styles.muted}>Email</Text>
@@ -68,6 +85,9 @@ export default function Login() {
               autoComplete="email"
               keyboardType="email-address"
               textContentType="emailAddress"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
               placeholderTextColor={colors.muted}
               accessibilityLabel="Email"
             />
@@ -75,19 +95,28 @@ export default function Login() {
           <View style={{ gap: space.xs }}>
             <Text style={styles.muted}>Password</Text>
             <TextInput
+              ref={passwordRef}
               style={styles.input}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
               autoComplete="password"
               textContentType="password"
+              returnKeyType="go"
               onSubmitEditing={submit}
               accessibilityLabel="Password"
             />
           </View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button label={busy ? "Signing in…" : "Sign in"} onPress={submit} disabled={busy || !email || !password} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
+            <Text style={styles.muted}>or</Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
+          </View>
+          <Button label="Continue with Google" tone="plain" onPress={google} disabled={busy} />
         </Card>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

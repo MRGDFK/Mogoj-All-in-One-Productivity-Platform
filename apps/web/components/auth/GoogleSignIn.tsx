@@ -1,0 +1,71 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Script from "next/script";
+import { useRouter } from "next/navigation";
+import { useGoogleLogin } from "@/hooks/useAuth";
+import { getApiErrorMessage } from "@/lib/api";
+
+const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
+interface GoogleIdApi {
+  initialize(config: { client_id: string; callback: (r: { credential: string }) => void }): void;
+  renderButton(el: HTMLElement, options: Record<string, unknown>): void;
+}
+declare global {
+  interface Window {
+    google?: { accounts: { id: GoogleIdApi } };
+  }
+}
+
+/** Google Identity Services button: the ID token goes to POST /auth/google, which sets our own session cookies. */
+export function GoogleSignIn({ redirectTo = "/" }: { redirectTo?: string }) {
+  const router = useRouter();
+  const login = useGoogleLogin();
+  const slot = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(() => typeof window !== "undefined" && !!window.google);
+  const [error, setError] = useState<string | null>(null);
+
+  // Latest handler without re-rendering Google's button on every render.
+  const onCredential = useRef<(token: string) => void>(() => {});
+  onCredential.current = async (idToken) => {
+    setError(null);
+    try {
+      await login.mutateAsync({ idToken });
+      router.push(redirectTo);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  };
+
+  useEffect(() => {
+    const google = window.google;
+    if (!ready || !google || !CLIENT_ID || !slot.current) return;
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: ({ credential }) => onCredential.current(credential) });
+    slot.current.replaceChildren(); // effects can run twice (Strict Mode); renderButton appends
+    google.accounts.id.renderButton(slot.current, {
+      theme: "filled_black",
+      size: "large",
+      shape: "pill",
+      text: "continue_with",
+      locale: "en", // the rest of the app is English; otherwise Google follows the browser language
+      width: Math.min(slot.current.offsetWidth, 400),
+    });
+  }, [ready]);
+
+  if (!CLIENT_ID) return null;
+
+  return (
+    <div className="mt-4 space-y-3">
+      <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onReady={() => setReady(true)} />
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-white/10" />
+        or
+        <span className="h-px flex-1 bg-white/10" />
+      </div>
+      {/* Google's iframe is light-scheme; matching it keeps the iframe transparent instead of a white box. */}
+      <div ref={slot} className="flex min-h-10 justify-center [color-scheme:light]" aria-busy={login.isPending} />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}

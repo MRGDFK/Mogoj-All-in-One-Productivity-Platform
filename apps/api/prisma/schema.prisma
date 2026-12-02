@@ -90,7 +90,7 @@ model User {
   id           String   @id @default(cuid())
   name         String
   email        String   @unique
-  passwordHash String
+  passwordHash String? // null for accounts that only sign in with Google
   avatar       String?
   preferences  Json     @default("{}")
   createdAt    DateTime @default(now())
@@ -105,9 +105,25 @@ model User {
   inboxItems    InboxItem[]
   activityLogs  ActivityLog[]
   refreshTokens RefreshToken[]
+  authAccounts  AuthAccount[]
   workLogs      WorkLog[]
 
   @@map("users")
+}
+
+// External sign-in identities (Google today). providerAccountId is the provider's
+// stable user id (Google `sub`), never the email.
+model AuthAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String
+  providerAccountId String
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("auth_accounts")
 }
 
 // Persisted so refresh tokens can be rotated and revoked server-side, and

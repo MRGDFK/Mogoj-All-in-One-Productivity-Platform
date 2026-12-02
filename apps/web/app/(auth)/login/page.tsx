@@ -9,6 +9,7 @@ import { getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 
 export default function LoginPage() {
   return (
@@ -80,6 +81,8 @@ function LoginForm() {
           {login.isPending ? "Logging in…" : "Log in"}
         </Button>
       </form>
+
+      <GoogleSignIn redirectTo={searchParams.get("from") ?? "/"} />
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
         Don&apos;t have an account?{" "}
