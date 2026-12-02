@@ -1,4 +1,4 @@
-import { Alert, ScrollView, Text, View } from "react-native";
+import { Alert, Image, ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
@@ -78,7 +78,11 @@ export default function Settings() {
                 boxShadow: "0 0 24px -6px rgba(124,156,255,0.6)",
               }}
             >
-              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{initial}</Text>
+              {user?.avatar ? (
+                <Image source={{ uri: user.avatar }} style={{ width: 46, height: 46, borderRadius: 23 }} accessibilityIgnoresInvertColors />
+              ) : (
+                <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{initial}</Text>
+              )}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.text, { fontWeight: "600" }]}>{user?.name ?? "Signed in"}</Text>

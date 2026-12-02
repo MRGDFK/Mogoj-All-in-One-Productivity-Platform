@@ -117,11 +117,13 @@ export function Button({
   onPress,
   disabled,
   tone = "brand",
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: "brand" | "plain" | "danger";
+  icon?: ReactNode;
 }) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -137,9 +139,11 @@ export function Button({
         tone === "brand" && styles.buttonBrand,
         tone === "danger" && styles.buttonDanger,
         disabled && styles.disabled,
+        icon ? { flexDirection: "row", gap: space.sm } : null,
         anim,
       ]}
     >
+      {icon}
       <Text
         style={[styles.buttonText, tone === "brand" && styles.buttonTextBrand, tone === "danger" && { color: colors.destructive }]}
       >

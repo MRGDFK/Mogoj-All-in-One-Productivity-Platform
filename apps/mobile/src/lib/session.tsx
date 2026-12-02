@@ -77,6 +77,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const { GoogleSignin, isSuccessResponse } = await import("@react-native-google-signin/google-signin");
       GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
       await GoogleSignin.hasPlayServices();
+      // Drop any remembered account so Google always shows the account picker.
+      await GoogleSignin.signOut().catch(() => {});
       const res = await GoogleSignin.signIn();
       if (!isSuccessResponse(res)) return;
       if (!res.data.idToken) throw new Error("Google didn't return an ID token");

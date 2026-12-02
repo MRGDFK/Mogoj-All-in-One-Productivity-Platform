@@ -135,6 +135,11 @@ export async function googleSignIn(idToken: string) {
     }
   }
 
+  // Existing accounts get the Google photo too, without overwriting one they already have.
+  if (google.picture && decision.kind !== "create") {
+    await prisma.user.updateMany({ where: { id: userId, avatar: null }, data: { avatar: google.picture } });
+  }
+
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PUBLIC_USER_SELECT });
   return { user, tokens: await issueTokens(userId) };
 }

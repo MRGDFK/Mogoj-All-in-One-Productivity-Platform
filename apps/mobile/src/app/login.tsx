@@ -8,6 +8,7 @@ import { ApiRequestError } from "../lib/apiClient";
 import { colors, radius, space, surfaces } from "../lib/theme";
 import { Button, Card, styles } from "../components/ui";
 import { MogojMark } from "../components/MogojMark";
+import { GoogleMark } from "../components/GoogleMark";
 
 const loginStyles = StyleSheet.create({
   mark: {
@@ -114,7 +115,7 @@ export default function Login() {
             <Text style={styles.muted}>or</Text>
             <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
           </View>
-          <Button label="Continue with Google" tone="plain" onPress={google} disabled={busy} />
+          <Button label="Continue with Google" tone="plain" icon={<GoogleMark />} onPress={google} disabled={busy} />
         </Card>
         </ScrollView>
       </KeyboardAvoidingView>
