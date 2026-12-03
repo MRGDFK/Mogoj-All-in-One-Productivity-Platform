@@ -43,6 +43,14 @@ test("bad logins for one email do not lock out a different email from the same a
   assert.equal(victim.status, 400, "another user on the same address is not limited");
 });
 
+test("a web refresh that cannot succeed clears the session cookies (no login/home redirect loop)", async () => {
+  const res = await post("/refresh", {}, { Cookie: "mogoj_csrf_token=stale" });
+  assert.equal(res.status, 401);
+  const cleared = res.headers.getSetCookie().join("\n");
+  assert.match(cleared, /mogoj_csrf_token=;/);
+  assert.match(cleared, /mogoj_access_token=;/);
+});
+
 test("silent token refresh is never rate limited (refresh tokens are not guessable)", async () => {
   const statuses: number[] = [];
   for (let i = 0; i < 15; i++) statuses.push((await post("/refresh", {})).status);

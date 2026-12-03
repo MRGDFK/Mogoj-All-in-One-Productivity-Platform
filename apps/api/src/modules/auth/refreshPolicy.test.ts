@@ -18,9 +18,13 @@ test("an expired token is rejected without revoking the family", () => {
   assert.equal(decideRefresh({ ...live, expiresAt: ago(1) }, now), "reject");
 });
 
-test("a token rotated moments ago (two clients racing) is rejected without revoking the family", () => {
-  assert.equal(decideRefresh({ ...live, revokedAt: ago(5_000) }, now), "reject");
-  assert.equal(decideRefresh({ ...live, revokedAt: ago(ROTATION_GRACE_MS) }, now), "reject");
+test("a token rotated moments ago (two tabs racing) is a race: no rotation, no family revoke", () => {
+  assert.equal(decideRefresh({ ...live, revokedAt: ago(5_000) }, now), "race");
+  assert.equal(decideRefresh({ ...live, revokedAt: ago(ROTATION_GRACE_MS) }, now), "race");
+});
+
+test("an expired token that was also rotated recently is still just rejected", () => {
+  assert.equal(decideRefresh({ revokedAt: null, expiresAt: ago(1) }, now), "reject");
 });
 
 test("a token revoked longer ago is treated as reuse and revokes the family", () => {

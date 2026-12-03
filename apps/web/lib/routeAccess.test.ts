@@ -1,6 +1,22 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { routeAccess } from "./routeAccess";
+import { hasSessionCookie, routeAccess } from "./routeAccess";
+
+describe("hasSessionCookie", () => {
+  // Page requests never carry the refresh cookie (its path is /api/v1/auth), and the access cookie
+  // lasts 15 minutes; the CSRF cookie (path /, lives as long as the refresh token) is the hint.
+  it("counts the CSRF cookie alone as a session, so an expired access cookie can still refresh", () => {
+    assert.equal(hasSessionCookie((n) => n === "mogoj_csrf_token"), true);
+  });
+
+  it("counts the access cookie", () => {
+    assert.equal(hasSessionCookie((n) => n === "mogoj_access_token"), true);
+  });
+
+  it("is false with no auth cookies", () => {
+    assert.equal(hasSessionCookie(() => false), false);
+  });
+});
 
 describe("routeAccess", () => {
   it("lets signed-out visitors read the legal pages", () => {
