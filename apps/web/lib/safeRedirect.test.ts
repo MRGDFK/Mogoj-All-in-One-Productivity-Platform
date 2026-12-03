@@ -19,4 +19,16 @@ describe("safeRedirectPath", () => {
     assert.equal(safeRedirectPath("/\\evil.example"), "/");
     assert.equal(safeRedirectPath("javascript:alert(1)"), "/");
   });
+
+  // Browsers strip tab/CR/LF from URLs, so "/<TAB>/host" becomes "//host" (another site).
+  it("refuses control characters that browsers strip into a protocol-relative URL", () => {
+    assert.equal(safeRedirectPath("/\t/evil.example"), "/");
+    assert.equal(safeRedirectPath("/\n/evil.example"), "/");
+    assert.equal(safeRedirectPath("/\r/evil.example"), "/");
+    assert.equal(safeRedirectPath("/\t\\evil.example"), "/");
+  });
+
+  it("keeps the hash of an in-app path", () => {
+    assert.equal(safeRedirectPath("/tasks?view=list#today"), "/tasks?view=list#today");
+  });
 });
