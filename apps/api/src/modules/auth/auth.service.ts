@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
-import type { RegisterInput, LoginInput, UpdateProfileInput } from "@mogoj/shared";
+import { NEW_USER_PREFERENCES, type RegisterInput, type LoginInput, type UpdateProfileInput } from "@mogoj/shared";
 import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
 import {
@@ -57,7 +57,7 @@ export async function registerUser(input: RegisterInput) {
   const passwordHash = await bcrypt.hash(input.password, 12);
 
   const user = await prisma.user.create({
-    data: { name: input.name, email: input.email, passwordHash },
+    data: { name: input.name, email: input.email, passwordHash, preferences: toJsonInput(NEW_USER_PREFERENCES) },
     select: PUBLIC_USER_SELECT,
   });
 
@@ -126,6 +126,7 @@ export async function googleSignIn(idToken: string) {
           name: (google.name ?? google.email.split("@")[0]!).slice(0, 100),
           email: google.email,
           avatar: google.picture,
+          preferences: toJsonInput(NEW_USER_PREFERENCES),
           authAccounts: { create: account },
         },
         select: { id: true },

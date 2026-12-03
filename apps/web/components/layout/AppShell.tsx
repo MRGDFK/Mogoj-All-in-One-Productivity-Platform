@@ -8,6 +8,7 @@ import { QuickCaptureDialog } from "@/components/layout/QuickCaptureDialog";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { GlobalCreateDialogs } from "@/components/layout/createActions";
 import { WebReminders } from "@/components/layout/WebReminders";
+import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   // Floating chrome: sidebar and header sit inset from the window edges as glass panels
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <WebReminders />
       <GlobalCreateDialogs />
       <MobileTabBar />
+      <OnboardingTour />
     </div>
     </MotionProvider>
   );

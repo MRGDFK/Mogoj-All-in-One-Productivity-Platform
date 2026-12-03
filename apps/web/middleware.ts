@@ -18,6 +18,11 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // Rewrite, not redirect: signed-out visitors see the landing page at mogoj.app itself.
+  if (access === "landing") {
+    return NextResponse.rewrite(new URL("/welcome", request.url));
+  }
+
   if (access === "home") {
     return NextResponse.redirect(new URL("/", request.url));
   }

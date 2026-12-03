@@ -13,6 +13,7 @@ import { Avatar } from "@/components/shared/Avatar";
 import { useRouter } from "next/navigation";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useNotificationPrefs } from "@/hooks/useNotificationPrefs";
+import { useOnboardingTour } from "@/hooks/useOnboardingTour";
 import type { NotificationPrefs } from "@mogoj/shared";
 import {
   DEFAULT_QUICK_CAPTURE_SHORTCUT,
@@ -85,6 +86,8 @@ export default function SettingsPage() {
 
       <NotificationSetting />
 
+      <TourSetting />
+
       <div className="mt-6 border-t border-border pt-4">
         <Button
           variant="outline"
@@ -93,6 +96,21 @@ export default function SettingsPage() {
           Log out
         </Button>
       </div>
+    </div>
+  );
+}
+
+function TourSetting() {
+  const { replay } = useOnboardingTour();
+  return (
+    <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
+      <div>
+        <h2 className="text-sm font-medium">Welcome tour</h2>
+        <p className="text-xs text-muted-foreground">A one-minute refresher on PARA and capturing.</p>
+      </div>
+      <Button variant="outline" size="sm" onClick={replay}>
+        Replay tour
+      </Button>
     </div>
   );
 }
