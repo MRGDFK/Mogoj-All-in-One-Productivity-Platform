@@ -4,6 +4,7 @@
 // (index.ts -> src/capture/FloatingCapture.tsx) in its own task, so it pops over whatever app
 // is open and closing it goes straight back there. Opened by:
 //   - the launcher shortcut (long-press the icon, or any launcher/gesture app's shortcut list)
+//   - the "Mogoj Capture" app entry (activity-alias), for pickers that only list apps
 //   - the intent action app.mogoj.mobile.CAPTURE (Tasker, Button Mapper, ...)
 //   - the link mogoj-capture://open (widgets). Its own scheme so it never competes with mogoj://
 const fs = require("fs");
@@ -13,6 +14,7 @@ const { AndroidConfig, withAndroidManifest, withAndroidStyles, withDangerousMod,
 const ACTIVITY = ".CaptureActivity";
 const THEME = "Theme.Mogoj.Capture";
 const ACTION = "app.mogoj.mobile.CAPTURE";
+const CAPTURE_ALIAS = ".CaptureLauncher";
 
 const kotlin = (pkg) => `package ${pkg}
 
@@ -80,6 +82,26 @@ const withManifest = (config) =>
       ],
     });
 
+    // A second launcher entry, "Mogoj Capture", so app pickers that list only launchable apps
+    // (Samsung Home Up multi gestures, "open app" actions) can start floating capture directly.
+    app["activity-alias"] = (app["activity-alias"] ?? []).filter((a) => a.$["android:name"] !== CAPTURE_ALIAS);
+    app["activity-alias"].push({
+      $: {
+        "android:name": CAPTURE_ALIAS,
+        "android:targetActivity": ACTIVITY,
+        "android:label": "@string/capture_app_label",
+        "android:icon": "@mipmap/ic_launcher",
+        "android:roundIcon": "@mipmap/ic_launcher_round",
+        "android:exported": "true",
+      },
+      "intent-filter": [
+        {
+          action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
+          category: [{ $: { "android:name": "android.intent.category.LAUNCHER" } }],
+        },
+      ],
+    });
+
     const main = AndroidConfig.Manifest.getMainActivityOrThrow(cfg.modResults);
     main["meta-data"] = (main["meta-data"] ?? []).filter((m) => m.$["android:name"] !== "android.app.shortcuts");
     main["meta-data"].push({ $: { "android:name": "android.app.shortcuts", "android:resource": "@xml/shortcuts" } });
@@ -111,6 +133,7 @@ const withLabels = (config) =>
     cfg.modResults = AndroidConfig.Strings.setStringItem(
       [
         { $: { name: "capture_shortcut_short" }, _: "Capture" },
+        { $: { name: "capture_app_label" }, _: "Mogoj Capture" },
         { $: { name: "capture_shortcut_long" }, _: "Quick capture" },
       ],
       cfg.modResults,

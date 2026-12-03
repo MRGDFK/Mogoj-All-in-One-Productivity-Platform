@@ -14,6 +14,7 @@ eas build --profile preview --platform android   # then install the APK from the
 |---|---|---|
 | App shortcut **Quick capture** | Floating capture over the current app | Long-press the Mogoj icon; launcher and gesture apps that list "shortcuts" |
 | Intent action `app.mogoj.mobile.CAPTURE` | Floating capture | Tasker, Button Mapper, anything that can send an intent or launch an activity |
+| App entry **Mogoj Capture** | Floating capture | App pickers that only list apps (Samsung Home Up multi gestures, any "open app" action). It also adds a second icon to the app drawer |
 | Activity `app.mogoj.mobile/.CaptureActivity` | Floating capture | Apps that launch a specific activity (Nova "Activities") |
 | Link `mogoj-capture://open` | Floating capture | Widgets, anything that opens a URL |
 | Link `mogoj://capture` | Mogoj, with Quick capture open over Home | Fallback when a floating screen isn't wanted |
@@ -28,6 +29,7 @@ Android has no system three-finger gesture an app can listen to, so the gesture 
 - **Tasker:** Profile → Event → (your gesture plugin) → Task → *Send Intent*: Action `app.mogoj.mobile.CAPTURE`, Target *Activity*. Or *Launch App* → long-press → Mogoj → *Activities* → `CaptureActivity`.
 - **Nova Launcher:** Gestures → three-finger swipe → *Shortcuts* → Mogoj → **Quick capture** (or *Activities* → `CaptureActivity`).
 - **Samsung Good Lock (One Hand Operation +):** action *Open app shortcut* → Mogoj → **Quick capture**.
+- **Samsung Good Lock (Home Up → Gesture settings → Multi gesture):** pick the app **Mogoj Capture**.
 
 If an app only offers "open app", use `mogoj://capture` where it accepts a URL.
 
