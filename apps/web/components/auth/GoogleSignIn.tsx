@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { useRouter } from "next/navigation";
 import { useGoogleLogin } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
+import { safeRedirectPath } from "@/lib/safeRedirect";
 
 // Public by design (Google ships it in every sign-in page), so it lives in code; the env var overrides it.
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "801080388796-l4nf0jbv8pmlmu9kv6shg1h8vkh68e7h.apps.googleusercontent.com";
@@ -21,7 +21,6 @@ declare global {
 
 /** Google Identity Services button: the ID token goes to POST /auth/google, which sets our own session cookies. */
 export function GoogleSignIn({ redirectTo = "/" }: { redirectTo?: string }) {
-  const router = useRouter();
   const login = useGoogleLogin();
   const slot = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(() => typeof window !== "undefined" && !!window.google);
@@ -33,7 +32,8 @@ export function GoogleSignIn({ redirectTo = "/" }: { redirectTo?: string }) {
     setError(null);
     try {
       await login.mutateAsync({ idToken });
-      router.push(redirectTo);
+      // Full load: the router may hold a signed-out prefetch of "/" (the landing page).
+      window.location.assign(safeRedirectPath(redirectTo));
     } catch (err) {
       setError(getApiErrorMessage(err));
     }

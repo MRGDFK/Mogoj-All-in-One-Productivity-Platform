@@ -1,11 +1,12 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { loginSchema } from "@mogoj/shared";
 import { useLogin } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
+import { safeRedirectPath } from "@/lib/safeRedirect";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
@@ -20,7 +21,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const login = useLogin();
 
@@ -40,7 +40,8 @@ function LoginForm() {
 
     try {
       await login.mutateAsync(parsed.data);
-      router.push(searchParams.get("from") ?? "/");
+      // Full load: the router may hold a signed-out prefetch of "/" (the landing page).
+      window.location.assign(safeRedirectPath(searchParams.get("from")));
     } catch (err) {
       setError(getApiErrorMessage(err));
     }

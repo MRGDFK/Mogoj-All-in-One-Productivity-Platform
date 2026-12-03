@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { registerSchema } from "@mogoj/shared";
 import { useRegister } from "@/hooks/useAuth";
@@ -12,7 +11,6 @@ import { Label } from "@/components/shared/Label";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const register = useRegister();
 
   const [name, setName] = useState("");
@@ -32,7 +30,8 @@ export default function RegisterPage() {
 
     try {
       await register.mutateAsync(parsed.data);
-      router.push("/");
+      // Full load: the router may hold a signed-out prefetch of "/" (the landing page).
+      window.location.assign("/");
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
