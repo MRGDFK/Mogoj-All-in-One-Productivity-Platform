@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Compass, FolderKanban, LayoutGrid, List, ListTodo, Plus, Flame } from "lucide-react";
-import { createAreaSchema } from "@mogoj/shared";
+import { createAreaSchema, sectionNames } from "@mogoj/shared";
 import { useAreas, useCreateArea } from "@/hooks/useAreas";
 import { summarizeAreas } from "@/lib/areaMetrics";
 import { MetricCard } from "@/components/projects/PortfolioMetricStrip";
@@ -21,6 +21,8 @@ import { Textarea } from "@/components/shared/Textarea";
 import { AreaGrid } from "@/components/areas/AreaGrid";
 import { IconPicker } from "@/components/shared/IconPicker";
 import { ICON_COLORS } from "@/lib/iconRegistry";
+import { AreaSectionGroups } from "@/components/areas/AreaSectionGroups";
+import { SectionCombobox } from "@/components/areas/SectionCombobox";
 
 type ViewMode = "card" | "list";
 const VIEW_OPTIONS = [
@@ -36,6 +38,7 @@ export default function AreasPage() {
   const [description, setDescription] = useState("");
   const [icon, setIcon] = useState("Folder");
   const [color, setColor] = useState<string>(ICON_COLORS[0]!);
+  const [section, setSection] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const createArea = useCreateArea();
 
@@ -48,6 +51,7 @@ export default function AreasPage() {
       description: description || undefined,
       icon,
       color,
+      section,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -60,6 +64,7 @@ export default function AreasPage() {
       setDescription("");
       setIcon("Folder");
       setColor(ICON_COLORS[0]!);
+      setSection(null);
       setOpen(false);
     } catch (err) {
       setError(getApiErrorMessage(err));
@@ -94,7 +99,14 @@ export default function AreasPage() {
             <ViewToggle value={view} onChange={setView} options={VIEW_OPTIONS} />
           </div>
           <AnimatedViewSwitch index={VIEW_OPTIONS.findIndex((o) => o.value === view)}>
-            {[<AreaGrid key="card" areas={areas} />, <AreaList key="list" areas={areas} />]}
+            {[
+              <AreaSectionGroups key="card" areas={areas}>
+                {(group) => <AreaGrid areas={group} />}
+              </AreaSectionGroups>,
+              <AreaSectionGroups key="list" areas={areas}>
+                {(group) => <AreaList areas={group} />}
+              </AreaSectionGroups>,
+            ]}
           </AnimatedViewSwitch>
         </>
       )}
@@ -120,6 +132,10 @@ export default function AreasPage() {
                 className="flex-1"
               />
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="area-section">Section (optional)</Label>
+            <SectionCombobox id="area-section" value={section} sections={sectionNames(areas ?? [])} onChange={setSection} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="area-description">Description (optional)</Label>

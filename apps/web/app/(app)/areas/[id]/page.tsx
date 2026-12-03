@@ -3,8 +3,8 @@
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Trash2, Pencil, Plus } from "lucide-react";
-import { createTaskSchema } from "@mogoj/shared";
-import { useArea, useDeleteArea, useUpdateArea } from "@/hooks/useAreas";
+import { createTaskSchema, sectionNames } from "@mogoj/shared";
+import { useArea, useAreas, useDeleteArea, useUpdateArea } from "@/hooks/useAreas";
 import { useCreateTask } from "@/hooks/useTasks";
 import { getApiErrorMessage } from "@/lib/api";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -21,6 +21,7 @@ import { AreaDashboard } from "@/components/areas/AreaDashboard";
 import { NewProjectModal } from "@/components/projects/NewProjectModal";
 import { NewResourceModal } from "@/components/resources/NewResourceModal";
 import { IconPicker } from "@/components/shared/IconPicker";
+import { SectionCombobox } from "@/components/areas/SectionCombobox";
 import { toast } from "sonner";
 
 export default function AreaDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +29,7 @@ export default function AreaDetailPage({ params }: { params: Promise<{ id: strin
   const router = useRouter();
   const { data: area, isLoading } = useArea(id);
   const updateArea = useUpdateArea(id);
+  const { data: allAreas } = useAreas({ status: "active" });
   const deleteArea = useDeleteArea();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -119,6 +121,8 @@ export default function AreaDetailPage({ params }: { params: Promise<{ id: strin
         onOpenChange={setEditOpen}
         name={area.name}
         description={area.description}
+        section={area.section}
+        sections={sectionNames(allAreas ?? [])}
         onSave={(input) => updateArea.mutate(input)}
       />
 
@@ -134,28 +138,34 @@ function EditAreaModal({
   onOpenChange,
   name: initialName,
   description: initialDescription,
+  section: initialSection,
+  sections,
   onSave,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   name: string;
   description: string | null;
-  onSave: (input: { name: string; description?: string }) => void;
+  section: string | null;
+  sections: string[];
+  onSave: (input: { name: string; description?: string; section: string | null }) => void;
 }) {
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription ?? "");
+  const [section, setSection] = useState<string | null>(initialSection);
 
   useEffect(() => {
     if (open) {
       setName(initialName);
       setDescription(initialDescription ?? "");
+      setSection(initialSection);
     }
-  }, [open, initialName, initialDescription]);
+  }, [open, initialName, initialDescription, initialSection]);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    onSave({ name: name.trim(), description: description.trim() || undefined });
+    onSave({ name: name.trim(), description: description.trim() || undefined, section });
     onOpenChange(false);
   }
 
@@ -165,6 +175,10 @@ function EditAreaModal({
         <div className="space-y-1.5">
           <Label htmlFor="edit-area-name">Name</Label>
           <Input id="edit-area-name" value={name} onChange={(e) => setName(e.target.value)} required />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-area-section">Section (optional)</Label>
+          <SectionCombobox id="edit-area-section" value={section} sections={sections} onChange={setSection} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-area-description">Description (optional)</Label>

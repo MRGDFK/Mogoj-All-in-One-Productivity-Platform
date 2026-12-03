@@ -3,11 +3,14 @@
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, CalendarDays, ChartGantt, CircleDot, Columns3, Flag, FolderKanban, Layers, LayoutGrid, List, ListTodo, Plus } from "lucide-react";
-import type { Priority, Task, TaskQuery, TaskStatus } from "@mogoj/shared";
+import { sectionNames, type Priority, type Task, type TaskQuery, type TaskStatus } from "@mogoj/shared";
 import { useTasks, useCreateTask, useMoveTask, useDeleteTask, useUpdateTaskById } from "@/hooks/useTasks";
 import { useAreas } from "@/hooks/useAreas";
 import { useProjects } from "@/hooks/useProjects";
 import { useUIStore } from "@/store/useUIStore";
+import { usePathname, useRouter } from "next/navigation";
+import { withSectionParam } from "@/lib/sectionParam";
+import { SectionFilter } from "@/components/areas/SectionFilter";
 import { getApiErrorMessage } from "@/lib/api";
 import { matchesRelativeDate, RELATIVE_DATE_OPTIONS } from "@/lib/relativeDate";
 import { PRIORITY_ORDER, sortItems } from "@/lib/sort";
@@ -65,9 +68,17 @@ const STATUS_OPTIONS = [
   { label: "Done", value: "done" },
 ];
 
-export default function TasksPage({ searchParams }: { searchParams: Promise<{ dueDate?: string; status?: string }> }) {
-  // HQ stat tiles deep-link here with a filter preset
-  const { dueDate: presetDueDate, status: presetStatus } = use(searchParams);
+export default function TasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dueDate?: string; status?: string; section?: string }>;
+}) {
+  // HQ stat tiles deep-link here with a filter preset; ?section= is the shareable section filter
+  const { dueDate: presetDueDate, status: presetStatus, section } = use(searchParams);
+  const router = useRouter();
+  const pathname = usePathname();
+  const chooseSection = (next: string | null) =>
+    router.replace(pathname + withSectionParam(window.location.search, next), { scroll: false });
   const { visuals: columnVisuals, setColor: setColumnColor } = useKanbanVisuals("task", TASK_COLUMN_VISUALS);
   const [view, setView] = useState<ViewMode>("list");
   const [filters, setFilters] = useState<FilterState>(() => ({
@@ -87,6 +98,7 @@ export default function TasksPage({ searchParams }: { searchParams: Promise<{ du
     ...(filters.priority && { priority: filters.priority as Priority }),
     ...(filters.areaId && { areaId: filters.areaId }),
     ...(filters.projectId && { projectId: filters.projectId }),
+    ...(section && { section }),
   } as TaskQuery;
 
   const { data: tasks, isLoading } = useTasks(query);
@@ -250,6 +262,7 @@ export default function TasksPage({ searchParams }: { searchParams: Promise<{ du
               </SelectContent>
             </Select>
           )}
+          <SectionFilter sections={sectionNames(areas ?? [])} value={section ?? null} onChange={chooseSection} />
           <FilterPopover fields={filterFields} value={filters} onChange={setFilters} />
           <SortPopover fieldOptions={SORT_FIELDS} value={sort} onChange={setSort} />
         </div>

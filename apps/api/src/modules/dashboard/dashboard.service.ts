@@ -3,6 +3,7 @@ import { prisma } from "../../config/db.js";
 import { getUnprocessedCount } from "../inbox/inbox.service.js";
 import { withTaskCounts } from "../projects/project.service.js";
 import { bucketByPeriod, periodStarts } from "./throughput.js";
+import { areaSectionWhere } from "../areas/sectionFilter.js";
 
 const THROUGHPUT_WEEKS = 8;
 
@@ -55,6 +56,7 @@ export async function getHQDashboard(userId: string, query: DashboardQuery) {
           userId,
           status: { not: "done" },
           dueDate: { lte: endOfToday() },
+          ...areaSectionWhere(query.section),
         },
         orderBy: [{ dueDate: "asc" }, { priority: "desc" }],
         include: { project: { select: { id: true, name: true, color: true } } },
@@ -64,13 +66,14 @@ export async function getHQDashboard(userId: string, query: DashboardQuery) {
           userId,
           status: { not: "done" },
           dueDate: { gt: endOfToday(), lte: endOfToday(UPCOMING_DAYS) },
+          ...areaSectionWhere(query.section),
         },
         orderBy: [{ dueDate: "asc" }, { priority: "desc" }],
         take: 5,
         include: { project: { select: { id: true, name: true, color: true } } },
       }),
       prisma.project.findMany({
-        where: { userId, status: "active" },
+        where: { userId, status: "active", ...areaSectionWhere(query.section) },
         orderBy: { updatedAt: "desc" },
         take: 10,
         include: { area: { select: { id: true, name: true, color: true, icon: true } }, tasks: { select: { status: true } } },
@@ -91,7 +94,7 @@ export async function getHQDashboard(userId: string, query: DashboardQuery) {
         take: query.activityLimit,
       }),
       getUnprocessedCount(userId),
-      prisma.project.count({ where: { userId, status: "active" } }),
+      prisma.project.count({ where: { userId, status: "active", ...areaSectionWhere(query.section) } }),
       prisma.activityLog.findMany({
         where: { userId, entityType: "task", action: { in: ["created", "completed"] }, createdAt: { gte: firstWeek } },
         select: { action: true, createdAt: true },

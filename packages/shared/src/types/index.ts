@@ -57,6 +57,8 @@ export interface Area {
   icon: string;
   status: AreaStatus;
   order: number;
+  /** User-defined grouping label, e.g. "Work"; null when unsectioned. */
+  section: string | null;
   createdAt: string;
   updatedAt: string;
   /** List responses only: non-archived projects, and top-level tasks across direct + those projects. */

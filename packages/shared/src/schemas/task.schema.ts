@@ -102,6 +102,8 @@ export const taskQuerySchema = z.object({
   dueAfter: z.coerce.date().optional(),
   tag: z.string().max(200).optional(),
   q: z.string().max(200).optional(),
+  /** Only tasks whose area is in this section (case-insensitive). */
+  section: z.string().trim().min(1).max(40).optional(),
   // Defaults to true so the "All Tasks" list shows top-level tasks with
   // subtasks nested underneath, instead of a flat mix of both.
   topLevelOnly: z.coerce.boolean().default(true),

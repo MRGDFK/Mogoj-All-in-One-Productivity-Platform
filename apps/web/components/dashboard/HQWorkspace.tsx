@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { m } from "motion/react";
 import { ArrowRight, Folder, Layers, ListTodo } from "lucide-react";
-import type { HQDashboard } from "@mogoj/shared";
+import { normalizeSection, type HQDashboard, type TaskQuery } from "@mogoj/shared";
 import { useTasks } from "@/hooks/useTasks";
 import { useAreas } from "@/hooks/useAreas";
 import { useUIStore } from "@/store/useUIStore";
@@ -32,10 +32,13 @@ const TASK_LIMIT = 8;
 export function HQWorkspace({
   data,
   onAddTask,
+  section = null,
   className,
 }: {
   data: HQDashboard;
   onAddTask: (projectId: string) => void;
+  /** HQ's ?section= filter: scopes the tasks and areas tabs like the rest of HQ. */
+  section?: string | null;
   className?: string;
 }) {
   // dir: which way the new panel slides in (towards the tab you moved to)
@@ -44,8 +47,11 @@ export function HQWorkspace({
   const select = (next: string) =>
     setView((v) => ({ tab: next as Tab, dir: index(next as Tab) >= index(v.tab) ? 1 : -1 }));
 
-  const { data: tasks, isLoading: tasksLoading } = useTasks();
-  const { data: areas, isLoading: areasLoading } = useAreas({ status: "active" });
+  const { data: tasks, isLoading: tasksLoading } = useTasks(section ? ({ section } as TaskQuery) : undefined);
+  const { data: allAreas, isLoading: areasLoading } = useAreas({ status: "active" });
+  const areas = section
+    ? allAreas?.filter((a) => normalizeSection(a.section)?.toLowerCase() === section.toLowerCase())
+    : allAreas;
   const openCount = tasks?.filter((t) => t.status !== "done").length;
   const active = TABS[index(tab)]!;
 

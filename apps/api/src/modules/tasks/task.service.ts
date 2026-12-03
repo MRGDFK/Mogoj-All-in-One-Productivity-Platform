@@ -12,6 +12,7 @@ import { ApiError } from "../../utils/ApiError.js";
 import { createOnce } from "../../utils/createOnce.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
+import { areaSectionWhere } from "../areas/sectionFilter.js";
 
 async function assertAreaOwnership(userId: string, areaId: string) {
   const area = await prisma.area.findFirst({ where: { id: areaId, userId } });
@@ -24,6 +25,7 @@ export async function listTasks(userId: string, query: TaskQuery) {
     ...(query.topLevelOnly && { parentTaskId: null }),
     ...(query.projectId && { projectId: query.projectId }),
     ...(query.areaId && { areaId: query.areaId }),
+    ...areaSectionWhere(query.section),
     ...(query.status && { status: query.status }),
     ...(query.priority && { priority: query.priority }),
     ...(query.q && { title: { contains: query.q, mode: "insensitive" } }),

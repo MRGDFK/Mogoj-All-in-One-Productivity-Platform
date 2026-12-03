@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { useAreas } from "@/hooks/useAreas";
 import { useUnprocessedInboxCount } from "@/hooks/useInbox";
 import { EntityIcon } from "@/components/shared/EntityIcon";
+import { AreaSectionHeader } from "@/components/areas/AreaSectionHeader";
+import { groupAreasBySection } from "@mogoj/shared";
 import { MogojMark } from "@/components/layout/MogojMark";
 import { SheetContent } from "@/components/shared/Sheet";
 import { useUIStore } from "@/store/useUIStore";
@@ -95,6 +97,11 @@ function SidebarNav({ pillId, mobile = false }: { pillId: string; mobile?: boole
   const logout = useLogout();
   const router = useRouter();
   const ui = useUIStore.getState;
+  const collapsedSections = useUIStore((s) => s.collapsedSections);
+  const toggleSection = useUIStore((s) => s.toggleSection);
+  useEffect(() => {
+    void useUIStore.persist.rehydrate();
+  }, []);
 
   return (
     <>
@@ -165,19 +172,36 @@ function SidebarNav({ pillId, mobile = false }: { pillId: string; mobile?: boole
         {areas && areas.length > 0 && (
         <div>
           <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Areas</p>
-          <div>
-            {areas.map((area) => {
-              const href = `/areas/${area.id}`;
+          <div className="space-y-1">
+            {groupAreasBySection(areas).map((group) => {
+              const key = group.key ?? "__other";
+              const collapsed = group.label !== null && !!collapsedSections[key];
               return (
-                <NavLink
-                  pillId={pillId}
-                  key={area.id}
-                  href={href}
-                  active={pathname === href}
-                  leading={<EntityIcon icon={area.icon} color={area.color} size={14} />}
-                >
-                  {area.name}
-                </NavLink>
+                <div key={key}>
+                  {group.label && (
+                    <AreaSectionHeader
+                      label={group.label}
+                      collapsed={collapsed}
+                      onToggle={() => toggleSection(key)}
+                      className="px-3 py-1"
+                    />
+                  )}
+                  {!collapsed &&
+                    group.areas.map((area) => {
+                      const href = `/areas/${area.id}`;
+                      return (
+                        <NavLink
+                          pillId={pillId}
+                          key={area.id}
+                          href={href}
+                          active={pathname === href}
+                          leading={<EntityIcon icon={area.icon} color={area.color} size={14} />}
+                        >
+                          {area.name}
+                        </NavLink>
+                      );
+                    })}
+                </div>
               );
             })}
           </div>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AreaStatus } from "../constants/enums";
+import { SECTION_MAX_LENGTH } from "../areaSections";
 
 export const createAreaSchema = z.object({
   name: z.string().min(1).max(100),
@@ -7,6 +8,14 @@ export const createAreaSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#000000"),
   icon: z.string().max(1000).default("Folder"),
   order: z.number().optional(),
+  // Stored as typed (trimmed); blank clears it.
+  section: z
+    .string()
+    .trim()
+    .max(SECTION_MAX_LENGTH)
+    .transform((s) => s || null)
+    .nullable()
+    .optional(),
 });
 export type CreateAreaInput = z.infer<typeof createAreaSchema>;
 

@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { animate, m, useReducedMotion } from "motion/react";
 import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { sectionNames, type DashboardQuery } from "@mogoj/shared";
 import { useDashboard } from "@/hooks/useDashboard";
+import { useAreas } from "@/hooks/useAreas";
+import { withSectionParam } from "@/lib/sectionParam";
+import { SectionFilter } from "@/components/areas/SectionFilter";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Loader } from "@/components/shared/Loader";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
@@ -126,14 +131,24 @@ function QuickCaptureButton() {
   );
 }
 
-export function HQDashboard() {
-  const { data, isLoading } = useDashboard();
+export function HQDashboard({ section }: { section: string | null }) {
+  // ?section= narrows today's tasks and the projects to one section; inbox and activity stay global.
+  const { data, isLoading } = useDashboard(section ? ({ section } as DashboardQuery) : undefined);
+  const { data: areas } = useAreas({ status: "active" });
+  const router = useRouter();
+  const sectionFilter = (
+    <SectionFilter
+      sections={sectionNames(areas ?? [])}
+      value={section}
+      onChange={(next) => router.replace("/" + withSectionParam(window.location.search, next), { scroll: false })}
+    />
+  );
   const [newTask, setNewTask] = useState<{ projectId?: string; dueDate?: string } | null>(null);
 
   if (isLoading || !data) {
     return (
       <div>
-        <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} />
+        <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} actions={sectionFilter} />
         <Loader label="Loading your dashboard…" />
       </div>
     );
@@ -187,7 +202,7 @@ export function HQDashboard() {
       </Section>
     </div>,
     <div key="lists" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <HQWorkspace data={data} onAddTask={(projectId) => setNewTask({ projectId })} className="lg:col-span-2" />
+      <HQWorkspace data={data} section={section} onAddTask={(projectId) => setNewTask({ projectId })} className="lg:col-span-2" />
       <HQCalendarWidget />
     </div>,
     <Section key="activity" title="Recent activity">
@@ -197,7 +212,14 @@ export function HQDashboard() {
 
   return (
     <div>
-      <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} description={summary} actions={<QuickCaptureButton />} />
+      <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} description={summary}
+        actions={
+          <div className="flex items-center gap-2">
+            {sectionFilter}
+            <QuickCaptureButton />
+          </div>
+        }
+      />
       <div className="space-y-3">
         {blocks.map((block, i) => (
           // One entrance on load: rows fade and rise with a small stagger

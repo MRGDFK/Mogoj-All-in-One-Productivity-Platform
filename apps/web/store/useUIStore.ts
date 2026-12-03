@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
 
 interface UIState {
   sidebarOpen: boolean;
@@ -30,9 +31,15 @@ interface UIState {
   processInboxItemId: string | null;
   openProcessModal: (inboxItemId: string) => void;
   closeProcessModal: () => void;
+
+  // Sidebar area sections the user folded away, keyed by lower-cased section name. Persisted.
+  collapsedSections: Record<string, boolean>;
+  toggleSection: (key: string) => void;
 }
 
-export const useUIStore = create<UIState>((set) => ({
+export const useUIStore = create<UIState>()(
+  persist(
+    (set) => ({
   // Mobile nav drawer (below lg). The desktop sidebar is always shown.
   sidebarOpen: false,
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
@@ -62,4 +69,17 @@ export const useUIStore = create<UIState>((set) => ({
   processInboxItemId: null,
   openProcessModal: (inboxItemId) => set({ processInboxItemId: inboxItemId }),
   closeProcessModal: () => set({ processInboxItemId: null }),
-}));
+
+  collapsedSections: {},
+  toggleSection: (key) =>
+    set((state) => ({ collapsedSections: { ...state.collapsedSections, [key]: !state.collapsedSections[key] } })),
+    }),
+    {
+      name: "mogoj.ui",
+      // Only the collapsed sections survive a reload; dialogs and drawers always start closed.
+      partialize: (state) => ({ collapsedSections: state.collapsedSections }),
+      // Rehydrated on mount (Sidebar) so server and first client render match.
+      skipHydration: true,
+    },
+  ),
+);

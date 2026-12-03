@@ -3,6 +3,8 @@ import { z } from "zod";
 export const dashboardQuerySchema = z.object({
   recentResourcesLimit: z.coerce.number().int().min(1).max(50).default(5),
   activityLimit: z.coerce.number().int().min(1).max(100).default(20),
+  /** Only tasks and projects whose area is in this section (case-insensitive). */
+  section: z.string().trim().min(1).max(40).optional(),
 });
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
 

@@ -21,6 +21,7 @@ function toAreaPatch(input: UpdateAreaInput): Partial<Area> {
   if (input.icon !== undefined) patch.icon = input.icon;
   if (input.status !== undefined) patch.status = input.status;
   if (input.order !== undefined) patch.order = input.order;
+  if (input.section !== undefined) patch.section = input.section;
   return patch;
 }
 
