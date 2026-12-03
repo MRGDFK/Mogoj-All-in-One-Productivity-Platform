@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-
-const AUTH_ROUTES = ["/login", "/register"];
+import { routeAccess } from "@/lib/routeAccess";
 
 // Coarse, cookie-presence-only gate — it can't verify the JWT signature at
 // the edge without shipping the secret here, so it only prevents obviously
@@ -11,15 +10,15 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession =
     request.cookies.has("mogoj_access_token") || request.cookies.has("mogoj_refresh_token");
-  const isAuthRoute = AUTH_ROUTES.some((route) => pathname.startsWith(route));
+  const access = routeAccess(pathname, hasSession);
 
-  if (!hasSession && !isAuthRoute) {
+  if (access === "login") {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (hasSession && isAuthRoute) {
+  if (access === "home") {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
