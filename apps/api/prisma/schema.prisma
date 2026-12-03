@@ -93,6 +93,8 @@ model User {
   passwordHash String? // null for accounts that only sign in with Google
   avatar       String?
   preferences  Json     @default("{}")
+  // Bumped to invalidate every access token issued before (e.g. when Google takes over the account).
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

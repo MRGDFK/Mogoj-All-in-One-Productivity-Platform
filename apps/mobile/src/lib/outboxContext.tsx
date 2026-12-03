@@ -8,6 +8,7 @@ import type { InboxItem, ProcessInboxItemInput, Task } from "@mogoj/shared";
 import { useSession } from "./session";
 import { ApiRequestError } from "./apiClient";
 import { clearOfflineCache, withOfflineCache } from "./cache";
+import { LOCAL_OWNER_KEY, localDataAction } from "./localOwner";
 import type { Capture } from "./capture";
 import {
   applyRebases,
@@ -50,12 +51,15 @@ interface Outbox {
 const OutboxContext = createContext<Outbox | null>(null);
 
 export function OutboxProvider({ children }: { children: ReactNode }) {
-  const { api, status } = useSession();
+  const { api, status, user } = useSession();
+  const userId = user?.id;
   const queryClient = useQueryClient();
   const [queue, setQueue] = useState<Op[]>([]);
   const [online, setOnline] = useState(true);
   const queueRef = useRef<Op[]>([]);
   const loaded = useRef(false);
+  // True once the signed-in account has been matched against the owner of the on-device data.
+  const ownerChecked = useRef(false);
   const flushing = useRef<Promise<void> | null>(null);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -92,7 +96,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   );
 
   const flush = useCallback((): Promise<void> => {
-    if (!loaded.current || status !== "signedIn") return Promise.resolve();
+    if (!loaded.current || status !== "signedIn" || !ownerChecked.current) return Promise.resolve();
     flushing.current ??= (async () => {
       const snapshot = queueRef.current;
       const result = await flushQueue(snapshot, send, Date.now());
@@ -145,8 +149,38 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The queue and caches belong to whoever filled them. After a session expires, a different account
+  // signing in on this device must not send the old queue under its own token or see the old lists.
   useEffect(() => {
-    if (status === "signedIn") void flush();
+    ownerChecked.current = false;
+    if (status !== "signedIn") return;
+    // A restored session can be signed in before /auth/me answers (offline): same tokens, same account.
+    if (!userId) {
+      ownerChecked.current = true;
+      void flush();
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const action = localDataAction(await Storage.getItem(LOCAL_OWNER_KEY), userId);
+      if (action === "reset") {
+        update(() => []);
+        await writes.current;
+        await clearOfflineCache();
+        queryClient.clear();
+      }
+      if (action !== "keep") await Storage.setItem(LOCAL_OWNER_KEY, userId);
+      if (cancelled) return;
+      ownerChecked.current = true;
+      void flush();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, userId]);
+
+  useEffect(() => {
     const net = NetInfo.addEventListener((s) => {
       setOnline(s.isConnected !== false); // null = not known yet: don't claim offline
       if (s.isConnected) void flush();

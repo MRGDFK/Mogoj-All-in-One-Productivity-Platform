@@ -1,12 +1,10 @@
 import { z } from "zod";
+import { boundedDocSchema, DOCUMENT_LIMITS } from "./document.schema";
 import { TaskStatus, Priority } from "../constants/enums";
 import { tagSchema } from "./resource.schema";
 import { recurrenceSchema } from "../recurrence";
 
-const tiptapDocSchema = z.object({
-  type: z.literal("doc"),
-  content: z.array(z.unknown()).optional(),
-}).passthrough();
+const tiptapDocSchema = boundedDocSchema(DOCUMENT_LIMITS.short);
 
 export const createTaskSchema = z
   .object({
@@ -102,8 +100,8 @@ export const taskQuerySchema = z.object({
     .optional(),
   dueBefore: z.coerce.date().optional(),
   dueAfter: z.coerce.date().optional(),
-  tag: z.string().optional(),
-  q: z.string().optional(),
+  tag: z.string().max(200).optional(),
+  q: z.string().max(200).optional(),
   // Defaults to true so the "All Tasks" list shows top-level tasks with
   // subtasks nested underneath, instead of a flat mix of both.
   topLevelOnly: z.coerce.boolean().default(true),

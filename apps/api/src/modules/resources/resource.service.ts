@@ -1,6 +1,3 @@
-import crypto from "node:crypto";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import type { Prisma } from "@prisma/client";
 import type {
   CreateResourceInput,
@@ -15,6 +12,7 @@ import { ApiError } from "../../utils/ApiError.js";
 import { createOnce } from "../../utils/createOnce.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
+import { presignUpload, uploadKey } from "./uploadPresign.js";
 
 async function assertProjectsOwnership(userId: string, projectIds: string[]) {
   if (projectIds.length === 0) return;
@@ -148,18 +146,7 @@ export async function deleteResource(userId: string, id: string) {
 
 export async function createPresignedUpload(userId: string, input: PresignUploadInput) {
   if (!r2) throw new ApiError(503, "File uploads are not configured");
-  const ext = input.filename.split(".").pop() ?? "bin";
-  const key = `users/${userId}/${crypto.randomUUID()}.${ext}`;
-
-  const command = new PutObjectCommand({
-    Bucket: r2.bucket,
-    Key: key,
-    ContentType: input.contentType,
-    ContentLength: input.sizeBytes,
-  });
-
-  const uploadUrl = await getSignedUrl(r2.client, command, { expiresIn: 300 });
-  const publicUrl = `${r2.publicUrl}/${key}`;
-
-  return { uploadUrl, publicUrl, key };
+  const key = uploadKey(userId, input.contentType);
+  const uploadUrl = await presignUpload(r2.client, r2.bucket, key, input.contentType, input.sizeBytes);
+  return { uploadUrl, publicUrl: `${r2.publicUrl}/${key}`, key };
 }

@@ -31,7 +31,8 @@ export interface IssuedTokens {
 }
 
 async function issueTokens(userId: string): Promise<IssuedTokens> {
-  const accessToken = signAccessToken(userId);
+  const { tokenVersion } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { tokenVersion: true } });
+  const accessToken = signAccessToken(userId, tokenVersion);
   const refreshToken = generateOpaqueToken();
   const csrfToken = crypto.randomBytes(24).toString("hex");
 
@@ -112,7 +113,8 @@ export async function googleSignIn(idToken: string) {
       // Google proves ownership, so drop that password and end every existing session.
       await prisma.$transaction([
         prisma.authAccount.create({ data: { ...account, userId: decision.userId } }),
-        prisma.user.update({ where: { id: decision.userId }, data: { passwordHash: null } }),
+        // tokenVersion bump: access tokens are stateless, so this is what ends them too.
+        prisma.user.update({ where: { id: decision.userId }, data: { passwordHash: null, tokenVersion: { increment: 1 } } }),
         prisma.refreshToken.updateMany({
           where: { userId: decision.userId, revokedAt: null },
           data: { revokedAt: new Date() },

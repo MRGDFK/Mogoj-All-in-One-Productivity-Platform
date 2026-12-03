@@ -4,13 +4,14 @@ import { env } from "../config/env.js";
 
 export interface AccessTokenPayload {
   sub: string; // userId
+  tv?: number; // user's tokenVersion when issued; absent on tokens from before versioning
 }
 
-export function signAccessToken(userId: string): string {
+export function signAccessToken(userId: string, tokenVersion = 0): string {
   const options: jwt.SignOptions = {
     expiresIn: env.ACCESS_TOKEN_TTL as jwt.SignOptions["expiresIn"],
   };
-  return jwt.sign({ sub: userId } satisfies AccessTokenPayload, env.JWT_ACCESS_SECRET, options);
+  return jwt.sign({ sub: userId, tv: tokenVersion } satisfies AccessTokenPayload, env.JWT_ACCESS_SECRET, options);
 }
 
 export function verifyAccessToken(token: string): AccessTokenPayload {

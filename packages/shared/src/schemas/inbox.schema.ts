@@ -1,10 +1,8 @@
 import { z } from "zod";
+import { boundedDocSchema, DOCUMENT_LIMITS } from "./document.schema";
 import { InboxType } from "../constants/enums";
 
-const tiptapDocSchema = z.object({
-  type: z.literal("doc"),
-  content: z.array(z.unknown()).optional(),
-}).passthrough();
+const tiptapDocSchema = boundedDocSchema(DOCUMENT_LIMITS.short);
 
 export const createInboxItemSchema = z.object({
   title: z.string().min(1).max(300),

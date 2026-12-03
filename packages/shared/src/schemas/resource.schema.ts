@@ -1,14 +1,12 @@
 import { z } from "zod";
+import { boundedDocSchema, DOCUMENT_LIMITS } from "./document.schema";
 import { ResourceType, ResourceStatus } from "../constants/enums";
 
-const tiptapDocSchema = z.object({
-  type: z.literal("doc"),
-  content: z.array(z.unknown()).optional(),
-}).passthrough();
+const tiptapDocSchema = boundedDocSchema(DOCUMENT_LIMITS.long);
 
 export const tagSchema = z.object({
   name: z.string().min(1).max(50),
-  color: z.string().min(1),
+  color: z.string().min(1).max(32),
 });
 export type TagInput = z.infer<typeof tagSchema>;
 
@@ -55,8 +53,8 @@ export const resourceQuerySchema = z.object({
   type: z
     .enum([ResourceType.NOTE, ResourceType.PDF, ResourceType.LINK, ResourceType.IMAGE])
     .optional(),
-  tag: z.string().optional(),
-  q: z.string().optional(),
+  tag: z.string().max(200).optional(),
+  q: z.string().max(200).optional(),
 });
 export type ResourceQuery = z.infer<typeof resourceQuerySchema>;
 

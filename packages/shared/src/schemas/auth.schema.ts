@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PREFERENCES_MAX_CHARS } from "./document.schema";
 
 export const registerSchema = z.object({
   name: z.string().min(1).max(100),
@@ -28,8 +29,11 @@ export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
 
 export const updateProfileSchema = z.object({
   name: z.string().min(1).max(100).optional(),
-  avatar: z.string().url().optional().nullable(),
-  preferences: z.record(z.string(), z.unknown()).optional(),
+  avatar: z.string().url().max(2048).optional().nullable(),
+  preferences: z
+    .record(z.string(), z.unknown())
+    .refine((p) => JSON.stringify(p).length <= PREFERENCES_MAX_CHARS, "Preferences are too large")
+    .optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 

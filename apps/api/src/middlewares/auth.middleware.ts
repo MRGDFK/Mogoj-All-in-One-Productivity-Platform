@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
+import { prisma } from "../config/db.js";
 import { ApiError } from "../utils/ApiError.js";
-import { verifyAccessToken } from "../utils/generateToken.js";
+import { verifyAccessToken, type AccessTokenPayload } from "../utils/generateToken.js";
+import { isTokenVersionCurrent } from "../utils/tokenVersion.js";
 import { ACCESS_TOKEN_COOKIE } from "../utils/cookieOptions.js";
 import { parseBearerToken, type AuthVia } from "../utils/clientAuth.js";
 
@@ -11,14 +13,26 @@ declare module "express-serve-static-core" {
   }
 }
 
-function verifyInto(req: Request, token: string, via: AuthVia, next: NextFunction): void {
+async function verifyInto(req: Request, token: string, via: AuthVia, next: NextFunction): Promise<void> {
+  let payload: AccessTokenPayload;
   try {
-    const payload = verifyAccessToken(token);
+    payload = verifyAccessToken(token);
+  } catch {
+    next(ApiError.unauthorized("Session expired"));
+    return;
+  }
+  try {
+    // JWTs are stateless: this lookup is what lets a tokenVersion bump end them early.
+    const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { tokenVersion: true } });
+    if (!isTokenVersionCurrent(payload, user)) {
+      next(ApiError.unauthorized("Session expired"));
+      return;
+    }
     req.user = { id: payload.sub };
     req.authVia = via;
     next();
-  } catch {
-    next(ApiError.unauthorized("Session expired"));
+  } catch (err) {
+    next(err);
   }
 }
 
@@ -27,7 +41,7 @@ function verifyInto(req: Request, token: string, via: AuthVia, next: NextFunctio
 export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
   const bearer = parseBearerToken(req.header("authorization"));
   if (bearer) {
-    verifyInto(req, bearer, "bearer", next);
+    void verifyInto(req, bearer, "bearer", next);
     return;
   }
 
@@ -38,16 +52,5 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
     return;
   }
 
-  verifyInto(req, token, "cookie", next);
-}
-
-// For routes that don't require auth (logout): verify a Bearer token if one
-// is sent so CSRF can be skipped for mobile; otherwise do nothing.
-export function bearerAuthIfPresent(req: Request, _res: Response, next: NextFunction): void {
-  const bearer = parseBearerToken(req.header("authorization"));
-  if (!bearer) {
-    next();
-    return;
-  }
-  verifyInto(req, bearer, "bearer", next);
+  void verifyInto(req, token, "cookie", next);
 }

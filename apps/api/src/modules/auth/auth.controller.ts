@@ -77,8 +77,9 @@ export const google = asyncHandler(async (req: Request, res: Response) => {
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
   if (isMobile(req)) {
-    // Scoped to the Bearer user when one was verified (bearerAuthIfPresent).
-    await authService.revokeRefreshToken(bodyRefreshToken(req), req.user?.id);
+    // The raw refresh token is the proof of ownership; nothing to revoke still logs out.
+    const parsed = refreshTokenBodySchema.safeParse(req.body);
+    if (parsed.success) await authService.revokeRefreshToken(parsed.data.refreshToken);
     sendSuccess(res, 200, "Logged out", null);
     return;
   }

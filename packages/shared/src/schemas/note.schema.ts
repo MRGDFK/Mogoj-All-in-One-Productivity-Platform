@@ -1,9 +1,7 @@
 import { z } from "zod";
+import { boundedDocSchema, DOCUMENT_LIMITS } from "./document.schema";
 
-const tiptapDocSchema = z.object({
-  type: z.literal("doc"),
-  content: z.array(z.unknown()).optional(),
-}).passthrough();
+const tiptapDocSchema = boundedDocSchema(DOCUMENT_LIMITS.short);
 
 export const createNoteSchema = z
   .object({
