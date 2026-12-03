@@ -1,5 +1,6 @@
 import axios, { AxiosError } from "axios";
 import type { ApiErrorResponse } from "@mogoj/shared";
+import { createRefresher } from "./refreshSession";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 
@@ -27,7 +28,15 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise: Promise<unknown> | null = null;
+// Shared by every request in this tab; the Web Lock also keeps other tabs from refreshing at the
+// same moment (they would race on the same rotating refresh token).
+export const refreshSession = createRefresher({
+  post: () => api.post("/auth/refresh"),
+  withLock:
+    typeof navigator !== "undefined" && navigator.locks
+      ? (fn) => navigator.locks.request("mogoj-auth-refresh", fn).then(() => {})
+      : undefined,
+});
 
 // On a 401 (expired access token), transparently refresh once and retry the
 // original request. Concurrent 401s share a single in-flight refresh call.
@@ -45,10 +54,7 @@ api.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        refreshPromise ??= api.post("/auth/refresh").finally(() => {
-          refreshPromise = null;
-        });
-        await refreshPromise;
+        await refreshSession();
         return api(originalRequest);
       } catch {
         // Refresh failed — fall through and surface the original 401 so the

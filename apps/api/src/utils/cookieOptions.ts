@@ -24,12 +24,14 @@ export const refreshTokenCookieOptions: CookieOptions = {
 
 // Deliberately NOT httpOnly — the frontend must read this value to echo it
 // back as the X-CSRF-Token header on mutating requests (double-submit).
+// It lives as long as the refresh token: page requests never carry the refresh
+// cookie (path /api/v1/auth), so web middleware uses this one as the session hint.
 export const csrfTokenCookieOptions: CookieOptions = {
   httpOnly: false,
   secure: isProd,
   sameSite: "lax",
   path: "/",
-  maxAge: 15 * 60 * 1000,
+  maxAge: refreshTokenCookieOptions.maxAge,
 };
 
 export const ACCESS_TOKEN_COOKIE = "mogoj_access_token";

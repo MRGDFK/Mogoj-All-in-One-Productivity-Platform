@@ -12,7 +12,7 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `DIRECT_URL` | Neon **direct** (non-pooled) string, used by `prisma migrate`. Must be set in the **Production** scope: production builds migrate with it |
 | `WEB_ORIGIN` | The web project's public URL |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CSRF_SECRET` | Each at least 32 chars |
-| `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional |
+| `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional. Defaults `15m` and `30` (sliding: each refresh renews it). Leave unset or set 30 |
 | `ALLOW_REGISTRATION` | `false` closes `POST /auth/register` (defaults to closed in production) and Google sign-up for new emails |
 | `GOOGLE_CLIENT_IDS` | Optional: Google OAuth client IDs (comma-separated). Defaults to Mogoj's Web client in `config/env.ts` |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Optional; without all five, `POST /resources/upload-url` returns 503 |

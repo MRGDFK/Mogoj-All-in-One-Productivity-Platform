@@ -161,13 +161,18 @@ export async function refreshTokens(rawRefreshToken: string): Promise<{ userId: 
         data: { revokedAt: new Date() },
       });
     }
+    // Another client rotated this token moments ago; its cookie/store already holds the new one.
+    if (decision === "race") throw ApiError.conflict("Session was just refreshed");
     throw ApiError.unauthorized("Invalid refresh token");
   }
 
-  await prisma.refreshToken.update({
-    where: { id: existing.id },
+  // Claim the rotation atomically: of two concurrent requests with the same token, only one wins;
+  // the other is the same race as a moments-ago rotation (409, no second token family).
+  const claimed = await prisma.refreshToken.updateMany({
+    where: { id: existing.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  if (claimed.count === 0) throw ApiError.conflict("Session was just refreshed");
 
   const tokens = await issueTokens(existing.userId);
   return { userId: existing.userId, ...tokens };

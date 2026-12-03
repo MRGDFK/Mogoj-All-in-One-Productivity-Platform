@@ -4,6 +4,15 @@ const PUBLIC_ROUTES = ["/privacy", "/terms", "/welcome", "/download"];
 
 export type RouteAccess = "allow" | "login" | "home" | "landing";
 
+// The access cookie lasts 15 minutes and page requests never carry the refresh cookie (path
+// /api/v1/auth), so the CSRF cookie (path /, lives as long as the refresh token) is the hint
+// that a silent refresh can still succeed.
+const SESSION_COOKIES = ["mogoj_access_token", "mogoj_csrf_token", "mogoj_refresh_token"];
+
+export function hasSessionCookie(has: (name: string) => boolean): boolean {
+  return SESSION_COOKIES.some(has);
+}
+
 /** What middleware does with a request, from the path and whether a session cookie exists. */
 export function routeAccess(pathname: string, hasSession: boolean): RouteAccess {
   if (pathname === "/" && !hasSession) return "landing";

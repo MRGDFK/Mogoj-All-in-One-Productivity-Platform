@@ -93,17 +93,28 @@ export const logout = asyncHandler(async (req: Request, res: Response) => {
 
 export const refresh = asyncHandler(async (req: Request, res: Response) => {
   if (isMobile(req)) {
-    const { accessToken, refreshToken } = await authService.refreshTokens(bodyRefreshToken(req));
-    sendSuccess(res, 200, "Session refreshed", { accessToken, refreshToken });
+    try {
+      const { accessToken, refreshToken } = await authService.refreshTokens(bodyRefreshToken(req));
+      sendSuccess(res, 200, "Session refreshed", { accessToken, refreshToken });
+    } catch (err) {
+      // Mobile contract unchanged: a lost race is a 401, and the client re-reads its shared token store.
+      if (err instanceof ApiError && err.statusCode === 409) throw ApiError.unauthorized("Invalid refresh token");
+      throw err;
+    }
     return;
   }
   const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE] as string | undefined;
-  if (!refreshToken) {
-    throw ApiError.unauthorized("Missing refresh token");
+  try {
+    if (!refreshToken) throw ApiError.unauthorized("Missing refresh token");
+    const { userId: _userId, ...tokens } = await authService.refreshTokens(refreshToken);
+    setAuthCookies(res, tokens);
+    sendSuccess(res, 200, "Session refreshed", null);
+  } catch (err) {
+    // A definitive failure ends the session in the browser too; otherwise middleware would still see
+    // the CSRF cookie and bounce /login back to the app. A lost race (409) keeps the winner's cookies.
+    if (err instanceof ApiError && err.statusCode === 401) clearAuthCookies(res);
+    throw err;
   }
-  const { userId: _userId, ...tokens } = await authService.refreshTokens(refreshToken);
-  setAuthCookies(res, tokens);
-  sendSuccess(res, 200, "Session refreshed", null);
 });
 
 export const me = asyncHandler(async (req: Request, res: Response) => {

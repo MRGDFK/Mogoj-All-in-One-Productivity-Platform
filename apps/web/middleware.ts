@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { routeAccess } from "@/lib/routeAccess";
+import { hasSessionCookie, routeAccess } from "@/lib/routeAccess";
 
 // Coarse, cookie-presence-only gate — it can't verify the JWT signature at
 // the edge without shipping the secret here, so it only prevents obviously
@@ -8,8 +8,7 @@ import { routeAccess } from "@/lib/routeAccess";
 // axios interceptor in lib/api.ts (refresh-and-retry, else redirect).
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession =
-    request.cookies.has("mogoj_access_token") || request.cookies.has("mogoj_refresh_token");
+  const hasSession = hasSessionCookie((name) => request.cookies.has(name));
   const access = routeAccess(pathname, hasSession);
 
   if (access === "login") {

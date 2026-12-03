@@ -1,16 +1,17 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { loginSchema } from "@mogoj/shared";
 import { useLogin } from "@/hooks/useAuth";
-import { getApiErrorMessage } from "@/lib/api";
+import { getApiErrorMessage, refreshSession } from "@/lib/api";
 import { safeRedirectPath } from "@/lib/safeRedirect";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { Loader } from "@/components/shared/Loader";
 
 export default function LoginPage() {
   return (
@@ -27,6 +28,20 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [resuming, setResuming] = useState(true);
+
+  // Middleware sends people here when it sees no session hint, but the refresh cookie (invisible to
+  // page requests) may still be valid: try one silent refresh before asking for a password.
+  useEffect(() => {
+    let cancelled = false;
+    refreshSession().then(
+      () => !cancelled && window.location.assign(safeRedirectPath(searchParams.get("from"))),
+      () => !cancelled && setResuming(false),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -46,6 +61,8 @@ function LoginForm() {
       setError(getApiErrorMessage(err));
     }
   }
+
+  if (resuming) return <Loader label="Checking your session…" />;
 
   return (
     <div className="glass rounded-2xl p-5 shadow-sm">
