@@ -16,8 +16,7 @@ import { Modal } from "@/components/shared/Modal";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 import { Textarea } from "@/components/shared/Textarea";
-import { RepeatPicker } from "@/components/tasks/RepeatPicker";
-import { ReminderInput } from "@/components/tasks/ReminderInput";
+import { DatePickerPopover } from "@/components/tasks/DatePickerPopover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/Select";
 import { PriorityIcon, PRIORITY_LABELS } from "@/components/shared/PriorityIcon";
 import { StatusIcon, STATUS_LABELS } from "@/components/shared/StatusIcon";
@@ -178,8 +177,16 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="task-due-date">Due date</Label>
-            <Input id="task-due-date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <Label>Date</Label>
+            <DatePickerPopover
+              value={{ dueDate: dueDate ? `${dueDate}T12:00:00.000Z` : null, remindAt, recurrence }}
+              onChange={(v) => {
+                setDueDate(v.dueDate ? v.dueDate.slice(0, 10) : "");
+                setRemindAt(v.remindAt);
+                setRecurrence(v.recurrence);
+              }}
+              className="h-9 rounded-lg"
+            />
           </div>
           <div className="space-y-1.5">
             <Label>Status</Label>
@@ -199,20 +206,6 @@ export function NewTaskModal({ open, onOpenChange, defaultProjectId, defaultDueD
               </SelectContent>
             </Select>
           </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label>Repeat</Label>
-          <RepeatPicker value={recurrence} onChange={setRecurrence} />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label>Remind me</Label>
-          <ReminderInput
-            value={remindAt}
-            onChange={setRemindAt}
-            className="h-9 rounded-lg border border-input bg-white/[0.03] px-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
-          />
         </div>
 
         {error && <p className="text-sm text-destructive">{error}</p>}

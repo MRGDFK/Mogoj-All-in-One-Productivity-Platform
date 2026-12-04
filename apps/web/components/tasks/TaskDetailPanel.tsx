@@ -3,13 +3,12 @@
 import { breatheClass } from "@/lib/priorityBreath";
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Calendar, FolderKanban, ListChecks, Trash2, X } from "lucide-react";
+import { FolderKanban, ListChecks, Trash2, X } from "lucide-react";
 import { SheetContent } from "@/components/shared/Sheet";
 import { EntityIcon } from "@/components/shared/EntityIcon";
 import type { Area, Priority, Project, Task } from "@mogoj/shared";
 import { useTask, useUpdateTask, useDeleteTask } from "@/hooks/useTasks";
-import { RepeatPicker } from "@/components/tasks/RepeatPicker";
-import { ReminderInput } from "@/components/tasks/ReminderInput";
+import { DatePickerPopover } from "@/components/tasks/DatePickerPopover";
 import { useProjects } from "@/hooks/useProjects";
 import { useAreas } from "@/hooks/useAreas";
 import { useUIStore } from "@/store/useUIStore";
@@ -92,7 +91,6 @@ function TaskDetailForm({
 }: TaskDetailFormProps) {
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(docToText(task.description));
-  const [dueDate, setDueDate] = useState(task.dueDate ? task.dueDate.slice(0, 10) : "");
 
   return (
     <>
@@ -200,37 +198,16 @@ function TaskDetailForm({
           </div>
 
           <div className="col-span-2 flex flex-col gap-1.5">
-            <span className="text-xs text-muted-foreground">Due date</span>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-              <input
-                type="date"
-                aria-label="Due date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                onBlur={() => updateTask.mutate({ dueDate: dueDate ? new Date(`${dueDate}T12:00:00Z`) : null })}
-                className={cn(
-                  "border-none bg-transparent p-0 text-sm font-medium outline-none",
-                  !dueDate && "text-muted-foreground",
-                )}
-              />
-            </div>
-          </div>
-
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <span className="text-xs text-muted-foreground">Repeat</span>
-            <RepeatPicker
-              value={task.recurrence ?? null}
-              onChange={(recurrence) => updateTask.mutate({ recurrence })}
-              className="h-8 border-border bg-card px-2 text-sm font-medium"
-            />
-          </div>
-
-          <div className="col-span-2 flex flex-col gap-1.5">
-            <span className="text-xs text-muted-foreground">Remind me</span>
-            <ReminderInput
-              value={task.remindAt ?? null}
-              onChange={(iso) => updateTask.mutate({ remindAt: iso ? new Date(iso) : null })}
+            <span className="text-xs text-muted-foreground">Date</span>
+            <DatePickerPopover
+              value={{ dueDate: task.dueDate ?? null, remindAt: task.remindAt ?? null, recurrence: task.recurrence ?? null }}
+              onChange={(v) =>
+                updateTask.mutate({
+                  dueDate: v.dueDate ? new Date(v.dueDate) : null,
+                  remindAt: v.remindAt ? new Date(v.remindAt) : null,
+                  recurrence: v.recurrence,
+                })
+              }
             />
           </div>
 

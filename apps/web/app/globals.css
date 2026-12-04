@@ -197,6 +197,19 @@ html {
     opacity: 0.35;
   }
 }
+/* A reminder that has rung: the bell swings once when it appears (reduced motion flattens it via the global rule). */
+.bell-ring {
+  transform-origin: 50% 10%;
+  animation: bell-ring 0.9s var(--ease-soft) 1;
+}
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(16deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
 
 /* Rich text on the dark theme: Typography's inverted palette, links in the brand accent */
 .prose-invert {

@@ -8,6 +8,7 @@ import { docToText } from "@/lib/tiptap";
 import { breatheClass } from "@/lib/priorityBreath";
 import { cn } from "@/lib/utils";
 import { RepeatMark } from "@/components/tasks/RepeatPicker";
+import { ReminderBadge } from "@/components/tasks/ReminderBadge";
 
 const DEADLINE_COLOR: Record<string, string> = {
   red: "text-red-400",
@@ -82,6 +83,8 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
           {PRIORITY_LABELS[task.priority]}
         </span>
       )}
+
+      <ReminderBadge task={task} className="self-start" />
 
       {(subtasks.length > 0 || resourceCount > 0 || deadline || task.recurrence) && (
         <div className="flex items-center gap-3 border-t border-border pt-2 font-mono text-[11px] tabular-nums text-muted-foreground">

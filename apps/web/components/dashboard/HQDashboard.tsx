@@ -17,6 +17,7 @@ import { HQWorkspace } from "@/components/dashboard/HQWorkspace";
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { ProjectActivityCard } from "@/components/dashboard/ThroughputChart";
 import { HQCalendarWidget } from "@/components/dashboard/HQCalendarWidget";
+import { RangReminders } from "@/components/dashboard/RangReminders";
 import { NewTaskModal } from "@/components/tasks/NewTaskModal";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useUIStore } from "@/store/useUIStore";
@@ -220,6 +221,7 @@ export function HQDashboard({ section }: { section: string | null }) {
           </div>
         }
       />
+      <RangReminders className="mb-3" />
       <div className="space-y-3">
         {blocks.map((block, i) => (
           // One entrance on load: rows fade and rise with a small stagger

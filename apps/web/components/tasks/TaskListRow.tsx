@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useRef } from "react";
-import type { Task } from "@mogoj/shared";
+import { memo } from "react";
+import { reminderState, type Task } from "@mogoj/shared";
 import { CalendarPlus, FolderKanban, MoreHorizontal } from "lucide-react";
 import { useUpdateTask } from "@/hooks/useTasks";
 import { CompletionIcon } from "@/components/shared/CompletionIcon";
@@ -10,6 +10,9 @@ import { PriorityBadge } from "@/components/tasks/PriorityBadge";
 import { DeadlineBadge } from "@/components/tasks/DeadlineBadge";
 import { RepeatMark } from "@/components/tasks/RepeatPicker";
 import { EntityIcon } from "@/components/shared/EntityIcon";
+import { DatePickerPopover } from "@/components/tasks/DatePickerPopover";
+import { ReminderBadge } from "@/components/tasks/ReminderBadge";
+import { useNow } from "@/hooks/useNow";
 
 interface TaskListRowProps {
   task: Task;
@@ -19,11 +22,14 @@ interface TaskListRowProps {
 
 function TaskListRowImpl({ task, onClick, onMenuClick }: TaskListRowProps) {
   const updateTask = useUpdateTask(task.id);
-  const dateRef = useRef<HTMLInputElement>(null);
+  const rang = reminderState(task, useNow()) === "rang";
 
   return (
     <li
-      className="list-row spotlight group flex items-center gap-2 rounded-lg px-3 py-2"
+      className={cn(
+        "list-row spotlight group flex items-center gap-2 rounded-lg px-3 py-2",
+        rang && "border border-brand/35 bg-brand/[0.06]",
+      )}
       style={{ "--row-accent": `var(--prio-${task.priority})` } as React.CSSProperties}
     >
       <span className="row-edge" aria-hidden />
@@ -64,33 +70,31 @@ function TaskListRowImpl({ task, onClick, onMenuClick }: TaskListRowProps) {
         <div className="flex items-center gap-1.5 empty:hidden sm:contents">
           <PriorityBadge priority={task.priority} status={task.status} />
           <DeadlineBadge dueDate={task.dueDate} />
+          <ReminderBadge task={task} />
           <RepeatMark rule={task.recurrence} />
         </div>
       </div>
 
       <div className="row-actions flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            dateRef.current?.showPicker();
-          }}
-          className="touch-hit relative rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label="Set due date"
+        <DatePickerPopover
+          value={{ dueDate: task.dueDate ?? null, remindAt: task.remindAt ?? null, recurrence: task.recurrence ?? null }}
+          onChange={(v) =>
+            updateTask.mutate({
+              dueDate: v.dueDate ? new Date(v.dueDate) : null,
+              remindAt: v.remindAt ? new Date(v.remindAt) : null,
+              recurrence: v.recurrence,
+            })
+          }
         >
-          <CalendarPlus className="h-4 w-4" />
-          <input
-            ref={dateRef}
-            type="date"
-            tabIndex={-1}
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-0"
-            defaultValue={task.dueDate?.slice(0, 10) ?? ""}
-            onChange={(e) =>
-              updateTask.mutate({ dueDate: e.target.value ? new Date(`${e.target.value}T12:00:00Z`) : null })
-            }
-          />
-        </button>
+          <button
+            type="button"
+            onClick={(e) => e.stopPropagation()}
+            className="touch-hit relative rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            aria-label="Set date"
+          >
+            <CalendarPlus className="h-4 w-4" />
+          </button>
+        </DatePickerPopover>
         {onMenuClick && (
           <button
             type="button"
