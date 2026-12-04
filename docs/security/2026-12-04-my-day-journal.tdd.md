@@ -33,5 +33,12 @@ Source: the approved plan in the session (no plan file). Branch `feat/my-day-jou
 
 ## Gaps (not covered by automated tests)
 - The repo has no component, API integration or E2E harness. Not tested automatically: the autosave hook (debounce, flush on blur/unmount/pagehide, retry), the journal service's Prisma queries, and the pages.
-- Not checked in the browser yet: the local Docker Postgres would not start (containerd blob I/O error), so the API could not run against the project database.
-- Migration `20261205000000_add_journal_entries` was generated offline with `prisma migrate diff` (HEAD schema -> new schema). It has not been applied to a database yet.
+- Migration `20261205000000_add_journal_entries` was generated offline with `prisma migrate diff` and applied locally with `prisma migrate deploy` (the only pending one).
+
+## Manual verification (API with curl, UI in Chrome, demo account)
+- Empty first save returns `data: null` and creates no row; a real save creates it; clearing keeps the row with 0 words; an impossible date returns 400; a missing CSRF header is rejected; delete works and a second delete returns 404.
+- My Day: typed text shows "Saved" with no button and survives a reload; the heatmap shows today ("13 words · Fri, Dec 4") with a 1-day streak.
+- Rollover: with `?journalNow=2026-12-05T03:59:50`, the editor went from 4 Dec with text to an empty 5 Dec; the API list still held only 4 Dec (the untouched day made no row).
+- Logbook: lists the entry with a count; the sheet saved a highlight and appended text (table updated to 16 words); delete through the confirm dialog left the list empty and it stayed empty (the save on close did not recreate it).
+- HQ, Inbox and Tasks render as before. The only console error is a hydration warning from a browser extension's `cz-shortcut-listen` attribute.
+- Fixed during this pass: heatmap day labels were one row low; the TipTap placeholder had no CSS (now styled only in the journal editor, so empty Resource pages are unchanged).

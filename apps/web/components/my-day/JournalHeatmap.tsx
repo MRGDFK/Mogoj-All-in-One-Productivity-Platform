@@ -77,12 +77,12 @@ export function JournalHeatmap({ className }: { className?: string }) {
           </div>
           <div className="flex gap-1">
             <div className="grid w-7 grid-rows-7 gap-1 font-mono text-[10px] leading-[0.875rem] text-muted-foreground" aria-hidden>
-              <span />
               <span>Mon</span>
               <span />
               <span>Wed</span>
               <span />
               <span>Fri</span>
+              <span />
               <span />
             </div>
             <div

@@ -43,7 +43,8 @@ export function ResourceEditor({ content, onChange, placeholder = "Start writing
     editorProps: {
       attributes: {
         class: bare
-          ? "prose prose-invert max-w-none min-h-40 text-[15px] leading-7 text-foreground focus:outline-none"
+          ? // Placeholder styling scoped to the journal so empty Resource pages keep their current look
+            "prose prose-invert max-w-none min-h-40 text-[15px] leading-7 text-foreground focus:outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]"
           : "prose prose-sm prose-invert max-w-none min-h-64 text-foreground focus:outline-none",
       },
     },
