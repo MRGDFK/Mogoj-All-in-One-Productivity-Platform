@@ -90,3 +90,37 @@ export function planReminders(tasks: ReminderTask[], prefs: NotificationPrefs, n
 
 const finish = (out: PlannedReminder[], now: Date, cap: number) =>
   out.filter((r) => r.at > now).sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, cap);
+
+/** "rang": the reminder time has passed on an open task and nobody dismissed it yet (dismiss clears remindAt). */
+export function reminderState(task: { remindAt?: string | null; status: string }, now: Date): "upcoming" | "rang" | null {
+  if (!task.remindAt || task.status === "done") return null;
+  return new Date(task.remindAt) > now ? "upcoming" : "rang";
+}
+
+export type ReminderPreset = "none" | "onDay" | "dayBefore" | "custom";
+
+/** The local reminder time for a preset on due day `dueKey` (yyyy-MM-dd) at `hhmm`. */
+export function reminderAt(dueKey: string, preset: "onDay" | "dayBefore", hhmm: string): Date {
+  const at = localAt(dueKey, hhmm);
+  if (preset === "dayBefore") at.setDate(at.getDate() - 1);
+  return at;
+}
+
+/** Which preset a stored reminder matches, so the picker can show "On the day (09:00)" instead of a raw time. */
+export function reminderPreset(dueKey: string | null, remindAt: string | null, hhmm: string): ReminderPreset {
+  if (!remindAt) return "none";
+  if (!dueKey) return "custom";
+  const t = new Date(remindAt).getTime();
+  if (t === reminderAt(dueKey, "onDay", hhmm).getTime()) return "onDay";
+  if (t === reminderAt(dueKey, "dayBefore", hhmm).getTime()) return "dayBefore";
+  return "custom";
+}
+
+/** Moving the due day moves the reminder with it, keeping its local offset (a day early stays a day early). */
+export function shiftReminder(fromKey: string | null, toKey: string | null, remindAt: string | null): string | null {
+  if (!remindAt || !fromKey || !toKey) return remindAt;
+  const days = Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86_400_000);
+  const at = new Date(remindAt);
+  at.setDate(at.getDate() + days);
+  return at.toISOString();
+}

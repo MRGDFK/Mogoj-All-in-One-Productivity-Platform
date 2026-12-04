@@ -2,6 +2,7 @@ export * from "./constants/enums";
 export * from "./types/index";
 export * from "./recurrence";
 export * from "./reminders";
+export * from "./monthGrid";
 export * from "./onboarding";
 export * from "./areaSections";
 
