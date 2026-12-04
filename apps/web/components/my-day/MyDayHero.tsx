@@ -28,36 +28,51 @@ export function MyDayHero() {
   const quote = QUOTES[0]!;
 
   return (
-    <section className="glass rounded-2xl p-5 sm:p-6">
-      <div className="grid gap-6 lg:grid-cols-[auto_1fr] lg:items-center lg:gap-10">
-        <div>
-          {/* Mono + tabular digits keep every second the same width: no layout shift */}
-          <p className="font-mono text-6xl font-light tabular-nums tracking-tight sm:text-7xl">
-            <time dateTime={now?.toISOString()}>{now ? formatDate(now, "HH:mm") : "--:--"}</time>
-            <span className="text-3xl text-muted-foreground sm:text-4xl">:{now ? formatDate(now, "ss") : "--"}</span>
-          </p>
-          <p className={cn("mt-1 text-sm text-muted-foreground", !now && "invisible")}>
-            {now ? formatDate(now, "EEEE, MMMM d") : "Loading"}
-          </p>
+    <section className="glass rounded-2xl px-5 py-6 sm:px-8 sm:py-7">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className={cn("min-w-0", !now && "invisible")}>
+          <h2 className="text-3xl font-medium leading-tight tracking-[-0.02em] text-balance sm:text-[2.5rem]">
+            {greetingFor((now ?? new Date(0)).getHours())},
+            {firstName && (
+              <span className="block text-brand">
+                {firstName}{" "}
+                <span role="img" aria-label="waving hand" className="inline-block text-[0.8em]">
+                  👋
+                </span>
+              </span>
+            )}
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground">Focus · Plan · Execute · Succeed</p>
         </div>
 
-        <div className="min-w-0 space-y-3">
-          <h2 className={cn("text-xl font-medium", !now && "invisible")}>
-            {greetingFor((now ?? new Date(0)).getHours())}
-            {firstName ? `, ${firstName}` : ""}
-          </h2>
-          <figure className="rounded-xl border border-white/10 bg-black/40 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
-            <blockquote className="space-y-2">
-              <p lang="ar" dir="rtl" className="text-right text-2xl leading-[2.1] sm:text-[1.7rem]">
-                {quote.arabic}
-              </p>
-              <p className="text-sm italic text-muted-foreground">{quote.transliteration}</p>
-              <p className="text-sm">{quote.meaning}</p>
-            </blockquote>
-            <figcaption className="mt-3 font-mono text-[11px] text-muted-foreground">{quote.source}</figcaption>
-          </figure>
+        <div className="shrink-0 sm:text-right">
+          {/* Tabular figures keep each minute the same width: no layout shift */}
+          <p className="flex items-baseline gap-1.5 tabular-nums sm:justify-end">
+            <time
+              dateTime={now?.toISOString()}
+              className="text-6xl font-extralight leading-none tracking-[-0.03em] sm:text-7xl"
+            >
+              {now ? formatDate(now, "hh:mm") : "--:--"}
+            </time>
+            <span className="text-sm font-medium text-brand">{now ? formatDate(now, "a") : "AM"}</span>
+          </p>
+          <p className={cn("mt-2 text-sm text-muted-foreground", !now && "invisible")}>
+            {now ? formatDate(now, "EEEE, MMMM d, yyyy") : "Loading"}
+          </p>
         </div>
       </div>
+
+      <figure className="mt-6 border-t border-white/[0.08] pt-5">
+        <blockquote className="space-y-2 text-muted-foreground">
+          {/* Still reads right-to-left, but sits on the same left edge as the lines below */}
+          <p lang="ar" dir="rtl" className="w-fit max-w-full text-xl leading-[2] text-foreground/75 sm:text-2xl">
+            {quote.arabic}
+          </p>
+          <p className="max-w-[70ch] text-sm italic leading-relaxed">{quote.meaning}</p>
+          <p className="max-w-[70ch] text-xs italic leading-relaxed text-muted-foreground/80">{quote.transliteration}</p>
+        </blockquote>
+        <figcaption className="mt-2 text-xs text-muted-foreground/80">— {quote.source}</figcaption>
+      </figure>
     </section>
   );
 }
