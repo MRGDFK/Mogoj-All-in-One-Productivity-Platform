@@ -17,15 +17,19 @@ import { HIGHLIGHT_COLORS, TEXT_COLORS } from "@/lib/colors";
 interface ResourceEditorProps {
   content: TipTapDocument | null;
   onChange: (doc: TipTapDocument) => void;
+  placeholder?: string;
+  /** Writing-focused: no frame and no toolbar (the journal). */
+  bare?: boolean;
+  onBlur?: () => void;
 }
 
-export function ResourceEditor({ content, onChange }: ResourceEditorProps) {
+export function ResourceEditor({ content, onChange, placeholder = "Start writing…", bare = false, onBlur }: ResourceEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
       Link.configure({ openOnClick: false }),
       Image,
-      Placeholder.configure({ placeholder: "Start writing…" }),
+      Placeholder.configure({ placeholder }),
       TextStyle,
       Color,
       Highlight.configure({ multicolor: true }),
@@ -35,14 +39,18 @@ export function ResourceEditor({ content, onChange }: ResourceEditorProps) {
     onUpdate: ({ editor }) => {
       onChange(editor.getJSON() as TipTapDocument);
     },
+    onBlur: () => onBlur?.(),
     editorProps: {
       attributes: {
-        class: "prose prose-sm prose-invert max-w-none min-h-64 text-foreground focus:outline-none",
+        class: bare
+          ? "prose prose-invert max-w-none min-h-40 text-[15px] leading-7 text-foreground focus:outline-none"
+          : "prose prose-sm prose-invert max-w-none min-h-64 text-foreground focus:outline-none",
       },
     },
   });
 
   if (!editor) return null;
+  if (bare) return <EditorContent editor={editor} />;
 
   return (
     <div className="glass rounded-2xl">
