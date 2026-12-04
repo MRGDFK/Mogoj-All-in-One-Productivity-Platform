@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planReminders, readNotificationPrefs, withNotificationPrefs, type ReminderTask } from "./reminders";
+import { planReminders, readNotificationPrefs, reminderAt, reminderPreset, reminderState, shiftReminder, withNotificationPrefs, type ReminderTask } from "./reminders";
 
 // Times are local (the device schedules in its own timezone); due dates are noon-UTC calendar days.
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -109,4 +109,43 @@ test("a task with its own reminder gets no extra due-day reminder; reminders pas
     plan.map((r) => r.id),
     [`at:r:${local(2026, 12, 1, 14).toISOString()}`, `at:f:${far.toISOString()}`],
   );
+});
+
+// --- Rang reminders and the date picker's reminder presets ---
+
+test("reminderState: upcoming before the time, rang after it, nothing when done or unset", () => {
+  const now = local(2026, 12, 4, 14, 30);
+  assert.equal(reminderState({ remindAt: local(2026, 12, 4, 15).toISOString(), status: "todo" }, now), "upcoming");
+  assert.equal(reminderState({ remindAt: local(2026, 12, 4, 14, 25).toISOString(), status: "todo" }, now), "rang");
+  assert.equal(reminderState({ remindAt: now.toISOString(), status: "in_progress" }, now), "rang");
+  assert.equal(reminderState({ remindAt: local(2026, 12, 4, 14, 25).toISOString(), status: "done" }, now), null);
+  assert.equal(reminderState({ remindAt: null, status: "todo" }, now), null);
+  assert.equal(reminderState({ status: "todo" }, now), null);
+});
+
+test("reminderAt: on the day or a day early, at a local time on the due day", () => {
+  assert.equal(reminderAt("2026-12-08", "onDay", "09:00").getTime(), local(2026, 12, 8, 9).getTime());
+  assert.equal(reminderAt("2026-12-08", "dayBefore", "09:00").getTime(), local(2026, 12, 7, 9).getTime());
+  assert.equal(reminderAt("2027-01-01", "dayBefore", "18:30").getTime(), local(2026, 12, 31, 18, 30).getTime());
+});
+
+test("reminderPreset recognises the presets and calls anything else custom", () => {
+  const at = (d: Date) => d.toISOString();
+  assert.equal(reminderPreset("2026-12-08", null, "09:00"), "none");
+  assert.equal(reminderPreset("2026-12-08", at(local(2026, 12, 8, 9)), "09:00"), "onDay");
+  assert.equal(reminderPreset("2026-12-08", at(local(2026, 12, 7, 9)), "09:00"), "dayBefore");
+  assert.equal(reminderPreset("2026-12-08", at(local(2026, 12, 8, 14, 25)), "09:00"), "custom");
+  assert.equal(reminderPreset(null, at(local(2026, 12, 8, 9)), "09:00"), "custom");
+});
+
+test("shiftReminder keeps the reminder's offset from the due day when the day moves", () => {
+  const r = local(2026, 12, 7, 9).toISOString(); // a day before Dec 8
+  assert.equal(shiftReminder("2026-12-08", "2026-12-15", r), local(2026, 12, 14, 9).toISOString());
+  assert.equal(shiftReminder("2026-12-08", "2026-12-01", r), local(2026, 11, 30, 9).toISOString());
+  // across a month and year boundary
+  assert.equal(shiftReminder("2026-12-08", "2027-01-05", r), local(2027, 1, 4, 9).toISOString());
+  // nothing to shift from or to: unchanged
+  assert.equal(shiftReminder(null, "2026-12-15", r), r);
+  assert.equal(shiftReminder("2026-12-08", null, r), r);
+  assert.equal(shiftReminder("2026-12-08", "2026-12-15", null), null);
 });
