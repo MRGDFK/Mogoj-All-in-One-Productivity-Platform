@@ -28,3 +28,10 @@ export function greetingFor(hour: number): string {
   if (hour >= 17 && hour <= 20) return "Good evening";
   return "Good night";
 }
+
+/** A route param as a real "YYYY-MM-DD" day, or null (e.g. /logbook/2026-02-30). */
+export function parseJournalDay(raw: string | undefined): string | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const d = new Date(`${raw}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === raw ? raw : null;
+}
