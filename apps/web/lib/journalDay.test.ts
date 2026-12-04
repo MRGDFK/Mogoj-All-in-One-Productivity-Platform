@@ -1,7 +1,7 @@
 // Run: pnpm --filter @mogoj/api exec tsx --test "<abs path to this file>"
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { formatJournalTitle, getJournalDay, greetingFor, shiftDay } from "./journalDay";
+import { formatJournalTitle, getJournalDay, greetingFor, parseJournalDay, shiftDay } from "./journalDay";
 
 // Local wall-clock times: the journal day is the viewer's local date with a 4 AM cutoff.
 const at = (y: number, m: number, d: number, h: number, min = 0) => new Date(y, m - 1, d, h, min);
@@ -49,5 +49,17 @@ describe("greetingFor", () => {
     assert.equal(greetingFor(20), "Good evening");
     assert.equal(greetingFor(21), "Good night");
     assert.equal(greetingFor(0), "Good night");
+  });
+});
+
+describe("parseJournalDay", () => {
+  it("returns a real YYYY-MM-DD day from a route param", () => {
+    assert.equal(parseJournalDay("2026-12-04"), "2026-12-04");
+    assert.equal(parseJournalDay("2028-02-29"), "2028-02-29");
+  });
+  it("returns null for malformed, impossible or missing days", () => {
+    for (const raw of ["2026-02-30", "2027-02-29", "2026-1-5", "today", "", undefined]) {
+      assert.equal(parseJournalDay(raw), null, String(raw));
+    }
   });
 });
