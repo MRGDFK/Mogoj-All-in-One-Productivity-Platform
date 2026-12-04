@@ -72,10 +72,6 @@ export function roundCoord(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-export function isStale(fetchedAt: number, now: number, maxAge = WEATHER_MAX_AGE_MS): boolean {
-  return now - fetchedAt >= maxAge;
-}
-
 export interface WeatherPreview {
   scene: WeatherScene | null;
   hour: number;

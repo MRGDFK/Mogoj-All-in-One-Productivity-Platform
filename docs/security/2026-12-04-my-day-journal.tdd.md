@@ -55,3 +55,16 @@ Checked in Chrome (demo account):
 - Logbook popup: read-only (`contenteditable=false`, no toolbar), highlight shown bold in its own box, `<strong>`/`<em>`/`<ul>` formatting preserved; Edit shows the editor, toolbar and prefilled highlight; Done returns to reading with the saved text.
 - Full screen `/logbook/2026-12-04` reads and edits; `/logbook/2026-02-30` shows "No such day".
 - The Resources sheet editor (framed panel, toolbar) looks the same as before.
+
+## Addendum: weather- and time-aware greeting card
+| Stage | Commit | Command | Result |
+|---|---|---|---|
+| RED | `test: failing specs for weather…` | `tsx --test apps/web/lib/weather.test.ts` | `Cannot find module './weather'` |
+| GREEN | `feat(web): weather scene/label…` | same | pass 34, fail 0. An unused `isStale` helper and its test were removed afterwards; TanStack Query's 30-minute cache covers stale weather. |
+| Full suite | this commit | CLAUDE.md test command | all pass (see commit message) |
+
+Guarantees: every WMO code group maps to a scene (unknown → cloudy); labels name intensities and say Sunny by day, Clear at night; day phase boundaries at 4/5, 7/8, 16/17, 19/20; temperatures round to whole °C with no "-0°C"; coordinates round to 2 decimals; the dev preview switch accepts only known scenes and hours 0–23.
+
+Checked in Chrome with `?weather=…&hour=…`: clear at 10 AM (sun in the corner, clock readable, "Good morning"), rain, storm, snow, clear night (moon left of the clock). The quote stays clear in every scene. Without the preview, location permission is `prompt`: nothing prompts on load and "Show local weather" is offered. The Open-Meteo response shape was checked with sample coordinates (central London) using the same request the app makes.
+
+Not checked: the live path after granting location (the browser's prompt is the user's to answer), mobile width, and reduce-motion (implemented with a `prefers-reduced-motion` rule).

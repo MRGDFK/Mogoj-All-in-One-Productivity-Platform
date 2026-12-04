@@ -1,7 +1,7 @@
 // Run: pnpm --filter @mogoj/api exec tsx --test "<abs path to this file>"
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { dayPhase, formatTemp, isStale, parseWeatherPreview, roundCoord, weatherLabel, weatherScene } from "./weather";
+import { dayPhase, formatTemp, parseWeatherPreview, roundCoord, weatherLabel, weatherScene } from "./weather";
 
 describe("weatherScene (WMO weather codes)", () => {
   const cases: [number, string][] = [
@@ -57,14 +57,6 @@ describe("roundCoord", () => {
   it("rounds to 2 decimals (about 1 km)", () => {
     assert.equal(roundCoord(23.81034), 23.81);
     assert.equal(roundCoord(-0.125678), -0.13);
-  });
-});
-
-describe("isStale", () => {
-  const now = 1_000_000_000;
-  it("is fresh under 30 minutes and stale from 30 minutes", () => {
-    assert.equal(isStale(now - 29 * 60_000, now), false);
-    assert.equal(isStale(now - 30 * 60_000, now), true);
   });
 });
 
