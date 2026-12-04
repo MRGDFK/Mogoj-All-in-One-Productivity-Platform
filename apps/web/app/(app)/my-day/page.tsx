@@ -9,10 +9,9 @@ import { Loader } from "@/components/shared/Loader";
 import { Section } from "@/components/dashboard/HQDashboard";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
 import { ActiveProjects } from "@/components/dashboard/ActiveProjects";
-import { ProjectActivityCard } from "@/components/dashboard/ThroughputChart";
 import { NewTaskModal } from "@/components/tasks/NewTaskModal";
 import { MyDayHero } from "@/components/my-day/MyDayHero";
-import { JournalHeatmap } from "@/components/my-day/JournalHeatmap";
+import { ActivityTabs } from "@/components/my-day/ActivityTabs";
 import { AreaLoadCard } from "@/components/my-day/AreaLoadCard";
 import { TodayJournal } from "@/components/my-day/TodayJournal";
 import { EASE_SOFT } from "@/lib/motion";
@@ -54,12 +53,12 @@ export default function MyDayPage() {
         )}
       </Section>
     </div>,
-    <div key="activity" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <JournalHeatmap />
-      <ProjectActivityCard />
+    // Journal gets the wide column; streak and activity share one tabbed panel beside it
+    <div key="journal" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <TodayJournal className="lg:col-span-2" />
+      <ActivityTabs />
     </div>,
     <AreaLoadCard key="areas" />,
-    <TodayJournal key="journal" />,
   ];
 
   return (

@@ -9,7 +9,7 @@ import { Loader } from "@/components/shared/Loader";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Input } from "@/components/shared/Input";
 import { LogbookTable } from "@/components/journal/LogbookTable";
-import { JournalEntrySheet } from "@/components/journal/JournalEntrySheet";
+import { JournalEntryModal } from "@/components/journal/JournalEntryModal";
 import { formatJournalTitle } from "@/lib/journalDay";
 
 export default function LogbookPage() {
@@ -65,7 +65,7 @@ export default function LogbookPage() {
         <LogbookTable rows={rows} total={entries.length} query={query} onOpen={setOpenDay} />
       )}
 
-      <JournalEntrySheet day={openDay} onClose={() => setOpenDay(null)} />
+      <JournalEntryModal day={openDay} onClose={() => setOpenDay(null)} />
     </div>
   );
 }

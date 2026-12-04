@@ -7,14 +7,15 @@ import { useJournalAutosave, useJournalDay, useJournalEntry } from "@/hooks/useJ
 import { ResourceEditor } from "@/components/resources/ResourceEditor";
 import { SaveStatusLabel } from "@/components/journal/SaveStatusLabel";
 import { formatJournalTitle } from "@/lib/journalDay";
+import { cn } from "@/lib/utils";
 
 /** Today's journal on My Day. Rolls over to a fresh day at 4 AM local time. */
-export function TodayJournal() {
+export function TodayJournal({ className }: { className?: string }) {
   const day = useJournalDay();
   const { data: entry, isLoading, isError } = useJournalEntry(day);
 
   return (
-    <section className="glass rounded-2xl p-4 sm:p-6">
+    <section className={cn("glass rounded-2xl p-4 sm:p-6", className)}>
       {!day || isLoading ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Loading journal…</p>
       ) : isError ? (

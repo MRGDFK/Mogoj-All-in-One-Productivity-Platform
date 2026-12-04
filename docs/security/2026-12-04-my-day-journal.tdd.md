@@ -42,3 +42,16 @@ Source: the approved plan in the session (no plan file). Branch `feat/my-day-jou
 - Logbook: lists the entry with a count; the sheet saved a highlight and appended text (table updated to 16 words); delete through the confirm dialog left the list empty and it stayed empty (the save on close did not recreate it).
 - HQ, Inbox and Tasks render as before. The only console error is a hydration warning from a browser extension's `cz-shortcut-listen` attribute.
 - Fixed during this pass: heatmap day labels were one row low; the TipTap placeholder had no CSS (now styled only in the journal editor, so empty Resource pages are unchanged).
+
+## Addendum: read-first Logbook, journal formatting, My Day layout
+| Stage | Commit | Command | Result |
+|---|---|---|---|
+| RED | `test: failing spec for parseJournalDay` | `tsx --test apps/web/lib/journalDay.test.ts` | pass 7, fail 2 (`parseJournalDay is not a function`) |
+| GREEN | `feat(web): parseJournalDay…` | same | pass 9, fail 0 |
+| Full suite | this commit | CLAUDE.md test command | 418 pass, 0 fail. The 2 per-file `layoutGuards` checks for the deleted `JournalEntrySheet.tsx` are gone with it (420 at the previous commit). The popup uses `Modal`, which always renders a title and a close button. |
+
+Checked in Chrome (demo account):
+- My Day: journal next to a Streak/Activity tabbed panel, area load below; the toolbar's bold, italic and bullet list work and save.
+- Logbook popup: read-only (`contenteditable=false`, no toolbar), highlight shown bold in its own box, `<strong>`/`<em>`/`<ul>` formatting preserved; Edit shows the editor, toolbar and prefilled highlight; Done returns to reading with the saved text.
+- Full screen `/logbook/2026-12-04` reads and edits; `/logbook/2026-02-30` shows "No such day".
+- The Resources sheet editor (framed panel, toolbar) looks the same as before.

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useJournalDay, useJournalList } from "@/hooks/useJournal";
-import { JournalEntrySheet } from "@/components/journal/JournalEntrySheet";
+import { JournalEntryModal } from "@/components/journal/JournalEntryModal";
 import { heatLevel, heatmapWeeks, journalStreak, type HeatCell } from "@/lib/journalHeatmap";
 import { cn, formatDate } from "@/lib/utils";
 
@@ -23,7 +23,7 @@ const tipText = (c: HeatCell) =>
   `${c.words === undefined ? "No entry" : `${c.words} ${c.words === 1 ? "word" : "words"}`} · ${dayLabel(c.day)}`;
 
 /** GitHub-style grid of journal days for the last 16 weeks, with the writing streak. */
-export function JournalHeatmap({ className }: { className?: string }) {
+export function JournalHeatmap({ className, framed = true }: { className?: string; framed?: boolean }) {
   const today = useJournalDay();
   const { data: entries } = useJournalList();
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function JournalHeatmap({ className }: { className?: string }) {
   };
 
   return (
-    <section className={cn("glass flex flex-col rounded-2xl p-4", className)}>
+    <section className={cn("flex flex-col", framed && "glass rounded-2xl p-4", className)}>
       <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
         <div>
           <h2 className="text-sm font-medium">Journal streak</h2>
@@ -143,7 +143,7 @@ export function JournalHeatmap({ className }: { className?: string }) {
         <span>More</span>
       </div>
 
-      <JournalEntrySheet day={openDay} onClose={() => setOpenDay(null)} />
+      <JournalEntryModal day={openDay} onClose={() => setOpenDay(null)} />
     </section>
   );
 }
