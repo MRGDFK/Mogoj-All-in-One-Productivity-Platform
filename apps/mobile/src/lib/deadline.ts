@@ -43,3 +43,15 @@ export function reminderLabel(remindAt: string | null | undefined, now: Date = n
   if (days < 7) return `${at.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
   return at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
+
+/** When a reminder that has already fired rang: "Rang 2:25 PM", "Rang yesterday 9:00 AM", "Rang 28 Nov". Not yet or none → null. */
+export function rangLabel(remindAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!remindAt) return null;
+  const at = new Date(remindAt);
+  if (at > now) return null;
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000);
+  const time = at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (days === 0) return `Rang ${time}`;
+  if (days === 1) return `Rang yesterday ${time}`;
+  return `Rang ${at.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+}

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
@@ -9,10 +8,11 @@ import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
 import { withOfflineCache } from "../lib/cache";
 import { buildCreate, type Entity } from "../lib/outbox";
-import { deadlineLabel, dueDateForDay, localDayKey } from "../lib/deadline";
+import { deadlineLabel, dueDateForDay } from "../lib/deadline";
 import { colors, radius, space } from "../lib/theme";
 import { Button, Chip, styles as ui } from "./ui";
 import { Sheet } from "./Sheet";
+import { DateSheet } from "./DateSheet";
 import { PRIORITIES } from "./TaskSheet";
 
 const TITLES: Record<Entity, { heading: string; placeholder: string; action: string }> = {
@@ -36,6 +36,7 @@ export function CreateSheet({ entity, onClose }: { entity: Entity | null; onClos
   const [projectId, setProjectId] = useState("");
   const [priority, setPriority] = useState<Task["priority"]>("medium");
   const [dueKey, setDueKey] = useState<string | null>(null);
+  const [dateOpen, setDateOpen] = useState(false);
   const [type, setType] = useState<"note" | "link">("note");
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,16 +87,6 @@ export function CreateSheet({ entity, onClose }: { entity: Entity | null; onClos
     outbox.create(kind, built.input);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onClose();
-  }
-
-  function pickDate() {
-    DateTimePickerAndroid.open({
-      value: dueKey ? keyToLocalDate(dueKey) : new Date(),
-      mode: "date",
-      onChange: (event, date) => {
-        if (event.type === "set" && date) setDueKey(localDayKey(date));
-      },
-    });
   }
 
   const t = TITLES[kind];
@@ -200,7 +191,7 @@ export function CreateSheet({ entity, onClose }: { entity: Entity | null; onClos
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Set due date"
-                onPress={pickDate}
+                onPress={() => setDateOpen(true)}
                 style={({ pressed }) => [s.date, pressed && { backgroundColor: colors.cardPressed }]}
               >
                 <Ionicons name="calendar-outline" size={16} color={colors.foreground} />
@@ -219,6 +210,17 @@ export function CreateSheet({ entity, onClose }: { entity: Entity | null; onClos
           </>
         ) : null}
       </ScrollView>
+
+      <DateSheet
+        visible={dateOpen}
+        dateOnly
+        value={{ dueKey, remindAt: null, repeat: null }}
+        onClose={() => setDateOpen(false)}
+        onDone={(v) => {
+          setDueKey(v.dueKey);
+          setDateOpen(false);
+        }}
+      />
 
       {error ? <Text style={ui.error}>{error}</Text> : null}
       <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.sm }}>

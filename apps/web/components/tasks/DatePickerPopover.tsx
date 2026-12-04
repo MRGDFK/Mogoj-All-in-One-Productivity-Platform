@@ -129,6 +129,10 @@ function PickerBody({
   const [view, setView] = useState({ year: start[0]!, month: start[1]! - 1 });
   const preset: ReminderPreset = reminderPreset(selected, draft.remindAt, hhmm);
   const [customOpen, setCustomOpen] = useState(preset === "custom");
+  const reminderTrigger = cn(
+    "h-8 w-auto max-w-[150px] gap-1 border-none bg-transparent px-1 text-sm shadow-none",
+    draft.remindAt ? "text-brand" : "text-muted-foreground",
+  );
 
   function pickDay(key: string) {
     setDraft((d) => ({
@@ -236,13 +240,7 @@ function PickerBody({
             value={customOpen ? "custom" : preset}
             onValueChange={(p) => pickPreset(p as ReminderPreset)}
           >
-            <SelectTrigger
-              aria-label="Reminder"
-              className={cn(
-                "h-8 w-auto max-w-[150px] gap-1 border-none bg-transparent px-1 text-sm shadow-none",
-                draft.remindAt ? "text-brand" : "text-muted-foreground",
-              )}
-            >
+            <SelectTrigger aria-label="Reminder" className={reminderTrigger}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

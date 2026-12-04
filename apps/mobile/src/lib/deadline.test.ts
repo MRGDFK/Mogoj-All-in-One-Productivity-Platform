@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, deadlineLabel, dueDateForDay, localDayKey, reminderLabel } from "./deadline";
+import { dayKey, deadlineLabel, dueDateForDay, localDayKey, rangLabel, reminderLabel } from "./deadline";
 
 // Same rules as apps/web/lib/calendarGrid.ts + deadline.ts: due dates are calendar
 // days stored as noon UTC, read by UTC day; "today" is the viewer's local day.
@@ -47,4 +47,15 @@ test("reminderLabel: time today, Tomorrow, weekday this week, date later; past â
   assert.equal(reminderLabel(at(20, 9).toISOString(), now), at(20, 9).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
   assert.equal(reminderLabel(at(1, 9).toISOString(), now), null);
   assert.equal(reminderLabel(null, now), null);
+});
+
+test("rangLabel: when a reminder that already fired rang, for the row chip", () => {
+  const now = new Date(2026, 11, 4, 14, 30);
+  const t = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const at = (...a: [number, number, number, number, number]) => new Date(...a).toISOString();
+  assert.equal(rangLabel(at(2026, 11, 4, 14, 25), now), `Rang ${t(new Date(2026, 11, 4, 14, 25))}`);
+  assert.equal(rangLabel(at(2026, 11, 3, 9, 0), now), `Rang yesterday ${t(new Date(2026, 11, 3, 9, 0))}`);
+  assert.equal(rangLabel(at(2026, 10, 28, 9, 0), now), `Rang ${new Date(2026, 10, 28).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`);
+  assert.equal(rangLabel(at(2026, 11, 4, 15, 0), now), null);
+  assert.equal(rangLabel(null, now), null);
 });

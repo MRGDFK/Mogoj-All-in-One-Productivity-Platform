@@ -3,7 +3,9 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { recurrenceLabel, type Task } from "@mogoj/shared";
 import type { TaskRow } from "../lib/outbox";
-import { deadlineLabel, reminderLabel } from "../lib/deadline";
+import { deadlineLabel, rangLabel, reminderLabel } from "../lib/deadline";
+import { useNow } from "../lib/useNow";
+import { RingingBell } from "./RingingBell";
 import { colors, space } from "../lib/theme";
 import FolderKanban from "lucide-react-native/icons/folder-kanban";
 import { PressableCard, styles } from "./ui";
@@ -25,6 +27,18 @@ const chip = {
   maxWidth: 180,
 } as const;
 
+const rangChip = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 4,
+  paddingHorizontal: 8,
+  paddingVertical: 2,
+  borderRadius: 999,
+  borderWidth: 1,
+  borderColor: "rgba(124,156,255,0.4)",
+  backgroundColor: colors.brandSoft,
+} as const;
+
 /** A task as a glass card: done toggle, title, priority edge and dot, due label, place, sync state. */
 export function TaskItem({ row, onPress, onToggle, hidePlace }: { row: TaskRow; onPress: () => void; onToggle: () => void; hidePlace?: boolean }) {
   const t = row.task as ListedTask;
@@ -32,9 +46,17 @@ export function TaskItem({ row, onPress, onToggle, hidePlace }: { row: TaskRow; 
   const due = deadlineLabel(t.dueDate);
   const place = hidePlace ? undefined : (t.project ?? t.area ?? undefined);
   const prio = colors.prio[t.priority];
-  const remind = done ? null : reminderLabel(t.remindAt);
+  const now = useNow();
+  const remind = done ? null : reminderLabel(t.remindAt, now);
+  const rang = done ? null : rangLabel(t.remindAt, now);
   return (
-    <PressableCard onPress={onPress} style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingLeft: space.lg + 2 }}>
+    <PressableCard
+      onPress={onPress}
+      style={[
+        { flexDirection: "row", alignItems: "flex-start", gap: space.md, paddingLeft: space.lg + 2 },
+        rang ? { borderColor: "rgba(124,156,255,0.45)", backgroundColor: "rgba(124,156,255,0.06)" } : null,
+      ]}
+    >
       {/* Priority edge, like the web's list rows */}
       <View
         pointerEvents="none"
@@ -87,6 +109,12 @@ export function TaskItem({ row, onPress, onToggle, hidePlace }: { row: TaskRow; 
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessible accessibilityLabel={`Reminder ${remind}`}>
               <Ionicons name="notifications-outline" size={13} color={colors.brand} />
               <Text style={[styles.muted, { color: colors.brand, fontVariant: ["tabular-nums"] }]}>{remind}</Text>
+            </View>
+          ) : null}
+          {rang ? (
+            <View style={rangChip} accessible accessibilityLabel={`Reminder ${rang.toLowerCase()}`}>
+              <RingingBell size={13} color={colors.brand} />
+              <Text style={[styles.muted, { color: colors.brand, fontWeight: "600", fontSize: 12, fontVariant: ["tabular-nums"] }]}>{rang}</Text>
             </View>
           ) : null}
           {t.recurrence && !done ? (

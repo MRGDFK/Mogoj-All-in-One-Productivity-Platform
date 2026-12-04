@@ -69,7 +69,7 @@ async function schedule(tasks: ReminderTask[], prefs: NotificationPrefs) {
   for (const r of planReminders(tasks, prefs, new Date())) {
     await N.scheduleNotificationAsync({
       identifier: r.id,
-      content: { title: r.title, body: r.body, data: { url: r.kind === "digest" ? "/home" : "/tasks" } },
+      content: { title: r.title, body: r.body, data: { url: r.kind === "due" ? "/tasks" : "/home" } },
       trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
     });
   }

@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { REPEAT_PRESETS, recurrenceLabel, repeatPresetKey, ruleForPreset, type Recurrence, type Task } from "@mogoj/shared";
+import type { Recurrence, Task } from "@mogoj/shared";
 import { useOutbox } from "../lib/outboxContext";
-import { dayKey, deadlineLabel, dueDateForDay, localDayKey } from "../lib/deadline";
+import { dayKey, deadlineLabel, dueDateForDay } from "../lib/deadline";
 import type { TaskPatch, TaskRow } from "../lib/outbox";
 import { requestNotificationPermission } from "../lib/notifications";
 import { colors, radius, space } from "../lib/theme";
 import { Button, Chip, styles as ui } from "./ui";
 import { Sheet } from "./Sheet";
+import { DateSheet, dateDraftSummary } from "./DateSheet";
 
 export const STATUSES: { value: Task["status"]; label: string }[] = [
   { value: "todo", label: "To do" },
@@ -26,15 +26,6 @@ export const PRIORITIES: { value: Task["priority"]; label: string }[] = [
   { value: "critical", label: "Critical" },
 ];
 
-// A yyyy-MM-dd key as a local Date, for the picker.
-const keyToLocalDate = (key: string) => {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y!, m! - 1, d!);
-};
-
-const remindText = (d: Date) =>
-  `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
-
 /** Edits a task. `row.task` is what the phone shows (pending edits applied); `serverTask` is the version edits are based on. */
 export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; serverTask?: Task; onClose: () => void }) {
   const outbox = useOutbox();
@@ -47,8 +38,7 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
   const [dueKey, setDueKey] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Recurrence | null>(null);
   const [remindAt, setRemindAt] = useState<Date | null>(null);
-  const [iosPicker, setIosPicker] = useState(false);
-  const [iosRemindPicker, setIosRemindPicker] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,61 +52,9 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
     setDueKey(t.dueDate ? dayKey(t.dueDate) : null);
     setRepeat(t.recurrence ?? null);
     setRemindAt(t.remindAt ? new Date(t.remindAt) : null);
-    setIosPicker(false);
-    setIosRemindPicker(false);
+    setDateOpen(false);
     setError(null);
   }, [row, serverTask]);
-
-  function pickDate() {
-    const value = dueKey ? keyToLocalDate(dueKey) : new Date();
-    if (Platform.OS === "android") {
-      DateTimePickerAndroid.open({
-        value,
-        mode: "date",
-        onChange: (event, date) => {
-          if (event.type === "set" && date) setDueKey(localDayKey(date));
-        },
-      });
-    } else {
-      setIosPicker((v) => !v);
-    }
-  }
-
-  // Default: the due day (or today) at 9:00, or the next hour when that has passed.
-  function remindDefault() {
-    const d = dueKey ? keyToLocalDate(dueKey) : new Date();
-    d.setHours(9, 0, 0, 0);
-    if (d > new Date()) return d;
-    const next = new Date();
-    next.setHours(next.getHours() + 1, 0, 0, 0);
-    return next;
-  }
-
-  function pickReminder() {
-    const value = remindAt ?? remindDefault();
-    setError(null);
-    if (Platform.OS !== "android") {
-      if (!remindAt) setRemindAt(value);
-      return setIosRemindPicker((v) => !v);
-    }
-    DateTimePickerAndroid.open({
-      value,
-      mode: "date",
-      onChange: (e, day) => {
-        if (e.type !== "set" || !day) return;
-        DateTimePickerAndroid.open({
-          value,
-          mode: "time",
-          onChange: (e2, time) => {
-            if (e2.type !== "set" || !time) return;
-            const at = new Date(day);
-            at.setHours(time.getHours(), time.getMinutes(), 0, 0);
-            setRemindAt(at);
-          },
-        });
-      },
-    });
-  }
 
   async function askPermission() {
     if (await requestNotificationPermission()) return;
@@ -157,9 +95,7 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
   }
 
   const due = dueKey ? deadlineLabel(dueDateForDay(dueKey)) : null;
-  const dueText = dueKey
-    ? `${keyToLocalDate(dueKey).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · ${due?.label}`
-    : "No due date";
+  const summary = dateDraftSummary({ dueKey, remindAt, repeat });
 
   return (
     <Sheet visible={!!row} onClose={onClose}>
@@ -189,83 +125,32 @@ export function TaskSheet({ row, serverTask, onClose }: { row: TaskRow | null; s
         ))}
       </View>
 
-      <Text style={ui.section}>DUE DATE</Text>
-      <View style={[s.row, { alignItems: "center" }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Change due date"
-          onPress={pickDate}
-          style={({ pressed }) => [s.date, pressed && { backgroundColor: colors.cardPressed }]}
-        >
-          <Ionicons name="calendar-outline" size={16} color={due?.tone === "overdue" ? colors.destructive : colors.foreground} />
-          <Text style={[s.dateText, due?.tone === "overdue" && { color: colors.destructive }]}>{dueText}</Text>
-        </Pressable>
-        {dueKey ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Clear due date" onPress={() => setDueKey(null)} style={s.clear}>
-            <Ionicons name="close" size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      {iosPicker ? (
-        <DateTimePicker
-          value={dueKey ? keyToLocalDate(dueKey) : new Date()}
-          mode="date"
-          display="inline"
-          themeVariant="dark"
-          onChange={(_, date) => date && setDueKey(localDayKey(date))}
-        />
-      ) : null}
-
-      <Text style={ui.section}>REMIND ME</Text>
-      <View style={[s.row, { alignItems: "center" }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={remindAt ? `Reminder: ${remindText(remindAt)}. Change` : "Set a reminder"}
-          onPress={pickReminder}
-          style={({ pressed }) => [s.date, pressed && { backgroundColor: colors.cardPressed }]}
-        >
-          <Ionicons name={remindAt ? "notifications" : "notifications-outline"} size={16} color={remindAt ? colors.foreground : colors.muted} />
-          <Text style={[s.dateText, !remindAt && { color: colors.muted }]}>{remindAt ? remindText(remindAt) : "No reminder"}</Text>
-        </Pressable>
-        {remindAt ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Remove reminder"
-            onPress={() => {
-              setRemindAt(null);
-              setIosRemindPicker(false);
-            }}
-            style={s.clear}
-          >
-            <Ionicons name="close" size={18} color={colors.muted} />
-          </Pressable>
-        ) : null}
-      </View>
-      {iosRemindPicker && remindAt ? (
-        <DateTimePicker value={remindAt} mode="datetime" display="inline" themeVariant="dark" onChange={(_, d) => d && setRemindAt(d)} />
-      ) : null}
-
-      <Text style={ui.section}>REPEAT</Text>
-      <View style={s.row}>
-        <Chip label="Never" selected={!repeat} onPress={() => setRepeat(null)} />
-        {REPEAT_PRESETS.map((p) => (
-          <Chip
-            key={p.key}
-            label={p.label}
-            selected={repeatPresetKey(repeat) === p.key}
-            onPress={() => setRepeat(ruleForPreset(p.key, repeat?.basis))}
-          />
-        ))}
-        {repeat && repeatPresetKey(repeat) === "custom" ? <Chip label={recurrenceLabel(repeat)} selected onPress={() => {}} /> : null}
-      </View>
-      {repeat ? (
-        <Chip
-          label="Count from when it's done"
-          icon={<Ionicons name="checkmark-done" size={15} color={repeat.basis === "done" ? colors.foreground : colors.muted} />}
-          selected={repeat.basis === "done"}
-          onPress={() => setRepeat({ ...repeat, basis: repeat.basis === "done" ? "due" : "done" })}
-        />
-      ) : null}
+      <Text style={ui.section}>DATE</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={summary ? `Date: ${summary}. Change` : "Set a date"}
+        onPress={() => setDateOpen(true)}
+        style={({ pressed }) => [s.date, { alignSelf: "flex-start", marginBottom: space.sm }, pressed && { backgroundColor: colors.cardPressed }]}
+      >
+        <Ionicons name="calendar-outline" size={16} color={due?.tone === "overdue" ? colors.destructive : colors.foreground} />
+        <Text style={[s.dateText, !summary && { color: colors.muted }, due?.tone === "overdue" && { color: colors.destructive }]}>
+          {summary ?? "No date"}
+        </Text>
+        {remindAt ? <Ionicons name="notifications" size={14} color={colors.brand} /> : null}
+        {repeat ? <Ionicons name="repeat" size={14} color={colors.muted} /> : null}
+      </Pressable>
+      <DateSheet
+        visible={dateOpen}
+        value={{ dueKey, remindAt, repeat }}
+        onClose={() => setDateOpen(false)}
+        onDone={(v) => {
+          setDueKey(v.dueKey);
+          setRemindAt(v.remindAt);
+          setRepeat(v.repeat);
+          setError(null);
+          setDateOpen(false);
+        }}
+      />
 
       {error ? <Text style={ui.error}>{error}</Text> : null}
       <View style={{ flexDirection: "row", gap: space.sm, marginTop: space.sm }}>
@@ -295,5 +180,4 @@ const s = StyleSheet.create({
     borderWidth: 1,
   },
   dateText: { color: colors.foreground, fontSize: 15 },
-  clear: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 });

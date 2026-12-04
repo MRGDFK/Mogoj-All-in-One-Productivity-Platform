@@ -16,6 +16,7 @@ import { colors, motion, radius, space } from "../../lib/theme";
 import { Card, EmptyState, PressableCard, Progress, Screen, styles, useBottomInset } from "../../components/ui";
 import { TaskItem, type ListedTask } from "../../components/TaskItem";
 import { TaskSheet } from "../../components/TaskSheet";
+import { RangReminders } from "../../components/RangReminders";
 import { OfflineMarker } from "../../components/TabBar";
 import { EntityIcon } from "../../components/EntityIcon";
 import { refreshWidgets } from "../../widgets/refresh";
@@ -31,6 +32,8 @@ export default function Home() {
   const bottom = useBottomInset();
   const [refreshing, setRefreshing] = useState(false);
   const [editing, setEditing] = useState<TaskRow | null>(null);
+  // A task opened from Reminders may not be in today/upcoming, so remember its server copy.
+  const [editingBase, setEditingBase] = useState<ListedTask | null>(null);
 
   const dashboard = useQuery({
     queryKey: ["dashboard"],
@@ -103,6 +106,13 @@ export default function Home() {
           )
         ) : (
           <>
+            <RangReminders
+              onOpen={(row, base) => {
+                setEditingBase(base);
+                setEditing(row);
+              }}
+            />
+
             {/* One strip, four equal cells: the numbers, not the chrome, take the space */}
             <Animated.View entering={enter(0)}>
               <Card style={s.strip}>
@@ -196,7 +206,14 @@ export default function Home() {
           </>
         )}
       </ScrollView>
-      <TaskSheet row={editing} serverTask={editing ? serverTask(editing.task.id) : undefined} onClose={() => setEditing(null)} />
+      <TaskSheet
+        row={editing}
+        serverTask={editing ? (serverTask(editing.task.id) ?? (editingBase?.id === editing.task.id ? editingBase : undefined)) : undefined}
+        onClose={() => {
+          setEditing(null);
+          setEditingBase(null);
+        }}
+      />
     </Screen>
   );
 }
