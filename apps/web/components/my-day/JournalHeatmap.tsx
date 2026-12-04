@@ -1,12 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useJournalDay, useJournalList } from "@/hooks/useJournal";
 import { JournalEntryModal } from "@/components/journal/JournalEntryModal";
 import { heatLevel, heatmapWeeks, journalStreak, type HeatCell } from "@/lib/journalHeatmap";
 import { cn, formatDate } from "@/lib/utils";
 
 const WEEKS = 16;
+const MIN_WEEKS = 4;
+// Day-label column (w-7) + its gap, and one week column (size-3.5) + its gap, in px
+const LABELS_PX = 32;
+const WEEK_PX = 18;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // --brand at rising strength; level 0 is an empty well
 const LEVEL_MIX = [0, 28, 48, 72, 100];
@@ -22,18 +26,32 @@ const dayLabel = (day: string) => {
 const tipText = (c: HeatCell) =>
   `${c.words === undefined ? "No entry" : `${c.words} ${c.words === 1 ? "word" : "words"}`} · ${dayLabel(c.day)}`;
 
-/** GitHub-style grid of journal days for the last 16 weeks, with the writing streak. */
+/** GitHub-style grid of journal days for up to the last 16 weeks (as many as fit), with the writing streak. */
 export function JournalHeatmap({ className, framed = true }: { className?: string; framed?: boolean }) {
   const today = useJournalDay();
   const { data: entries } = useJournalList();
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [weekCount, setWeekCount] = useState(WEEKS);
+  const gridArea = useRef<HTMLDivElement>(null);
+
+  // Show only the weeks that fit, so a narrow column or phone never overflows
+  useLayoutEffect(() => {
+    const el = gridArea.current;
+    if (!el) return;
+    const fit = () =>
+      setWeekCount(Math.max(MIN_WEEKS, Math.min(WEEKS, Math.floor((el.clientWidth - LABELS_PX + 4) / WEEK_PX))));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // A cleared entry keeps its row but isn't a logged day
   const logged = useMemo(() => (entries ?? []).filter((e) => e.wordCount > 0 || e.highlight), [entries]);
   const weeks = useMemo(
-    () => (today ? heatmapWeeks(today, Object.fromEntries(logged.map((e) => [e.day, e.wordCount])), WEEKS) : []),
-    [today, logged],
+    () => (today ? heatmapWeeks(today, Object.fromEntries(logged.map((e) => [e.day, e.wordCount])), weekCount) : []),
+    [today, logged, weekCount],
   );
   const streak = today ? journalStreak(logged.map((e) => e.day), today) : { current: 0, longest: 0 };
   const inRange = weeks.flat().filter((c) => c.words !== undefined).length;
@@ -48,7 +66,7 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
       <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
         <div>
           <h2 className="text-sm font-medium">Journal streak</h2>
-          <p className="text-xs text-muted-foreground">Days you wrote, last {WEEKS} weeks</p>
+          <p className="text-xs text-muted-foreground">Days you wrote, last {weekCount} weeks</p>
         </div>
         <div className="ml-auto flex items-baseline gap-4 text-xs text-muted-foreground">
           <span>
@@ -61,7 +79,7 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
         </div>
       </div>
 
-      <div className="flex flex-1 items-center justify-center">
+      <div ref={gridArea} className="flex min-w-0 flex-1 items-center justify-center">
         <div className="relative" onMouseLeave={() => setTip(null)}>
           {/* Month labels over the first column of each month */}
           <div className="mb-1 ml-8 grid grid-flow-col gap-1" style={{ gridTemplateColumns: `repeat(${weeks.length}, 0.875rem)` }}>
@@ -88,7 +106,7 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
             <div
               className="grid grid-flow-col grid-rows-7 gap-1"
               role="group"
-              aria-label={`${inRange} days logged in the last ${WEEKS} weeks`}
+              aria-label={`${inRange} days logged in the last ${weekCount} weeks`}
             >
               {weeks.flat().map((c) => {
                 const level = heatLevel(c.words);

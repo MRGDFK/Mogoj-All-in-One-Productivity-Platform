@@ -24,7 +24,7 @@ export default function MyDayPage() {
 
   const blocks = [
     <MyDayHero key="hero" />,
-    <div key="today" className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <div key="today" className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
       <Section
         title="Today"
         count={openToday?.length}
@@ -53,9 +53,10 @@ export default function MyDayPage() {
         )}
       </Section>
     </div>,
-    // Journal gets the wide column; streak and activity share one tabbed panel beside it
-    <div key="journal" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <TodayJournal className="lg:col-span-2" />
+    // Journal gets the wide column; streak and activity share one tabbed panel beside it.
+    // Container queries, not viewport ones: the sidebar eats ~17rem, so `lg` fired with too little room.
+    <div key="journal" className="grid grid-cols-1 gap-3 @5xl:grid-cols-3">
+      <TodayJournal className="@5xl:col-span-2" />
       <ActivityTabs />
     </div>,
     <AreaLoadCard key="areas" />,
@@ -64,7 +65,7 @@ export default function MyDayPage() {
   return (
     <div>
       <PageHeader title="My Day" />
-      <div className="space-y-3">
+      <div className="@container space-y-3">
         {blocks.map((block, i) => (
           // Same one-time entrance as HQ: rows fade and rise with a small stagger
           <m.div
