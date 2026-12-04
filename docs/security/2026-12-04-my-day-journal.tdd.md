@@ -27,7 +27,7 @@ Source: the approved plan in the session (no plan file). Branch `feat/my-day-jou
 | 5 | Day param must be a real YYYY-MM-DD (rejects 2026-02-30, 2027-02-29, 2026-1-5…); highlight trimmed and capped at 300; content must be a TipTap doc | `journal.test.ts` |
 | 6 | Empty first save writes nothing (untouched day = no row); first real text or a highlight creates the row; clearing an existing entry keeps it with empty text | `apps/api/src/modules/journal/journalWrite.test.ts` |
 | 7 | Heatmap: 16 Monday-start columns, today in the last one, future days flagged, empty days undefined, a year-end week | `apps/web/lib/journalHeatmap.test.ts` |
-| 8 | Heat levels 0–4 at each word-count boundary | `journalHeatmap.test.ts` |
+| 8 | Heat levels 0–4 at each word-count boundary (25 / 75 / 150) | `journalHeatmap.test.ts` |
 | 9 | Streak: 0 with no entries, counts from today, stays alive on yesterday, breaks on a gap, longest run ignores order and duplicates | `journalHeatmap.test.ts` |
 | 10 | Area load rule (Busy / Light / Steady), busy first, project tasks under the project's area once, done / subtask / archived-project tasks skipped, day 7 counted and day 8 not | `apps/web/lib/areaLoad.test.ts` |
 

@@ -47,12 +47,12 @@ describe("heatLevel", () => {
   it("maps word counts to 5 levels, 0 meaning no entry", () => {
     assert.equal(heatLevel(undefined), 0);
     assert.equal(heatLevel(0), 1); // logged (e.g. highlight only) but no words
-    assert.equal(heatLevel(49), 1);
-    assert.equal(heatLevel(50), 2);
-    assert.equal(heatLevel(149), 2);
-    assert.equal(heatLevel(150), 3);
-    assert.equal(heatLevel(299), 3);
-    assert.equal(heatLevel(300), 4);
+    assert.equal(heatLevel(24), 1);
+    assert.equal(heatLevel(25), 2);
+    assert.equal(heatLevel(74), 2);
+    assert.equal(heatLevel(75), 3);
+    assert.equal(heatLevel(149), 3);
+    assert.equal(heatLevel(150), 4);
   });
 });
 

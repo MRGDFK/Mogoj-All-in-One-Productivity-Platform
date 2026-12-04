@@ -23,9 +23,9 @@ export function heatmapWeeks(today: string, words: Record<string, number>, weeks
 /** 0 = no entry; 1–4 by words written (an entry with no words, e.g. a highlight only, is 1). */
 export function heatLevel(words: number | undefined): 0 | 1 | 2 | 3 | 4 {
   if (words === undefined) return 0;
-  if (words < 50) return 1;
-  if (words < 150) return 2;
-  if (words < 300) return 3;
+  if (words < 25) return 1;
+  if (words < 75) return 2;
+  if (words < 150) return 3;
   return 4;
 }
 
