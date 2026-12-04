@@ -117,7 +117,7 @@ export function reminderPreset(dueKey: string | null, remindAt: string | null, h
 }
 
 /** Moving the due day moves the reminder with it, keeping its local offset (a day early stays a day early). */
-export function shiftReminder(fromKey: string | null, toKey: string | null, remindAt: string | null): string | null {
+export function moveReminder(fromKey: string | null, toKey: string | null, remindAt: string | null): string | null {
   if (!remindAt || !fromKey || !toKey) return remindAt;
   const days = Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86_400_000);
   const at = new Date(remindAt);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planReminders, readNotificationPrefs, reminderAt, reminderPreset, reminderState, shiftReminder, withNotificationPrefs, type ReminderTask } from "./reminders";
+import { planReminders, readNotificationPrefs, reminderAt, reminderPreset, reminderState, moveReminder, withNotificationPrefs, type ReminderTask } from "./reminders";
 
 // Times are local (the device schedules in its own timezone); due dates are noon-UTC calendar days.
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -138,14 +138,14 @@ test("reminderPreset recognises the presets and calls anything else custom", () 
   assert.equal(reminderPreset(null, at(local(2026, 12, 8, 9)), "09:00"), "custom");
 });
 
-test("shiftReminder keeps the reminder's offset from the due day when the day moves", () => {
+test("moveReminder keeps the reminder's offset from the due day when the day moves", () => {
   const r = local(2026, 12, 7, 9).toISOString(); // a day before Dec 8
-  assert.equal(shiftReminder("2026-12-08", "2026-12-15", r), local(2026, 12, 14, 9).toISOString());
-  assert.equal(shiftReminder("2026-12-08", "2026-12-01", r), local(2026, 11, 30, 9).toISOString());
+  assert.equal(moveReminder("2026-12-08", "2026-12-15", r), local(2026, 12, 14, 9).toISOString());
+  assert.equal(moveReminder("2026-12-08", "2026-12-01", r), local(2026, 11, 30, 9).toISOString());
   // across a month and year boundary
-  assert.equal(shiftReminder("2026-12-08", "2027-01-05", r), local(2027, 1, 4, 9).toISOString());
+  assert.equal(moveReminder("2026-12-08", "2027-01-05", r), local(2027, 1, 4, 9).toISOString());
   // nothing to shift from or to: unchanged
-  assert.equal(shiftReminder(null, "2026-12-15", r), r);
-  assert.equal(shiftReminder("2026-12-08", null, r), r);
-  assert.equal(shiftReminder("2026-12-08", "2026-12-15", null), null);
+  assert.equal(moveReminder(null, "2026-12-15", r), r);
+  assert.equal(moveReminder("2026-12-08", null, r), r);
+  assert.equal(moveReminder("2026-12-08", "2026-12-15", null), null);
 });
