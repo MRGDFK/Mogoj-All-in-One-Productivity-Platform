@@ -34,7 +34,7 @@ test("project: the title becomes the name and it needs an area", () => {
   assert.deepEqual(ok(buildCreate("project", { title: "Garden", areaId: AREA })), { name: "Garden", areaId: AREA, priority: "medium" });
 });
 
-test("resource: note or link, in an area or a project; a link needs a valid URL", () => {
+test("resource: note or link, in an area, a project or neither; a link needs a valid URL", () => {
   assert.deepEqual(ok(buildCreate("resource", { title: "Recipes", type: "note", areaId: AREA })), {
     title: "Recipes",
     type: "note",
@@ -50,7 +50,8 @@ test("resource: note or link, in an area or a project; a link needs a valid URL"
   });
   assert.deepEqual(buildCreate("resource", { title: "Docs", type: "link", areaId: AREA }), { error: "Add a link (https://…)" });
   assert.deepEqual(buildCreate("resource", { title: "Docs", type: "link", url: "expo dot dev", areaId: AREA }), { error: "Add a link (https://…)" });
-  assert.deepEqual(buildCreate("resource", { title: "Docs", type: "note" }), { error: "Choose an area or a project" });
+  // A loose note belongs to nothing yet: it can be linked to an area or project later
+  assert.deepEqual(ok(buildCreate("resource", { title: "Scratch", type: "note" })), { title: "Scratch", type: "note", areaIds: [], projectIds: [] });
 });
 
 test("newCreateOp carries the clientId into the request body", () => {

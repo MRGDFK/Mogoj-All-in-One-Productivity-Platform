@@ -33,9 +33,9 @@ test("buildProcessInput: a new project needs an area", () => {
   assert.deepEqual(buildProcessInput("project", AREA, PROJECT), { input: { target: "project", areaId: AREA } });
 });
 
-test("buildProcessInput: a task may skip area and project (quick task)", () => {
+test("buildProcessInput: a task or a resource may skip area and project (quick task, loose note)", () => {
   assert.deepEqual(buildProcessInput("task", "", ""), { input: { target: "task" } });
-  assert.deepEqual(buildProcessInput("resource", "", ""), { error: "Assign this to a project or an area" });
+  assert.deepEqual(buildProcessInput("resource", "", ""), { input: { target: "resource" } });
 });
 
 test("buildProcessInput: task and resource take a project or an area, and a project wins", () => {

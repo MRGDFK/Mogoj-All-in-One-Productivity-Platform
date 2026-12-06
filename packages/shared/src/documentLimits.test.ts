@@ -41,6 +41,11 @@ describe("rich-text document limits", () => {
     assert.equal(createResourceSchema.safeParse({ projectIds: [PROJECT_ID], type: "note", title: "r", content: docOfSize(513 * KB) }).success, false);
   });
 
+  it("lets a note resource have no area or project, but a link still needs its url", () => {
+    assert.ok(createResourceSchema.safeParse({ type: "note", title: "scratch" }).success);
+    assert.equal(createResourceSchema.safeParse({ type: "link", title: "docs" }).success, false);
+  });
+
   it("rejects pathologically nested documents", () => {
     assert.ok(createTaskSchema.safeParse({ title: "t", description: deepDoc(10) }).success);
     assert.equal(createTaskSchema.safeParse({ title: "t", description: deepDoc(100) }).success, false);

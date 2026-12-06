@@ -32,7 +32,7 @@ interface Options {
   onSessionExpired: () => void;
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpired }: Options) {
   let refreshing: Promise<void> | null = null;

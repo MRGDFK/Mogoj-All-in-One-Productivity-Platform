@@ -201,9 +201,7 @@ async function promoteInboxItem(
   }
 
   // target === "resource"
-  if (!input.areaId && !input.projectId) {
-    throw ApiError.badRequest("A resource must be assigned to a project or an area");
-  }
+  // No project or area is fine: it becomes a loose note to link later.
   if (input.projectId) await assertProjectOwnership(userId, input.projectId);
   if (input.areaId) await assertAreaOwnership(userId, input.areaId);
 

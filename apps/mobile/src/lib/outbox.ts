@@ -114,7 +114,6 @@ export function buildCreate(entity: Entity, f: CreateFields): { input: Record<st
     const home = f.projectId ? { projectId: f.projectId } : f.areaId ? { areaId: f.areaId } : {};
     input = { title, priority, ...home, ...(f.dueDate && { dueDate: f.dueDate }) };
   } else {
-    if (!f.areaId && !f.projectId) return { error: "Choose an area or a project" };
     const type = f.type ?? "note";
     const url = f.url?.trim();
     if (type === "link" && !(url && /^https?:\/\/[^\s.]+\.\S+$/i.test(url))) return { error: "Add a link (https://…)" };
@@ -123,7 +122,7 @@ export function buildCreate(entity: Entity, f: CreateFields): { input: Record<st
       type,
       ...(type === "link" && { url }),
       projectIds: f.projectId ? [f.projectId] : [],
-      areaIds: f.projectId ? [] : [f.areaId!],
+      areaIds: f.projectId || !f.areaId ? [] : [f.areaId],
     };
   }
   return SCHEMAS[entity].safeParse(input).success ? { input } : { error: "Check the details and try again" };
@@ -248,7 +247,7 @@ export function newProcessOp(ref: ItemRef, title: string, input: ProcessInboxIte
 
 type Target = ProcessInboxItemInput["target"];
 
-/** Same rules as the web Process modal: a project needs an area; a resource needs a project or an area; a task may have neither (project wins). */
+/** Same rules as the web Process modal: a project needs an area; a task or resource may have neither (project wins). */
 export function buildProcessInput(
   target: Target,
   areaId: string,
@@ -260,7 +259,7 @@ export function buildProcessInput(
   }
   if (projectId) return { input: { target, projectId } };
   if (areaId) return { input: { target, areaId } };
-  return target === "task" ? { input: { target } } : { error: "Assign this to a project or an area" };
+  return { input: { target } };
 }
 
 /** Offline, auth hiccups, rate limits and server errors retry; other 4xx won't succeed by retrying. */
