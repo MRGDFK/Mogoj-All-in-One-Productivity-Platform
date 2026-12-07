@@ -9,9 +9,9 @@ import type {
   UpdateAreaInput,
 } from "@mogoj/shared";
 import { api, getApiErrorMessage } from "@/lib/api";
-import { isListQueryKey } from "@/lib/queryCache";
+import { QUERY_KEYS, isListQueryKey } from "@/lib/queryCache";
 
-const AREAS_KEY = ["areas"] as const;
+const AREAS_KEY = QUERY_KEYS.areas;
 
 function toAreaPatch(input: UpdateAreaInput): Partial<Area> {
   const patch: Partial<Area> = {};
@@ -70,6 +70,7 @@ export function useCreateArea() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AREAS_KEY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
     },
   });
 }
@@ -113,6 +114,9 @@ export function useUpdateArea(id: string) {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: AREAS_KEY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.projects });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.resources });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
     },
   });
 }
@@ -126,6 +130,7 @@ export function useDeleteArea() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AREAS_KEY });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
     },
   });
 }

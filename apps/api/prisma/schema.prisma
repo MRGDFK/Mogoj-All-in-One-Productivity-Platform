@@ -109,6 +109,7 @@ model User {
   refreshTokens RefreshToken[]
   authAccounts  AuthAccount[]
   workLogs      WorkLog[]
+  journalEntries JournalEntry[]
 
   @@map("users")
 }
@@ -380,4 +381,22 @@ model ActivityLog {
   @@index([userId, createdAt])
   @@index([entityType, entityId])
   @@map("activity_logs")
+}
+
+// One entry per user per journal day. `day` is the client's local date with a 4 AM cutoff
+// (the server never decides "today"). plainText is derived from content on every save.
+model JournalEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  highlight String?  @db.VarChar(300)
+  content   Json? // TipTap document
+  plainText String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+  @@index([userId, day(sort: Desc)])
+  @@map("journal_entries")
 }

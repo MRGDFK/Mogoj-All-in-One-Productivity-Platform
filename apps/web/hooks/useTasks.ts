@@ -12,11 +12,11 @@ import type {
   WorkLog,
 } from "@mogoj/shared";
 import { api, getApiErrorMessage } from "@/lib/api";
-import { isListQueryKey } from "@/lib/queryCache";
+import { QUERY_KEYS, isListQueryKey } from "@/lib/queryCache";
 
-const TASKS_KEY = ["tasks"] as const;
-const PROJECTS_KEY = ["projects"] as const;
-const DASHBOARD_KEY = ["dashboard"] as const;
+const TASKS_KEY = QUERY_KEYS.tasks;
+const PROJECTS_KEY = QUERY_KEYS.projects;
+const DASHBOARD_KEY = QUERY_KEYS.dashboard;
 
 // Only the fields that are structurally identical between the write DTO and
 // the read model are safe to patch optimistically (Date -> ISO string still
@@ -68,8 +68,10 @@ function useInvalidateTasks() {
   return () => {
     queryClient.invalidateQueries({ queryKey: TASKS_KEY });
     queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.areas });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.resources });
     queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
-    queryClient.invalidateQueries({ queryKey: ["throughput"] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.throughput });
   };
 }
 

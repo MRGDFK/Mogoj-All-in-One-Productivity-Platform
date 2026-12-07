@@ -9,9 +9,20 @@ import type {
   PresignUploadInput,
 } from "@mogoj/shared";
 import { api, getApiErrorMessage } from "@/lib/api";
-import { isListQueryKey } from "@/lib/queryCache";
+import { QUERY_KEYS, isListQueryKey } from "@/lib/queryCache";
 
-const RESOURCES_KEY = ["resources"] as const;
+const RESOURCES_KEY = QUERY_KEYS.resources;
+
+function useInvalidateResources() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: RESOURCES_KEY });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.areas });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.projects });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
+  };
+}
 
 // Only fields structurally identical between the write DTO and the read
 // model are safe to patch optimistically — projectIds/areaIds/taskIds and
@@ -51,21 +62,20 @@ export function useResource(id: string | undefined) {
 }
 
 export function useCreateResource() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateResources();
   return useMutation({
     mutationFn: async (input: CreateResourceInput) => {
       const { data } = await api.post<ApiResponse<Resource>>("/resources", input);
       if (!data.success) throw new Error(data.message);
       return data.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RESOURCES_KEY });
-    },
+    onSuccess: invalidate,
   });
 }
 
 export function useUpdateResource(id: string) {
   const queryClient = useQueryClient();
+  const invalidate = useInvalidateResources();
   return useMutation({
     mutationFn: async (input: UpdateResourceInput) => {
       const { data } = await api.patch<ApiResponse<Resource>>(`/resources/${id}`, input);
@@ -101,22 +111,18 @@ export function useUpdateResource(id: string) {
       }
       toast.error(getApiErrorMessage(err) || "Failed to update resource");
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: RESOURCES_KEY });
-    },
+    onSettled: invalidate,
   });
 }
 
 export function useDeleteResource() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateResources();
   return useMutation({
     mutationFn: async (id: string) => {
       const { data } = await api.delete<ApiResponse<null>>(`/resources/${id}`);
       if (!data.success) throw new Error(data.message);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: RESOURCES_KEY });
-    },
+    onSuccess: invalidate,
   });
 }
 

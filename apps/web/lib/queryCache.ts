@@ -1,5 +1,16 @@
 import type { QueryKey } from "@tanstack/react-query";
 
+export const QUERY_KEYS = {
+  areas: ["areas"] as const,
+  projects: ["projects"] as const,
+  tasks: ["tasks"] as const,
+  resources: ["resources"] as const,
+  notes: ["notes"] as const,
+  inbox: ["inbox"] as const,
+  dashboard: ["dashboard"] as const,
+  throughput: ["throughput"] as const,
+} as const;
+
 // Every domain hook in this app follows the same key shape: [entityKey, id]
 // for a single-item query, [entityKey, filterObject] for a list query, and
 // [entityKey, id, "kanban" | "dashboard"] for nested derived views. Optimistic

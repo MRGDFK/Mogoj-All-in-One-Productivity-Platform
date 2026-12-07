@@ -9,11 +9,13 @@ interface ModalProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  /** Extra header controls, shown before the close button. */
+  actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }
 
-export function Modal({ open, onOpenChange, title, description, children, className }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, actions, children, className }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -33,9 +35,12 @@ export function Modal({ open, onOpenChange, title, description, children, classN
                 </Dialog.Description>
               )}
             </div>
-            <Dialog.Close aria-label="Close" className="touch-hit relative rounded-sm text-muted-foreground hover:text-foreground">
-              <X className="h-4 w-4" />
-            </Dialog.Close>
+            <div className="flex shrink-0 items-center gap-1">
+              {actions}
+              <Dialog.Close aria-label="Close" className="touch-hit relative rounded-sm text-muted-foreground hover:text-foreground">
+                <X className="h-4 w-4" />
+              </Dialog.Close>
+            </div>
           </div>
           <div className="mt-4">{children}</div>
         </Dialog.Content>

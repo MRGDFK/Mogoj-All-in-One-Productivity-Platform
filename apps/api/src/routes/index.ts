@@ -8,6 +8,7 @@ import { noteRouter } from "../modules/notes/note.routes.js";
 import { inboxRouter } from "../modules/inbox/inbox.routes.js";
 import { dashboardRouter } from "../modules/dashboard/dashboard.routes.js";
 import { searchRouter } from "../modules/search/search.routes.js";
+import { journalRouter } from "../modules/journal/journal.routes.js";
 
 export const apiRouter = Router();
 
@@ -20,3 +21,4 @@ apiRouter.use("/notes", noteRouter);
 apiRouter.use("/inbox", inboxRouter);
 apiRouter.use("/dashboard", dashboardRouter);
 apiRouter.use("/search", searchRouter);
+apiRouter.use("/journal", journalRouter);

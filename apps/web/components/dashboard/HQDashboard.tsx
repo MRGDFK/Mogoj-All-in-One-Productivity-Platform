@@ -77,7 +77,7 @@ function Stat({
   );
 }
 
-function Section({
+export function Section({
   title,
   count,
   action,

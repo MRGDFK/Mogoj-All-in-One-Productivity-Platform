@@ -5,6 +5,7 @@ export * from "./reminders";
 export * from "./monthGrid";
 export * from "./onboarding";
 export * from "./areaSections";
+export * from "./journal";
 
 export * from "./schemas/common.schema";
 export * from "./schemas/document.schema";
@@ -17,3 +18,4 @@ export * from "./schemas/resource.schema";
 export * from "./schemas/note.schema";
 export * from "./schemas/inbox.schema";
 export * from "./schemas/dashboard.schema";
+export * from "./schemas/journal.schema";

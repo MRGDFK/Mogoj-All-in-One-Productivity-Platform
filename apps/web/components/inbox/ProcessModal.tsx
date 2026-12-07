@@ -69,11 +69,7 @@ export function ProcessModal() {
       }
       input = { target: "project", areaId };
     } else {
-      // A task may have neither (quick task); a resource needs one
-      if (target === "resource" && !areaId && !projectId) {
-        setError("Assign this to a project or an area");
-        return;
-      }
+      // A task or resource may have neither: a quick task, or a loose note to link later
       input = {
         target,
         ...(projectId ? { projectId } : areaId ? { areaId } : {}),
@@ -126,7 +122,7 @@ export function ProcessModal() {
 
         {target !== "discard" && (
           <div className="space-y-1.5">
-            <Label>Area{target === "project" ? " (required)" : target === "task" ? " (optional)" : ""}</Label>
+            <Label>Area{target === "project" ? " (required)" : " (optional)"}</Label>
             <Select value={areaId} onValueChange={setAreaId}>
               <SelectTrigger aria-label="Area">
                 <SelectValue placeholder="Choose an area" />

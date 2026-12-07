@@ -7,7 +7,7 @@ import { usePathname, useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import type { Area } from "@mogoj/shared";
+import { groupAreasBySection, type Area } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { useInboxRows } from "../lib/outboxContext";
 import { withOfflineCache } from "../lib/cache";
@@ -45,6 +45,8 @@ function SidePanel({ visible, onClose }: { visible: boolean; onClose: () => void
   const active = activePanelKey(pathname);
   const { api, status, user } = useSession();
   const { rows } = useInboxRows();
+  // Collapsed area sections (Life, Work…), as the web sidebar's chevrons
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const areas = useQuery({
     queryKey: ["areas", "active"],
     enabled: status === "signedIn" && visible,
@@ -138,20 +140,44 @@ function SidePanel({ visible, onClose }: { visible: boolean; onClose: () => void
           {areas.data?.length ? (
             <>
               <Text style={s.section}>Areas</Text>
-              {areas.data.map((a) => (
-                <Pressable
-                  key={a.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: pathname === `/areas/${a.id}` }}
-                  onPress={() => go(`/areas/${a.id}`)}
-                  style={({ pressed }) => [s.row, pathname === `/areas/${a.id}` && s.rowOn, pressed && s.pressed]}
-                >
-                  <EntityIcon icon={a.icon} color={a.color} size={18} />
-                  <Text style={s.rowText} numberOfLines={1}>
-                    {a.name}
-                  </Text>
-                </Pressable>
-              ))}
+              {groupAreasBySection(areas.data).map((group) => {
+                const key = group.key ?? "__other";
+                const shut = group.label !== null && !!collapsed[key];
+                return (
+                  <View key={key} style={{ gap: 2 }}>
+                    {group.label ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: !shut }}
+                        accessibilityLabel={`${group.label} section`}
+                        onPress={() => setCollapsed((c) => ({ ...c, [key]: !shut }))}
+                        hitSlop={4}
+                        style={({ pressed }) => [s.groupRow, pressed && s.pressed]}
+                      >
+                        <Ionicons name={shut ? "chevron-forward" : "chevron-down"} size={13} color={colors.muted} />
+                        <Text style={s.groupText} numberOfLines={1}>
+                          {group.label}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {!shut &&
+                      group.areas.map((a) => (
+                        <Pressable
+                          key={a.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: pathname === `/areas/${a.id}` }}
+                          onPress={() => go(`/areas/${a.id}`)}
+                          style={({ pressed }) => [s.row, pathname === `/areas/${a.id}` && s.rowOn, pressed && s.pressed]}
+                        >
+                          <EntityIcon icon={a.icon} color={a.color} size={18} />
+                          <Text style={s.rowText} numberOfLines={1}>
+                            {a.name}
+                          </Text>
+                        </Pressable>
+                      ))}
+                  </View>
+                );
+              })}
             </>
           ) : null}
         </ScrollView>
@@ -228,6 +254,8 @@ const s = StyleSheet.create({
   },
   newText: { color: colors.foreground, fontSize: 15, fontWeight: "600" },
   section: { color: colors.muted, fontSize: 12, fontWeight: "600", marginTop: space.lg, marginBottom: space.xs, paddingHorizontal: space.md },
+  groupRow: { minHeight: 32, flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.md, borderRadius: radius.sm },
+  groupText: { flex: 1, color: colors.muted, fontSize: 13, fontWeight: "500" },
   row: { minHeight: 46, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.md, borderRadius: radius.sm },
   rowOn: { backgroundColor: "rgba(255,255,255,0.07)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)" },
   pressed: { backgroundColor: colors.cardPressed },

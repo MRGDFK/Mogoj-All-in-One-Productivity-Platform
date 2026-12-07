@@ -24,10 +24,7 @@ export const createResourceSchema = z
     // Client-generated id so an offline create can be retried without duplicating (mobile).
     clientId: z.string().uuid().optional(),
   })
-  .refine((data) => data.projectIds.length > 0 || data.areaIds.length > 0, {
-    message: "Resource must belong to at least one project or area",
-    path: ["projectIds"],
-  })
+  // Project/area links are optional: a resource can be a loose note and be linked later.
   .refine(
     (data) => data.type === ResourceType.NOTE || Boolean(data.url),
     { message: "url is required for pdf/link/image resources", path: ["url"] },

@@ -12,8 +12,10 @@ import {
   FolderKanban,
   FileText,
   Archive,
+  BookOpen,
   Compass,
   Settings,
+  Sun,
   Plus,
   Search,
   LogOut,
@@ -41,6 +43,7 @@ const NAV_ITEMS = [
   { href: "/areas", label: "Areas", icon: Compass },
   { href: "/resources", label: "Resources", icon: FileText },
   { href: "/archive", label: "Archive", icon: Archive },
+  { href: "/logbook", label: "Logbook", icon: BookOpen },
 ];
 
 function NavLink({
@@ -148,6 +151,9 @@ function SidebarNav({ pillId, mobile = false }: { pillId: string; mobile?: boole
               Search
             </button>
           )}
+          <NavLink pillId={pillId} href="/my-day" active={pathname === "/my-day"} icon={Sun}>
+            My Day
+          </NavLink>
           <NavLink
             pillId={pillId}
             href="/inbox"

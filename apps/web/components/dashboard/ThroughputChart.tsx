@@ -59,14 +59,15 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 }
 
 /** HQ "Project Activity" card: smooth created vs completed curves with hover scrubbing. */
-export function ProjectActivityCard({ className }: { className?: string }) {
+/** framed={false} drops the outer panel so the chart can sit inside another card (My Day tabs). */
+export function ProjectActivityCard({ className, framed = true }: { className?: string; framed?: boolean }) {
   const [range, setRange] = useState<ThroughputRange>("8w");
   const { data, isFetching } = useThroughput(range);
   const reduceMotion = useReducedMotion();
   const rows = toRows(data);
 
   return (
-    <section className={cn("glass rounded-2xl p-4", className)}>
+    <section className={cn(framed && "glass rounded-2xl p-4", className)}>
       <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
         <div>
           <h2 className="text-sm font-medium">Project Activity</h2>
