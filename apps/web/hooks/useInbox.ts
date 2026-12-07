@@ -8,8 +8,9 @@ import type {
   ProcessInboxItemInput,
 } from "@mogoj/shared";
 import { api } from "@/lib/api";
+import { QUERY_KEYS } from "@/lib/queryCache";
 
-const INBOX_KEY = ["inbox"] as const;
+const INBOX_KEY = QUERY_KEYS.inbox;
 
 export function useInboxItems(query: InboxQuery = {}) {
   return useQuery({
@@ -91,9 +92,12 @@ export function useProcessInboxItem(id: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: INBOX_KEY });
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
-      queryClient.invalidateQueries({ queryKey: ["resources"] });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.projects });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.resources });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.areas });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.throughput });
     },
   });
 }

@@ -9,9 +9,23 @@ import type {
   UpdateProjectInput,
 } from "@mogoj/shared";
 import { api, getApiErrorMessage } from "@/lib/api";
-import { isListQueryKey } from "@/lib/queryCache";
+import { QUERY_KEYS, isListQueryKey } from "@/lib/queryCache";
 
-const PROJECTS_KEY = ["projects"] as const;
+const PROJECTS_KEY = QUERY_KEYS.projects;
+
+function useInvalidateProjects(includeRelated = false) {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.areas });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard });
+    if (includeRelated) {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.resources });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.throughput });
+    }
+  };
+}
 
 // Only fields structurally identical between the write DTO and the read
 // model are safe to patch optimistically — areaId stays a bare string on
@@ -69,21 +83,20 @@ export function useProjectKanban(id: string | undefined) {
 }
 
 export function useCreateProject() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: async (input: CreateProjectInput) => {
       const { data } = await api.post<ApiResponse<Project>>("/projects", input);
       if (!data.success) throw new Error(data.message);
       return data.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
-    },
+    onSuccess: invalidate,
   });
 }
 
 export function useUpdateProject(id: string) {
   const queryClient = useQueryClient();
+  const invalidate = useInvalidateProjects(true);
   return useMutation({
     mutationFn: async (input: UpdateProjectInput) => {
       const { data } = await api.patch<ApiResponse<Project>>(`/projects/${id}`, input);
@@ -119,15 +132,14 @@ export function useUpdateProject(id: string) {
       }
       toast.error(getApiErrorMessage(err) || "Failed to update project");
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
-    },
+    onSettled: invalidate,
   });
 }
 
 // For timeline drags, where the project is only known at drop time
 export function useUpdateProjectById() {
   const queryClient = useQueryClient();
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: async ({ id, input }: { id: string; input: UpdateProjectInput }) => {
       const { data } = await api.patch<ApiResponse<Project>>(`/projects/${id}`, input);
@@ -151,9 +163,7 @@ export function useUpdateProjectById() {
       for (const [key, data] of context?.previousLists ?? []) queryClient.setQueryData(key, data);
       toast.error(getApiErrorMessage(err) || "Failed to update project");
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
-    },
+    onSettled: invalidate,
   });
 }
 
@@ -161,7 +171,7 @@ export function useUpdateProjectById() {
 // project's id is only known at drop time — unlike useUpdateProject, it
 // isn't bound to one project up front.
 export function useMoveProject() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateProjects();
   return useMutation({
     mutationFn: async (vars: { id: string; status: string; order: number }) => {
       const { data } = await api.patch<ApiResponse<Project>>(`/projects/${vars.id}`, {
@@ -171,21 +181,17 @@ export function useMoveProject() {
       if (!data.success) throw new Error(data.message);
       return data.data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
-    },
+    onSuccess: invalidate,
   });
 }
 
 export function useDeleteProject() {
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateProjects(true);
   return useMutation({
     mutationFn: async (id: string) => {
       const { data } = await api.delete<ApiResponse<null>>(`/projects/${id}`);
       if (!data.success) throw new Error(data.message);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PROJECTS_KEY });
-    },
+    onSuccess: invalidate,
   });
 }

@@ -87,7 +87,13 @@
           ]
         }
       ],
-      "./plugins/withCaptureActivity"
+      "./plugins/withCaptureActivity",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mogoj uses your approximate location only to show local weather on My Day."
+        }
+      ]
     ],
     "scheme": "mogoj",
     "backgroundColor": "#0a0b0e",

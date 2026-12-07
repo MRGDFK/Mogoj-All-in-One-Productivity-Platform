@@ -1,7 +1,7 @@
 "use client";
 
 import type { CurrentWeather } from "@/hooks/useWeather";
-import { dayPhase, type DayPhase, type WeatherScene } from "@/lib/weather";
+import { cloudPlan, dayPhase, vibe, type Accent, type CloudPlan, type DayPhase, type WeatherScene } from "@/lib/weather";
 
 // Top-right colour of the corner-to-corner gradient, per time of day; muted when the sky is grey.
 const SKY: Record<DayPhase, { clear: [string, string]; grey: [string, string] }> = {
@@ -23,6 +23,8 @@ const CSS = `
 @keyframes wx-rain { to { background-position: 0 64px, 9px 48px } }
 @keyframes wx-snow { to { background-position: 0 120px, 20px 90px } }
 @keyframes wx-twinkle { 0%,100% { opacity: .25 } 50% { opacity: .9 } }
+@keyframes wx-leaf { 0% { transform: translate(0,-12px) rotate(0); opacity: 0 } 12% { opacity: .55 } 85% { opacity: .4 } 100% { transform: translate(-90px,170px) rotate(240deg); opacity: 0 } }
+@keyframes wx-breathe { 0%,100% { opacity: .6 } 50% { opacity: 1 } }
 @keyframes wx-flash { 0%,88%,100% { opacity: 0 } 90% { opacity: .35 } 92% { opacity: 0 } 94% { opacity: .2 } }
 .wx-fade { animation: wx-fade .8s cubic-bezier(.22,1,.36,1) both }
 @media (prefers-reduced-motion: reduce) { .wx-anim { animation: none !important } }
@@ -32,10 +34,11 @@ const STARS = [
   [12, 14], [22, 30], [30, 10], [8, 40], [40, 22], [18, 52], [48, 8], [36, 44], [56, 30], [26, 64],
 ] as const;
 
-function Cloud({ className, style, tone = "light" }: { className?: string; style?: React.CSSProperties; tone?: "light" | "dark" }) {
+/** One soft puff: overlapping discs, lightly blurred so the edge reads as vapour, not a cut-out. */
+function Cloud({ className, style, fill, opacity }: { className?: string; style?: React.CSSProperties; fill: string; opacity: number }) {
   return (
-    <svg viewBox="0 0 100 60" className={className} style={style} aria-hidden>
-      <g fill={tone === "dark" ? "rgb(60 66 88)" : "rgb(235 240 255)"} opacity={tone === "dark" ? 0.5 : 0.1}>
+    <svg viewBox="0 0 100 60" className={className} style={{ filter: "blur(2.5px)", ...style }} aria-hidden>
+      <g fill={fill} opacity={opacity}>
         <circle cx="30" cy="38" r="18" />
         <circle cx="52" cy="28" r="24" />
         <circle cx="74" cy="40" r="16" />
@@ -45,13 +48,21 @@ function Cloud({ className, style, tone = "light" }: { className?: string; style
   );
 }
 
-function Sun() {
+// How the sun reads by how warm the day feels: a mild day is soft and low-key, a hot one is fierce
+const SUN_TONE = {
+  soft: { rays: 0.14, core: ["rgb(255 232 180 / 0.46)", "rgb(255 205 130 / 0.2)"] },
+  bright: { rays: 0.18, core: ["rgb(255 226 150 / 0.55)", "rgb(255 196 100 / 0.26)"] },
+  hot: { rays: 0.24, core: ["rgb(255 196 120 / 0.66)", "rgb(255 160 80 / 0.34)"] },
+} as const;
+
+function Sun({ tone }: { tone: keyof typeof SUN_TONE }) {
+  const t = SUN_TONE[tone];
   return (
     <div className="absolute -right-24 -top-28 size-72" aria-hidden>
       <div
         className="wx-anim absolute inset-0 rounded-full opacity-60"
         style={{
-          background: "repeating-conic-gradient(rgb(255 210 120 / 0.18) 0deg 6deg, transparent 6deg 18deg)",
+          background: `repeating-conic-gradient(rgb(255 210 120 / ${t.rays}) 0deg 6deg, transparent 6deg 18deg)`,
           maskImage: "radial-gradient(circle, transparent 22%, #000 30%, transparent 70%)",
           WebkitMaskImage: "radial-gradient(circle, transparent 22%, #000 30%, transparent 70%)",
           animation: "wx-spin 90s linear infinite",
@@ -60,7 +71,7 @@ function Sun() {
       <div
         className="wx-anim absolute inset-0 rounded-full"
         style={{
-          background: "radial-gradient(circle, rgb(255 226 150 / 0.55) 0%, rgb(255 196 100 / 0.26) 24%, transparent 64%)",
+          background: `radial-gradient(circle, ${t.core[0]} 0%, ${t.core[1]} 24%, transparent 64%)`,
           animation: "wx-pulse 7s ease-in-out infinite",
         }}
       />
@@ -88,15 +99,120 @@ function Moon() {
   );
 }
 
-function Clouds({ dark = false, many = false }: { dark?: boolean; many?: boolean }) {
-  const tone = dark ? "dark" : "light";
+// Where the puffs sit (right %, top %, width rem), in the order they appear as cover grows
+const PUFF_SPOTS = [
+  [12, 2, 13],
+  [32, -8, 11],
+  [-2, 24, 10],
+  [46, 12, 9],
+  [58, -12, 8],
+] as const;
+const STREAK_SPOTS = [
+  [6, 20, 20, -4],
+  [30, 32, 15, -2],
+] as const;
+
+type CloudTone = "light" | "grey" | "dark";
+const CLOUD_FILL: Record<CloudTone, string> = { light: "rgb(238 243 255)", grey: "rgb(170 178 200)", dark: "rgb(60 66 88)" };
+
+/** Puffs and thin high streaks, counted and drifted by cloudPlan (real cloud cover and wind). */
+function Clouds({ plan, tone = "light", night = false }: { plan: CloudPlan; tone?: CloudTone; night?: boolean }) {
+  const fill = night && tone === "light" ? "rgb(190 202 240)" : CLOUD_FILL[tone];
+  const opacity = tone === "dark" ? Math.max(plan.opacity, 0.5) : plan.opacity;
   return (
     <>
-      <Cloud tone={tone} className="wx-anim absolute right-[-6%] top-[-22%] w-56" style={{ animation: "wx-drift 26s ease-in-out infinite" }} />
-      <Cloud tone={tone} className="wx-anim absolute right-[24%] top-[-6%] w-44" style={{ animation: "wx-drift 34s ease-in-out -8s infinite" }} />
-      {many && (
-        <Cloud tone={tone} className="wx-anim absolute right-[40%] top-[4%] w-36" style={{ animation: "wx-drift 30s ease-in-out -15s infinite" }} />
-      )}
+      {PUFF_SPOTS.slice(0, plan.puffs).map(([right, top, w], i) => (
+        <Cloud
+          key={i}
+          fill={fill}
+          opacity={opacity}
+          className="wx-anim absolute"
+          style={{ right: `${right}%`, top: `${top}%`, width: `${w}rem`, animation: `wx-drift ${plan.drift + i * 7}s ease-in-out ${-i * 6}s infinite` }}
+        />
+      ))}
+      {STREAK_SPOTS.slice(0, plan.streaks).map(([right, top, w, rot], i) => (
+        <div
+          key={i}
+          className="wx-anim absolute h-3 rounded-full"
+          style={{
+            right: `${right}%`,
+            top: `${top}%`,
+            width: `${w}rem`,
+            transform: `rotate(${rot}deg)`,
+            background: `radial-gradient(closest-side, ${night ? "rgb(190 202 240 / 0.30)" : "rgb(238 243 255 / 0.34)"}, transparent)`,
+            filter: "blur(3px)",
+            animation: `wx-drift ${plan.drift * 1.6 + i * 9}s ease-in-out ${-i * 11}s infinite`,
+          }}
+          aria-hidden
+        />
+      ))}
+    </>
+  );
+}
+
+/** A milky low band on calm days; stronger in the cool, hazy seasons. */
+function Haze({ amount, night }: { amount: number; night: boolean }) {
+  const color = night ? `rgb(150 170 230 / ${0.34 * amount})` : `rgb(255 240 215 / ${0.55 * amount})`;
+  return <div className="absolute -right-16 top-[34%] h-28 w-[78%] rounded-full blur-2xl" style={{ background: color }} aria-hidden />;
+}
+
+const LEAVES = [
+  [6, 4, 17, 0],
+  [14, 10, 21, -5],
+  [22, 2, 19, -9],
+  [32, 8, 24, -13],
+  [42, 5, 20, -3],
+] as const;
+
+/** The season's one accent, kept light: mist, heat shimmer, or a few leaves or petals drifting down. */
+function SeasonAccent({ kind, night }: { kind: Exclude<Accent, "heavy" | null>; night: boolean }) {
+  if (kind === "mist") {
+    return (
+      <>
+        {[22, 44].map((top, i) => (
+          <div
+            key={top}
+            className="wx-anim absolute right-[-12%] h-6 w-[62%] rounded-full blur-xl"
+            style={{
+              top: `${top}%`,
+              background: night ? "rgb(170 185 235 / 0.10)" : "rgb(255 245 225 / 0.14)",
+              animation: `wx-drift ${40 + i * 14}s ease-in-out ${-i * 9}s infinite`,
+            }}
+            aria-hidden
+          />
+        ))}
+      </>
+    );
+  }
+  if (kind === "shimmer") {
+    return (
+      <div
+        className="wx-anim absolute -right-10 top-[16%] h-40 w-72 rounded-full blur-3xl"
+        style={{ background: "rgb(255 170 90 / 0.14)", animation: "wx-breathe 6s ease-in-out infinite" }}
+        aria-hidden
+      />
+    );
+  }
+  const leaf = kind === "leaves";
+  return (
+    <>
+      {LEAVES.map(([right, top, secs, delay], i) => (
+        <span
+          key={i}
+          className="wx-anim absolute block"
+          style={{
+            right: `${right}%`,
+            top: `${top}%`,
+            width: leaf ? 10 : 7,
+            height: leaf ? 6 : 4,
+            borderRadius: leaf ? "70% 0 70% 0" : "50%",
+            background: leaf ? (i % 2 ? "rgb(214 150 70)" : "rgb(190 110 60)") : night ? "rgb(230 210 235)" : "rgb(255 205 220)",
+            opacity: 0,
+            animation: `wx-leaf ${secs}s ease-in-out ${delay}s infinite`,
+          }}
+          aria-hidden
+        />
+      ))}
     </>
   );
 }
@@ -157,46 +273,54 @@ function Fog() {
   );
 }
 
-function Scene({ scene, isDay }: { scene: WeatherScene; isDay: boolean }) {
+function Scene({ weather }: { weather: CurrentWeather }) {
+  const { scene, isDay, cover, wind, season, band } = weather;
+  const plan = cloudPlan(scene, cover, wind);
+  const mood = vibe(season, band);
+  const night = !isDay;
+  // Monsoon skies stay heavy even when the forecast says part cloudy
+  const heavy = mood.accent === "heavy" && (scene === "clear" || scene === "partly" || scene === "cloudy");
+  const calmAccent = !heavy && mood.accent && mood.accent !== "heavy" ? mood.accent : null;
+
   switch (scene) {
     case "clear":
-      return isDay ? <Sun /> : <Moon />;
     case "partly":
+    case "cloudy":
       return (
         <>
-          {isDay ? <Sun /> : <Moon />}
-          <Clouds />
+          {scene !== "cloudy" && (isDay ? <Sun tone={mood.sun} /> : <Moon />)}
+          <Haze amount={mood.haze} night={night} />
+          <Clouds plan={heavy ? { ...plan, puffs: Math.max(plan.puffs, 4), streaks: 0, drift: Math.round(plan.drift * 0.7) } : plan} tone={heavy ? "grey" : "light"} night={night} />
+          {calmAccent && <SeasonAccent kind={calmAccent} night={night} />}
         </>
       );
-    case "cloudy":
-      return <Clouds many />;
     case "fog":
       return <Fog />;
     case "drizzle":
       return (
         <>
-          <Clouds />
+          <Clouds plan={plan} tone="grey" night={night} />
           <Rain light />
         </>
       );
     case "rain":
       return (
         <>
-          <Clouds many />
+          <Clouds plan={plan} tone="grey" night={night} />
           <Rain />
         </>
       );
     case "snow":
       return (
         <>
-          <Clouds />
+          <Clouds plan={plan} night={night} />
           <Snow />
         </>
       );
     case "storm":
       return (
         <>
-          <Clouds dark many />
+          <Clouds plan={plan} tone="dark" night={night} />
           <Rain />
           <div className="wx-anim absolute inset-0 bg-white" style={{ animation: "wx-flash 7s linear infinite", opacity: 0 }} aria-hidden />
         </>
@@ -222,7 +346,7 @@ export function WeatherBackdrop({ hour, weather }: { hour: number; weather: Curr
       />
       {weather && (
         <div key={`${weather.scene}-${weather.isDay}`} className="wx-fade absolute inset-0" style={{ maskImage: HALF_MASK, WebkitMaskImage: HALF_MASK }}>
-          <Scene scene={weather.scene} isDay={weather.isDay} />
+          <Scene weather={weather} />
         </div>
       )}
     </div>

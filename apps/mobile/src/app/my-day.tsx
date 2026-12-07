@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,8 @@ import { withOfflineCache } from "../lib/cache";
 import { docToText, getJournalDay, greetingFor, textToDoc } from "../lib/myDay";
 import { heatLevel, heatmapWeeks, journalStreak } from "../lib/journalHeatmap";
 import { useNow } from "../lib/useNow";
+import { useWeather, type CurrentWeather } from "../lib/useWeather";
+import { WeatherBackdrop } from "../components/WeatherBackdrop";
 import { colors, motion, radius, space } from "../lib/theme";
 import { Card, Chip, EmptyState, PressableCard, Progress, Screen, styles, useBottomInset } from "../components/ui";
 import { EntityIcon } from "../components/EntityIcon";
@@ -17,6 +20,45 @@ import { EntityIcon } from "../components/EntityIcon";
 const enter = (i: number) => FadeInDown.duration(motion.slow).easing(motion.ease).delay(Math.min(i, 8) * 30);
 const DATE_FMT = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const TIME_FMT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const WEATHER_ICON: Record<CurrentWeather["scene"], { day: keyof typeof Ionicons.glyphMap; night: keyof typeof Ionicons.glyphMap }> = {
+  clear: { day: "sunny-outline", night: "moon-outline" },
+  partly: { day: "partly-sunny-outline", night: "cloudy-night-outline" },
+  cloudy: { day: "cloud-outline", night: "cloud-outline" },
+  fog: { day: "reorder-two-outline", night: "reorder-two-outline" },
+  drizzle: { day: "rainy-outline", night: "rainy-outline" },
+  rain: { day: "rainy-outline", night: "rainy-outline" },
+  snow: { day: "snow-outline", night: "snow-outline" },
+  storm: { day: "thunderstorm-outline", night: "thunderstorm-outline" },
+};
+
+/** Temperature and condition once known; until then the opt-in button (the system asks only on tap). */
+function WeatherLine({ weather, status, locate }: ReturnType<typeof useWeather>) {
+  if (weather) {
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: space.xs }}>
+        <Ionicons name={WEATHER_ICON[weather.scene][weather.isDay ? "day" : "night"]} size={16} color={colors.muted} />
+        <Text style={[styles.muted, { color: colors.foreground }]}>{weather.temp}</Text>
+        <Text style={styles.muted}>· {weather.label}</Text>
+      </View>
+    );
+  }
+  if (status === "idle" || status === "locating") {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void locate()}
+        disabled={status === "locating"}
+        hitSlop={8}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: space.xs, minHeight: 32, opacity: status === "locating" ? 0.6 : 1 }}
+      >
+        <Ionicons name="location-outline" size={16} color={colors.muted} />
+        <Text style={styles.muted}>{status === "locating" ? "Finding your location…" : "Show local weather"}</Text>
+      </Pressable>
+    );
+  }
+  return null;
+}
+
 /** My Day: greeting, tasks / projects in one switcher, today's journal and the writing heatmap. */
 export default function MyDay() {
   const { api, status, user } = useSession();
@@ -34,6 +76,7 @@ export default function MyDay() {
     queryFn: () => withOfflineCache("mogoj.dashboard", () => api.request<HQDashboard>("GET", "/dashboard")),
   });
   const openToday = (dashboard.data?.todayTasks ?? []).filter((t) => t.status !== "done");
+  const weather = useWeather();
   const day = getJournalDay(now);
   const firstName = user?.name.trim().split(/\s+/)[0];
 
@@ -53,12 +96,14 @@ export default function MyDay() {
       >
         <Animated.View entering={enter(0)}>
           <Card style={{ gap: space.xs }}>
+            <WeatherBackdrop hour={now.getHours()} weather={weather.weather} />
             <Text style={[styles.title, { fontSize: 26 }]}>
               {greetingFor(now.getHours())}
               {firstName ? `, ${firstName}` : ""}
             </Text>
             <Text style={{ color: colors.foreground, fontSize: 44, fontWeight: "200", fontVariant: ["tabular-nums"] }}>{TIME_FMT.format(now)}</Text>
             <Text style={styles.muted}>{DATE_FMT.format(now)}</Text>
+            <WeatherLine {...weather} />
           </Card>
         </Animated.View>
 

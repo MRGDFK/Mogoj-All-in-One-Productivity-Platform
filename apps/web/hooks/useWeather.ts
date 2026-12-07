@@ -4,11 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   WEATHER_MAX_AGE_MS,
+  feelBand,
   formatTemp,
   parseWeatherPreview,
   roundCoord,
+  seasonFor,
   weatherLabel,
   weatherScene,
+  type FeelBand,
+  type Season,
   type WeatherPreview,
   type WeatherScene,
 } from "@/lib/weather";
@@ -21,6 +25,11 @@ export interface CurrentWeather {
   isDay: boolean;
   label: string;
   temp: string;
+  /** Cloud cover %, wind km/h; undefined when the forecast didn't give them. */
+  cover?: number;
+  wind?: number;
+  season: Season;
+  band: FeelBand;
 }
 
 interface Coords {
@@ -30,6 +39,8 @@ interface Coords {
 
 // Rounded coordinates only (≈1 km), kept on this device so later visits don't ask again
 const COORDS_KEY = "mogoj:weather-coords";
+// Dhaka, unless the preview gives `lat`
+const PREVIEW_LAT = 23.8;
 const PREVIEW_CODE: Record<WeatherScene, number> = { clear: 0, partly: 2, cloudy: 3, fog: 45, drizzle: 53, rain: 63, snow: 73, storm: 95 };
 
 function readSavedCoords(): Coords | null {
@@ -43,15 +54,26 @@ function readSavedCoords(): Coords | null {
 
 /** Open-Meteo current conditions. Called straight from the browser: the Mogoj API never sees the location. */
 async function fetchWeather({ lat, lon }: Coords): Promise<CurrentWeather> {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover,wind_speed_10m`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Weather request failed (${res.status})`);
-  const body = (await res.json()) as { current?: { temperature_2m?: unknown; weather_code?: unknown; is_day?: unknown } };
-  const { temperature_2m: temp, weather_code: code, is_day: isDay } = body.current ?? {};
+  const body = (await res.json()) as {
+    current?: { temperature_2m?: unknown; apparent_temperature?: unknown; weather_code?: unknown; is_day?: unknown; cloud_cover?: unknown; wind_speed_10m?: unknown };
+  };
+  const { temperature_2m: temp, apparent_temperature: feels, weather_code: code, is_day: isDay, cloud_cover: cover, wind_speed_10m: wind } = body.current ?? {};
   // Outside data: check the shape before trusting it
   if (typeof temp !== "number" || typeof code !== "number") throw new Error("Unexpected weather response");
   const day = isDay === 1;
-  return { scene: weatherScene(code), isDay: day, label: weatherLabel(code, day), temp: formatTemp(temp) };
+  return {
+    scene: weatherScene(code),
+    isDay: day,
+    label: weatherLabel(code, day),
+    temp: formatTemp(temp),
+    cover: typeof cover === "number" ? cover : undefined,
+    wind: typeof wind === "number" ? wind : undefined,
+    season: seasonFor(new Date().getMonth() + 1, lat),
+    band: feelBand(typeof feels === "number" ? feels : temp),
+  };
 }
 
 export function useWeather() {
@@ -139,6 +161,9 @@ export function useWeather() {
         isDay: preview.isDay,
         label: weatherLabel(PREVIEW_CODE[preview.scene], preview.isDay),
         temp: "21°C",
+        cover: preview.cover,
+        season: seasonFor(preview.month ?? new Date().getMonth() + 1, preview.lat ?? PREVIEW_LAT),
+        band: feelBand(preview.apparent ?? 21),
       }
     : (query.data ?? null);
 

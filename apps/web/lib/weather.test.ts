@@ -1,7 +1,7 @@
 // Run: pnpm --filter @mogoj/api exec tsx --test "<abs path to this file>"
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { dayPhase, formatTemp, parseWeatherPreview, roundCoord, weatherLabel, weatherScene } from "./weather";
+import { cloudPlan, dayPhase, feelBand, formatTemp, parseWeatherPreview, roundCoord, seasonFor, vibe, weatherLabel, weatherScene } from "./weather";
 
 describe("weatherScene (WMO weather codes)", () => {
   const cases: [number, string][] = [
@@ -73,5 +73,102 @@ describe("parseWeatherPreview (dev-only switch)", () => {
   it("ignores unknown scenes and bad hours, and is null with nothing to preview", () => {
     assert.equal(parseWeatherPreview("?weather=tornado&hour=25"), null);
     assert.equal(parseWeatherPreview(""), null);
+  });
+});
+
+describe("seasonFor", () => {
+  it("uses the tropical pattern near the equator (Dhaka)", () => {
+    const dhaka = 23.8;
+    assert.equal(seasonFor(12, dhaka), "cool");
+    assert.equal(seasonFor(2, dhaka), "cool");
+    assert.equal(seasonFor(4, dhaka), "hot");
+    assert.equal(seasonFor(7, dhaka), "monsoon");
+    assert.equal(seasonFor(10, dhaka), "autumn");
+  });
+  it("follows the meteorological seasons in the north", () => {
+    assert.equal(seasonFor(1, 51.5), "winter");
+    assert.equal(seasonFor(4, 51.5), "spring");
+    assert.equal(seasonFor(7, 51.5), "summer");
+    assert.equal(seasonFor(10, 51.5), "autumn");
+  });
+  it("flips them in the south", () => {
+    assert.equal(seasonFor(1, -33.9), "summer");
+    assert.equal(seasonFor(7, -33.9), "winter");
+    assert.equal(seasonFor(10, -33.9), "spring");
+  });
+});
+
+describe("feelBand", () => {
+  it("bands the feels-like temperature", () => {
+    assert.equal(feelBand(5), "cold");
+    assert.equal(feelBand(14), "cool");
+    assert.equal(feelBand(25), "mild");
+    assert.equal(feelBand(30), "warm");
+    assert.equal(feelBand(36), "hot");
+  });
+});
+
+describe("cloudPlan", () => {
+  it("gives a sunny sky a few thin streaks and at most a puff", () => {
+    const plan = cloudPlan("clear", 10, 8);
+    assert.equal(plan.streaks, 2);
+    assert.ok(plan.puffs <= 1);
+  });
+  it("scales puffs with cloud cover, up to five", () => {
+    assert.equal(cloudPlan("cloudy", 100, 8).puffs, 5);
+    assert.equal(cloudPlan("partly", 40, 8).puffs, 2);
+  });
+  it("falls back to the scene when cover is unknown", () => {
+    assert.ok(cloudPlan("cloudy", undefined, undefined).puffs >= 4);
+    assert.equal(cloudPlan("clear", undefined, undefined).puffs, 0);
+  });
+  it("drifts faster in more wind, never faster than 12s a cycle", () => {
+    assert.ok(cloudPlan("partly", 40, 30).drift < cloudPlan("partly", 40, 5).drift);
+    assert.ok(cloudPlan("partly", 40, 500).drift >= 12);
+  });
+  it("keeps clouds visible but faint", () => {
+    const { opacity } = cloudPlan("partly", 50, 8);
+    assert.ok(opacity >= 0.22 && opacity <= 0.42);
+  });
+  it("draws no puffs in fog", () => {
+    assert.equal(cloudPlan("fog", 100, 3).puffs, 0);
+  });
+});
+
+describe("vibe", () => {
+  it("is soft mist on a mild cool-season day (Dhaka in December)", () => {
+    assert.deepEqual(vibe("cool", "mild"), { haze: 0.5, sun: "soft", accent: "mist" });
+  });
+  it("picks one accent per season", () => {
+    assert.equal(vibe("autumn", "cool").accent, "leaves");
+    assert.equal(vibe("spring", "mild").accent, "petals");
+    assert.equal(vibe("hot", "hot").accent, "shimmer");
+    assert.equal(vibe("monsoon", "warm").accent, "heavy");
+    assert.equal(vibe("winter", "cold").accent, "mist");
+  });
+  it("only shimmers in a temperate summer when it is actually warm", () => {
+    assert.equal(vibe("summer", "mild").accent, null);
+    assert.equal(vibe("summer", "hot").accent, "shimmer");
+  });
+  it("tones the sun by how warm it feels", () => {
+    assert.equal(vibe("summer", "warm").sun, "bright");
+    assert.equal(vibe("summer", "hot").sun, "hot");
+  });
+});
+
+describe("parseWeatherPreview extras", () => {
+  it("reads cloud cover, feels-like, month and latitude", () => {
+    assert.deepEqual(parseWeatherPreview("?weather=clear&hour=14&cover=12&temp=24&month=12&lat=23.8"), {
+      scene: "clear",
+      hour: 14,
+      isDay: true,
+      cover: 12,
+      apparent: 24,
+      month: 12,
+      lat: 23.8,
+    });
+  });
+  it("drops bad extras but keeps the rest", () => {
+    assert.deepEqual(parseWeatherPreview("?weather=clear&hour=14&cover=999&month=13&lat=abc"), { scene: "clear", hour: 14, isDay: true });
   });
 });

@@ -194,11 +194,14 @@ export function Screen({
   subtitle,
   right,
   onBack,
+  titleLines = 1,
   children,
 }: {
   title?: string;
   subtitle?: string;
   right?: ReactNode;
+  /** Detail screens let a long title wrap (up to this many lines) instead of cutting it off. */
+  titleLines?: number;
   /** Pushed screens (Settings, Areas, Resources...): a back chevron before the title. */
   onBack?: boolean;
   children: ReactNode;
@@ -223,7 +226,7 @@ export function Screen({
               </Pressable>
             ) : null}
             <View style={{ flexShrink: 1, flexGrow: 1, gap: 2 }}>
-              <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+              <Text style={styles.title} accessibilityRole="header" numberOfLines={titleLines}>
                 {title}
               </Text>
               {subtitle ? (
