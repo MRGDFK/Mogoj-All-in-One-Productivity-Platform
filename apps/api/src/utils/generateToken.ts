@@ -25,6 +25,14 @@ export function generateOpaqueToken(): string {
   return crypto.randomBytes(48).toString("hex");
 }
 
+/**
+ * The token a refresh token rotates into. Deriving it (rather than drawing a random one) lets a client
+ * whose refresh response was lost get the same replacement again, though we only store hashes.
+ */
+export function successorToken(token: string): string {
+  return crypto.createHmac("sha256", env.JWT_REFRESH_SECRET).update(token).digest("hex");
+}
+
 export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }

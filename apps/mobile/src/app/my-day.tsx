@@ -172,7 +172,10 @@ function Journal({ day }: { day: string }) {
   });
   const save = useMutation({
     mutationFn: (text: string) => api.request<JournalEntry | null>("PUT", `/journal/day/${day}`, { content: textToDoc(text) }),
-    onSuccess: (saved) => queryClient.setQueryData(["journal", "day", day], saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(["journal", "day", day], saved);
+      void queryClient.invalidateQueries({ queryKey: ["journal"], exact: true }); // the heatmap's list
+    },
   });
 
   const initial = entry.data === undefined ? undefined : docToText(entry.data?.content ?? null);

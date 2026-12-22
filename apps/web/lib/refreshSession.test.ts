@@ -12,18 +12,6 @@ describe("createRefresher", () => {
     assert.equal(calls, 1);
   });
 
-  it("retries once when another tab won the race (409): the shared cookie is fresh by then", async () => {
-    const statuses = [409, 200];
-    const refresh = createRefresher({
-      post: async () => {
-        const s = statuses.shift();
-        if (s !== 200) throw httpError(s!);
-      },
-    });
-    await refresh();
-    assert.equal(statuses.length, 0);
-  });
-
   it("does not retry a definitive failure (401)", async () => {
     let calls = 0;
     const refresh = createRefresher({

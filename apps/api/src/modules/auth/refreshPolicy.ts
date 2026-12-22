@@ -1,16 +1,19 @@
-/** Two clients sharing one token (the mobile app and its widget) can race a refresh; a loser within this window is not theft. */
-export const ROTATION_GRACE_MS = 60_000;
+interface TokenState {
+  revokedAt: Date | null;
+  expiresAt: Date;
+}
 
-/** "race": rotated moments ago by another client (tab, widget) — not theft, and nothing to rotate. */
-export type RefreshDecision = "rotate" | "race" | "reject" | "revokeAll";
+/** "replay": already rotated, but the client never used the replacement (lost response, or two clients racing): hand it out again. */
+export type RefreshDecision = "rotate" | "replay" | "reject" | "revokeAll";
 
+/** `successor` is the token this one rotates into; `successorUsed` means that one was rotated in turn. */
 export function decideRefresh(
-  token: { revokedAt: Date | null; expiresAt: Date } | null,
+  { token, successor, successorUsed }: { token: TokenState | null; successor: TokenState | null; successorUsed: boolean },
   now: Date,
 ): RefreshDecision {
   if (!token) return "reject";
-  if (token.revokedAt) {
-    return now.getTime() - token.revokedAt.getTime() <= ROTATION_GRACE_MS ? "race" : "revokeAll";
-  }
-  return token.expiresAt < now ? "reject" : "rotate";
+  if (!token.revokedAt) return token.expiresAt < now ? "reject" : "rotate";
+  // Someone already moved past the replacement, so whoever still holds the old token may have stolen it.
+  if (successorUsed) return "revokeAll";
+  return successor && !successor.revokedAt && successor.expiresAt >= now ? "replay" : "reject";
 }

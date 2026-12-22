@@ -1,5 +1,5 @@
 import axios, { AxiosError } from "axios";
-import type { ApiErrorResponse } from "@mogoj/shared";
+import type { ApiErrorResponse, ApiResponse, AuthUser } from "@mogoj/shared";
 import { createRefresher } from "./refreshSession";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
@@ -7,6 +7,9 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/a
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
+  // Longer than a cold API + database start, short enough that a hung request ends in a retry, not a spinner.
+  timeout: 20_000,
+  timeoutErrorMessage: "Mogoj took too long to answer. Try again.",
 });
 
 function readCookie(name: string): string | undefined {
@@ -38,6 +41,8 @@ export const refreshSession = createRefresher({
       : undefined,
 });
 
+const isUnauthorized = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 401;
+
 // On a 401 (expired access token), transparently refresh once and retry the
 // original request. Concurrent 401s share a single in-flight refresh call.
 api.interceptors.response.use(
@@ -56,15 +61,27 @@ api.interceptors.response.use(
       try {
         await refreshSession();
         return api(originalRequest);
-      } catch {
-        // Refresh failed — fall through and surface the original 401 so the
-        // caller (useAuth / AuthProvider) can redirect to /login.
+      } catch (refreshError) {
+        // Only a rejected refresh means the session is over: surface the original 401. A refresh
+        // that got no answer (offline, 5xx) must not look like a sign-out.
+        if (!isUnauthorized(refreshError)) return Promise.reject(refreshError);
       }
     }
 
     return Promise.reject(error);
   },
 );
+
+/** The signed-in user, or null when the server says there is no session. Throws when it can't be reached. */
+export async function fetchMe(): Promise<AuthUser | null> {
+  try {
+    const { data } = await api.get<ApiResponse<AuthUser>>("/auth/me");
+    return data.success ? data.data : null;
+  } catch (error) {
+    if (isUnauthorized(error)) return null;
+    throw error;
+  }
+}
 
 export function getApiErrorMessage(error: unknown): string {
   if (axios.isAxiosError<ApiErrorResponse>(error)) {

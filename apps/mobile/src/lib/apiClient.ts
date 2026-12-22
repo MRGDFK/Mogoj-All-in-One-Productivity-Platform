@@ -30,11 +30,13 @@ interface Options {
   tokens: TokenStore;
   /** Called after the refresh token was rejected and tokens were cleared. */
   onSessionExpired: () => void;
+  /** Give up on a silent server; covers a cold API + database start. */
+  timeoutMs?: number;
 }
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpired }: Options) {
+export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpired, timeoutMs = 20_000 }: Options) {
   let refreshing: Promise<void> | null = null;
 
   async function send<T>(method: Method, path: string, body: unknown, accessToken?: string): Promise<T> {
@@ -42,20 +44,27 @@ export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpi
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
     let res: Response;
+    let json: { success: boolean; message?: string; data?: T } | null;
     try {
       res = await fetchFn(`${baseUrl}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: abort.signal,
+      });
+      json = await res.json().catch((err: unknown) => {
+        if (abort.signal.aborted) throw err;
+        return null; // not JSON, e.g. a proxy's error page
       });
     } catch {
-      throw new ApiRequestError(0, "You're offline");
+      throw new ApiRequestError(0, abort.signal.aborted ? "Mogoj took too long to answer" : "You're offline");
+    } finally {
+      clearTimeout(timer);
     }
 
-    const json = (await res.json().catch(() => null)) as
-      | { success: boolean; message?: string; data?: T }
-      | null;
     if (!res.ok || !json?.success) {
       throw new ApiRequestError(res.status, json?.message ?? `Request failed (${res.status})`);
     }
@@ -65,8 +74,13 @@ export function createApiClient({ baseUrl, fetch: fetchFn, tokens, onSessionExpi
   // One refresh at a time; concurrent 401s wait on the same promise.
   function refresh(refreshToken: string): Promise<void> {
     refreshing ??= (async () => {
+      // The widget (or an earlier request) may have rotated while this one was in flight: use that pair.
+      const current = await tokens.get();
+      if (current && current.refreshToken !== refreshToken) return;
       try {
-        await tokens.set(await send<TokenPair>("POST", "/auth/refresh", { refreshToken }));
+        const next = await send<TokenPair>("POST", "/auth/refresh", { refreshToken });
+        // Signed out (or replaced) while waiting: don't bring the session back.
+        if ((await tokens.get())?.refreshToken === refreshToken) await tokens.set(next);
       } catch (err) {
         // Only a rejected token ends the session; offline/429/5xx keep it.
         if (err instanceof ApiRequestError && err.status === 401) {

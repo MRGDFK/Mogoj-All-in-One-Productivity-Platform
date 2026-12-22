@@ -7,6 +7,7 @@ import {
   signAccessToken,
   generateOpaqueToken,
   hashToken,
+  successorToken,
 } from "../../utils/generateToken.js";
 import { env } from "../../config/env.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
@@ -30,23 +31,22 @@ export interface IssuedTokens {
   csrfToken: string;
 }
 
-async function issueTokens(userId: string): Promise<IssuedTokens> {
+async function signSession(userId: string): Promise<Pick<IssuedTokens, "accessToken" | "csrfToken">> {
   const { tokenVersion } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { tokenVersion: true } });
-  const accessToken = signAccessToken(userId, tokenVersion);
+  return { accessToken: signAccessToken(userId, tokenVersion), csrfToken: crypto.randomBytes(24).toString("hex") };
+}
+
+const refreshTokenRow = (userId: string, rawToken: string) => ({
+  userId,
+  tokenHash: hashToken(rawToken),
+  expiresAt: new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000),
+});
+
+async function issueTokens(userId: string): Promise<IssuedTokens> {
+  const session = await signSession(userId);
   const refreshToken = generateOpaqueToken();
-  const csrfToken = crypto.randomBytes(24).toString("hex");
-
-  const expiresAt = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-  await prisma.refreshToken.create({
-    data: {
-      userId,
-      tokenHash: hashToken(refreshToken),
-      expiresAt,
-    },
-  });
-
-  return { accessToken, refreshToken, csrfToken };
+  await prisma.refreshToken.create({ data: refreshTokenRow(userId, refreshToken) });
+  return { ...session, refreshToken };
 }
 
 export async function registerUser(input: RegisterInput) {
@@ -147,41 +147,48 @@ export async function googleSignIn(idToken: string) {
   return { user, tokens: await issueTokens(userId) };
 }
 
-export async function refreshTokens(rawRefreshToken: string): Promise<{ userId: string } & IssuedTokens> {
-  const tokenHash = hashToken(rawRefreshToken);
-  const existing = await prisma.refreshToken.findUnique({ where: { tokenHash } });
+export async function refreshTokens(rawRefreshToken: string): Promise<IssuedTokens> {
+  const nextToken = successorToken(rawRefreshToken);
+  const hashes = [rawRefreshToken, nextToken, successorToken(nextToken)].map(hashToken);
+  const rows = await prisma.refreshToken.findMany({ where: { tokenHash: { in: hashes } } });
+  const [token, successor, afterSuccessor] = hashes.map((hash) => rows.find((r) => r.tokenHash === hash) ?? null);
 
-  const decision = decideRefresh(existing, new Date());
-  if (decision !== "rotate" || !existing) {
-    // Reuse of a token rotated outside the grace window: treat as possible theft
-    // and revoke every outstanding token for that user.
-    if (decision === "revokeAll" && existing) {
-      await prisma.refreshToken.updateMany({
-        where: { userId: existing.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
-    // Another client rotated this token moments ago; its cookie/store already holds the new one.
-    if (decision === "race") throw ApiError.conflict("Session was just refreshed");
+  const decision = decideRefresh(
+    { token: token ?? null, successor: successor ?? null, successorUsed: Boolean(afterSuccessor) },
+    new Date(),
+  );
+  if (!token || decision === "reject") throw ApiError.unauthorized("Invalid refresh token");
+  if (decision === "revokeAll") {
+    await prisma.refreshToken.updateMany({
+      where: { userId: token.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     throw ApiError.unauthorized("Invalid refresh token");
   }
 
-  // Claim the rotation atomically: of two concurrent requests with the same token, only one wins;
-  // the other is the same race as a moments-ago rotation (409, no second token family).
-  const claimed = await prisma.refreshToken.updateMany({
-    where: { id: existing.id, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
-  if (claimed.count === 0) throw ApiError.conflict("Session was just refreshed");
+  if (decision === "rotate") {
+    // One transaction: a crash between the two writes would end the session with no replacement.
+    const rotated = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: token.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (claimed.count === 0) return false;
+      await tx.refreshToken.create({ data: refreshTokenRow(token.userId, nextToken) });
+      return true;
+    });
+    // A concurrent refresh or logout got there first; the token is revoked now, so this can't loop.
+    if (!rotated) return refreshTokens(rawRefreshToken);
+  }
 
-  const tokens = await issueTokens(existing.userId);
-  return { userId: existing.userId, ...tokens };
+  return { ...(await signSession(token.userId)), refreshToken: nextToken };
 }
 
-export async function revokeRefreshToken(rawRefreshToken: string, userId?: string): Promise<void> {
-  const tokenHash = hashToken(rawRefreshToken);
+export async function revokeRefreshToken(rawRefreshToken: string): Promise<void> {
+  // The successor too: the client may be signing out with a token whose replacement it never received.
+  const hashes = [rawRefreshToken, successorToken(rawRefreshToken)].map(hashToken);
   await prisma.refreshToken.updateMany({
-    where: { tokenHash, revokedAt: null, ...(userId && { userId }) },
+    where: { tokenHash: { in: hashes }, revokedAt: null },
     data: { revokedAt: new Date() },
   });
 }

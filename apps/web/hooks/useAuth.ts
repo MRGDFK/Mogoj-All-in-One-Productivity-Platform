@@ -7,25 +7,17 @@ import type {
   RegisterInput,
   UpdateProfileInput,
 } from "@mogoj/shared";
-import { api } from "@/lib/api";
+import { api, fetchMe } from "@/lib/api";
 
 export const ME_QUERY_KEY = ["auth", "me"] as const;
 
-async function fetchMe(): Promise<AuthUser | null> {
-  try {
-    const { data } = await api.get<ApiResponse<AuthUser>>("/auth/me");
-    return data.success ? data.data : null;
-  } catch {
-    return null;
-  }
-}
-
-export function useMe() {
+export function useMe({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: ME_QUERY_KEY,
     queryFn: fetchMe,
     staleTime: 5 * 60 * 1000,
-    retry: false,
+    retry: 1,
   });
 }
 
