@@ -26,6 +26,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.24",
     "lucide-react-native": "^1.84.0",
     "react": "19.3.0",
     "react-native": "0.88.1",
@@ -47,7 +48,8 @@
     "start": "expo start",
     "android": "expo start --android",
     "lint": "expo lint --max-warnings 0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "update:preview": "EXPO_PUBLIC_API_URL=https://mogoj-api.vercel.app/api/v1 eas update --channel preview --environment preview --platform android"
   },
   "private": true,
   "expo": {

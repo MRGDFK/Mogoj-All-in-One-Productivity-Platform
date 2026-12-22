@@ -25,6 +25,21 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional override; defaults to Mogoj's Web client. Add the production origin under the client's Authorized JavaScript origins |
 | `API_ORIGIN` | The API project's public URL, no trailing slash. Read at build time; it must stay listed under `env` in `turbo.json` or Turbo strips it and the rewrite is missing |
 
+## Mobile app (Android APK + over-the-air updates)
+
+Run from `apps/mobile`, signed in with `eas login`. If a change needs a new API route or field, deploy the API first.
+
+| Change | Command |
+|---|---|
+| JS only: screens, logic, styling, images used by screens | `pnpm update:preview --message "What changed"` |
+| Native: new native library, `app.json`, `plugins/`, app icon, Expo SDK | `eas build --profile preview --platform android`, then install the APK over the current app |
+
+- An update downloads when the app opens and is used on the next full restart (close it, then reopen).
+- It publishes the files on your Mac, committed or not. Run `pnpm typecheck && pnpm lint` and the tests first.
+- Use the script, not a bare `eas update`: without `--environment`, `.env.local` is bundled and the phone could be pointed at your Mac instead of the live API.
+- `runtimeVersion` is a fingerprint of the native code, so an update only reaches APKs with matching native code. The fingerprint also covers `apps/mobile/.gitignore` and the `scripts` in its `package.json`, so editing those needs a new APK too. If an update doesn't arrive, that's the first thing to suspect.
+- Undo a bad update: `eas update:rollback`.
+
 ## Deploy order
 
 1. Create the Neon database; copy the pooled and direct strings.

@@ -96,6 +96,12 @@
       ]
     ],
     "scheme": "mogoj",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/c7c1e202-f5e1-498d-9105-fa74c5a3aff6"
+    },
     "backgroundColor": "#0a0b0e",
     "experiments": {
       "typedRoutes": true
