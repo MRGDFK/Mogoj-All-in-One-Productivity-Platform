@@ -192,3 +192,49 @@ test("loginWithGoogle posts the ID token, stores the token pair and returns the 
   assert.equal(c.calls[0]!.headers["X-Client-Type"], "mobile");
   assert.deepEqual(c.tokens(), pair(7));
 });
+
+test("a refresh is skipped when the widget already stored a newer pair", async () => {
+  const routes: Record<string, Reply[]> = { "/auth/refresh": [] };
+  const c = client(routes);
+  routes["/tasks"] = [
+    () => {
+      void c.store.set(pair(2)); // rotated while this request was in flight
+      return fail(401, "Session expired");
+    },
+    ok([]),
+  ];
+  assert.deepEqual(await c.api.request("GET", "/tasks"), []);
+  assert.deepEqual(c.calls.map((x) => x.headers.Authorization), ["Bearer at1", "Bearer at2"]);
+});
+
+test("a server that never answers times out as unreachable (status 0) and keeps the session", async () => {
+  const m = memoryStore(pair(1));
+  const hang = ((_url: string, init: RequestInit) =>
+    new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))))) as unknown as typeof fetch;
+  const api = createApiClient({ baseUrl: "http://api.test", fetch: hang, tokens: m.store, onSessionExpired: () => {}, timeoutMs: 10 });
+  await assert.rejects(api.request("GET", "/tasks"), (e) => e instanceof ApiRequestError && e.status === 0);
+  assert.deepEqual(m.current(), pair(1));
+});
+
+test("a body that stalls after the headers also times out as status 0", async () => {
+  const stall = (async (_url: string, init: RequestInit) => ({
+    ok: true,
+    status: 200,
+    json: () => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted")))),
+  })) as unknown as typeof fetch;
+  const api = createApiClient({ baseUrl: "http://api.test", fetch: stall, tokens: memoryStore(pair(1)).store, onSessionExpired: () => {}, timeoutMs: 10 });
+  await assert.rejects(api.request("GET", "/tasks"), (e) => e instanceof ApiRequestError && e.status === 0);
+});
+
+test("signing out while a refresh is in flight does not bring the tokens back", async () => {
+  const routes: Record<string, Reply[]> = { "/tasks": [fail(401, "x"), fail(401, "x")] };
+  const c = client(routes);
+  routes["/auth/refresh"] = [
+    () => {
+      void c.store.clear();
+      return ok(pair(2));
+    },
+  ];
+  await assert.rejects(c.api.request("GET", "/tasks"));
+  assert.equal(c.tokens(), null);
+});

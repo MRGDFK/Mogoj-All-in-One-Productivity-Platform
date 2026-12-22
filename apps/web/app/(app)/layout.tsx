@@ -4,17 +4,28 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { AppShell } from "@/components/layout/AppShell";
+import { Button } from "@/components/shared/Button";
 import { Loader } from "@/components/shared/Loader";
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuthContext();
+  const { user, isLoading, isError, retry } = useAuthContext();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (!isLoading && !isError && !user) {
       router.replace("/login");
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, isError, user, router]);
+
+  if (isError && !user) {
+    return (
+      <div role="alert" className="flex h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="text-sm font-medium">Can&apos;t reach Mogoj</p>
+        <p className="text-sm text-muted-foreground">You&apos;re still signed in. Check your connection and try again.</p>
+        <Button variant="outline" onClick={retry}>Retry</Button>
+      </div>
+    );
+  }
 
   if (isLoading || !user) {
     return (

@@ -25,7 +25,7 @@ export function NotificationSettings() {
   async function save(next: NotificationPrefs) {
     setSaving(true);
     try {
-      await savePreferences(withNotificationPrefs(user?.preferences, next));
+      await savePreferences((current) => withNotificationPrefs(current, next));
     } catch {
       Alert.alert("Couldn't save", "Check your connection and try again.");
     } finally {

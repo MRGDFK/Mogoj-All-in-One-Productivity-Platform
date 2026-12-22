@@ -202,8 +202,10 @@ Every service query filters by `userId`, which is the tenancy boundary.
 - **Refresh token**: rotated on every refresh; stored server-side **hashed** (`RefreshToken.tokenHash`) with `expiresAt` / `revokedAt`.
 - **CSRF**: double-submit cookie `mogoj_csrf_token`; the web client echoes it as `X-CSRF-Token` on mutating requests.
 - **Silent refresh**: `apps/web/lib/api.ts` catches a 401, calls `/auth/refresh` once (concurrent 401s share one refresh promise), then retries the original request.
-- **Production**: cookies become `SameSite=None; Secure` for the cross-origin Vercel ↔ Railway setup.
-- **Refresh races**: a token rotated less than 60 s ago is rejected without revoking the user's other tokens (`auth/refreshPolicy.ts`), because the mobile app and its widget share one token; older reuse still revokes everything.
+- **Production**: the web app proxies `/api/v1`, so cookies are first-party: `SameSite=Lax; Secure`.
+- **Lost refresh responses and races**: each refresh token rotates into a token derived from it (`successorToken`, HMAC with `JWT_REFRESH_SECRET`), so a client that never received the response, or two clients racing (app and widget, two tabs), get the same replacement again. Once the replacement has itself been rotated, presenting the old token is treated as theft and revokes all the user's sessions (`auth/refreshPolicy.ts`). Trade-off: a stolen old token works until its replacement is used.
+- **Signed out vs unreachable**: clients end a session only on a 401 from the refresh. Offline, timeouts (20 s) and 5xx keep it: web shows "Can't reach Mogoj" with Retry (`(app)/layout.tsx`).
+- **Mobile start**: `lib/restoreSession.ts` opens from the saved profile and lists, then confirms with `/auth/me`. Because that profile can be old, `savePreferences` merges into a fresh server copy.
 - **Google Sign-In**: web (Google Identity Services button) and mobile (`@react-native-google-signin/google-signin`) send a Google ID token to `POST /auth/google`, which verifies it against `GOOGLE_CLIENT_IDS` and issues our own tokens. Identity is the Google `sub`, stored in `AuthAccount`. First sign-in with an email that already has an account links it, drops that account's password and revokes its sessions (registration never verified the email). New accounts follow `ALLOW_REGISTRATION`. Rules in `auth/googlePolicy.ts`.
 
 ### 6.3 Web data layer

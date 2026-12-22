@@ -1,20 +1,32 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { usePathname } from "next/navigation";
 import type { AuthUser } from "@mogoj/shared";
 import { useMe } from "@/hooks/useAuth";
+import { isAuthRoute } from "@/lib/routeAccess";
 
 interface AuthContextValue {
   user: AuthUser | null | undefined;
   isLoading: boolean;
+  /** The session check got no answer (offline, server error): not the same as signed out. */
+  isError: boolean;
+  retry: () => void;
 }
 
-const AuthContext = createContext<AuthContextValue>({ user: undefined, isLoading: true });
+const AuthContext = createContext<AuthContextValue>({ user: undefined, isLoading: true, isError: false, retry: () => {} });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { data: user, isLoading } = useMe();
+  // Not on /login or /register: there is no session to check, and a slow failed refresh would clear
+  // the cookies of a sign-in that finished before it.
+  const enabled = !isAuthRoute(usePathname());
+  const { data: user, isLoading, isError, refetch } = useMe({ enabled });
 
-  return <AuthContext.Provider value={{ user: user ?? null, isLoading }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user: user ?? null, isLoading, isError, retry: () => void refetch() }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuthContext(): AuthContextValue {
