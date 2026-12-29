@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { hasSessionCookie, routeAccess } from "./routeAccess";
+import { checksSession, hasSessionCookie, routeAccess } from "./routeAccess";
 
 describe("hasSessionCookie", () => {
   // Page requests never carry the refresh cookie (its path is /api/v1/auth), and the access cookie
@@ -63,6 +63,16 @@ describe("routeAccess", () => {
     assert.equal(routeAccess("/login", false), "allow");
     assert.equal(routeAccess("/register", false), "allow");
     assert.equal(routeAccess("/login", true), "home");
+  });
+
+  it("opens emailed account links whether or not you are signed in", () => {
+    for (const path of ["/forgot-password", "/reset-password", "/verify-email"]) {
+      assert.equal(routeAccess(path, false), "allow");
+      assert.equal(routeAccess(path, true), "allow");
+      assert.equal(checksSession(path), false);
+    }
+    assert.equal(checksSession("/login"), false);
+    assert.equal(checksSession("/tasks"), true);
   });
 
   it("lets signed-in users into the app", () => {

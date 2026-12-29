@@ -5,6 +5,21 @@ import type { AddressInfo } from "node:net";
 const dbName = new URL(process.env.DATABASE_URL ?? "postgres://none/none").pathname.slice(1);
 assert.match(dbName, /_test$/, `Refusing to run integration tests against "${dbName}". Use pnpm test:integration`);
 process.env.ALLOW_REGISTRATION = "true";
+process.env.RESEND_API_KEY = "test-key";
+// Load .env now, then drop the storage keys, so deleting a test account can't reach the real bucket.
+await import("dotenv/config");
+for (const key of Object.keys(process.env)) if (key.startsWith("R2_")) delete process.env[key];
+
+/** Emails the API tried to send. Resend is never contacted. */
+export const mailbox: { to: string; subject: string; text: string }[] = [];
+export const mail = { failing: false };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  if (!String(input).startsWith("https://api.resend.com")) return realFetch(input, init);
+  if (mail.failing) return new Response("{}", { status: 500 });
+  mailbox.push(JSON.parse(String(init?.body)));
+  return new Response(JSON.stringify({ id: "test" }), { status: 200 });
+};
 
 const { default: app } = await import("../app.js");
 export const { prisma } = await import("../config/db.js");
