@@ -1,28 +1,31 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, Text, TextInput, View } from "react-native";
-import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text, TextInput } from "../../components/Text";
+import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
+import { Icon, type IconName } from "../../components/Icon";
 import type { InboxType } from "@mogoj/shared";
 import { useInboxRows, useOutbox } from "../../lib/outboxContext";
 import type { InboxRow } from "../../lib/outbox";
-import { colors, motion, radius, space } from "../../lib/theme";
-import { Card, EmptyState, PressableCard, Screen, styles, useBottomInset } from "../../components/ui";
+import { colors, motion, radius, space, type } from "../../lib/theme";
+import { PanelRow, placeOf, SkeletonRows } from "../../components/list";
+import { Card, EmptyState, Screen, useBottomInset } from "../../components/ui";
+import { useRefresh } from "../../components/useRefresh";
 import { CaptureAssist, DetailsLine, useCaptureText } from "../../components/CaptureText";
 import { ProcessSheet } from "../../components/ProcessSheet";
 import { OfflineMarker } from "../../components/TabBar";
 
-const TYPE_ICON: Record<InboxType, keyof typeof Ionicons.glyphMap> = {
-  task: "checkbox-outline",
-  idea: "bulb-outline",
-  note: "document-text-outline",
-  project: "folder-outline",
+const TYPE_ICON: Record<InboxType, IconName> = {
+  task: "circle-check",
+  idea: "lightbulb",
+  note: "file-text",
+  project: "folder-kanban",
 };
 
 export default function Inbox() {
   const outbox = useOutbox();
   const bottom = useBottomInset();
   const capture = useCaptureText();
-  const [refreshing, setRefreshing] = useState(false);
+  const refreshControl = useRefresh();
   const [processing, setProcessing] = useState<InboxRow | null>(null);
 
   const { query: inbox, rows } = useInboxRows();
@@ -33,13 +36,6 @@ export default function Inbox() {
     if (!item) return;
     outbox.capture(item, true);
     capture.reset();
-  }
-
-  async function refresh() {
-    setRefreshing(true);
-    await outbox.flush();
-    await inbox.refetch();
-    setRefreshing(false);
   }
 
   function onRowPress(row: InboxRow) {
@@ -53,7 +49,7 @@ export default function Inbox() {
   }
 
   return (
-    <Screen title="Inbox" right={<OfflineMarker />}>
+    <Screen title="Inbox" subtitle={rows.length ? `${rows.length} to sort` : undefined} menu right={<OfflineMarker />}>
       <Card style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: 6, paddingLeft: space.md, borderRadius: radius.lg }}>
         <TextInput
           style={{ flex: 1, color: colors.foreground, fontSize: 16, minHeight: 44 }}
@@ -77,12 +73,11 @@ export default function Inbox() {
             borderRadius: radius.pill,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: canAdd ? colors.brand : "rgba(255,255,255,0.06)",
-            boxShadow: canAdd ? "0 0 22px -6px rgba(124,156,255,0.7)" : undefined,
+            backgroundColor: canAdd ? colors.primary : "rgba(255,255,255,0.06)",
             transform: [{ scale: pressed ? 0.94 : 1 }],
           })}
         >
-          <Ionicons name="arrow-up" size={22} color={canAdd ? colors.background : colors.muted} />
+          <Icon name="arrow-up" size={22} color={canAdd ? colors.background : colors.muted} />
         </Pressable>
       </Card>
       {capture.text ? (
@@ -93,51 +88,43 @@ export default function Inbox() {
 
       <Animated.FlatList
         style={{ marginTop: space.lg, marginHorizontal: -space.lg }}
-        contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: bottom, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: bottom, flexGrow: 1 }}
         data={rows}
         keyExtractor={(r) => r.key}
         itemLayoutAnimation={LinearTransition.duration(motion.base).easing(motion.ease)}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor="#1a1d24" />}
+        refreshControl={refreshControl}
         ListEmptyComponent={
           inbox.isPending ? (
-            <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />
+            <SkeletonRows count={5} />
           ) : inbox.isError ? (
-            <EmptyState title="Couldn't load your inbox" hint="Pull down to try again." />
+            <EmptyState icon="cloud-off" title="Couldn't load your inbox" hint="Check your connection, then pull down to try again." />
           ) : (
-            <EmptyState title="Inbox zero" hint="Tap + to capture anything. It syncs when you're online." />
+            <EmptyState icon="check-check" title="Inbox zero" hint="Capture anything with the + below, online or not. Sort it into a task, project or resource later." />
           )
         }
         renderItem={({ item: row, index }) => (
-          <Animated.View
-            entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(Math.min(index, 8) * 30)}
-            exiting={FadeOut.duration(motion.fast)}
-          >
-            <PressableCard onPress={() => onRowPress(row)} style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-              <View style={rowStyles.icon}>
-                <Ionicons name={TYPE_ICON[row.type]} size={18} color={colors.muted} />
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.text} numberOfLines={2}>
-                  {row.title}
-                </Text>
-                <DetailsLine details={row.details} areas={capture.areas} projects={capture.projects} />
-                {row.sync === "pending" ? (
-                  <View style={rowStyles.meta}>
-                    <Ionicons name="cloud-upload-outline" size={13} color={colors.muted} />
-                    <Text style={styles.muted}>Waiting to sync</Text>
-                  </View>
-                ) : row.sync === "failed" ? (
-                  <View style={rowStyles.meta}>
-                    <Ionicons name="alert-circle-outline" size={13} color={colors.destructive} />
-                    <Text style={[styles.error, { flex: 1 }]} numberOfLines={2}>
-                      {`${row.error ?? "Couldn't sync"}. Tap for options`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="rgba(139,143,153,0.6)" />
-            </PressableCard>
+          <Animated.View exiting={FadeOut.duration(motion.fast)}>
+            <PanelRow place={placeOf(index, rows.length)}>
+              <Pressable accessibilityRole="button" accessibilityHint="Sort it" onPress={() => onRowPress(row)} style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}>
+                <Icon name={TYPE_ICON[row.type]} size={19} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={[type.body, { color: colors.foreground, fontWeight: "500" }]} numberOfLines={3}>
+                    {row.title}
+                  </Text>
+                  <DetailsLine details={row.details} areas={capture.areas} projects={capture.projects} />
+                  {row.sync === "synced" ? null : (
+                    <View style={s.meta}>
+                      <Icon name={row.sync === "failed" ? "circle-alert" : "cloud-upload"} size={13} color={row.sync === "failed" ? colors.error : colors.muted} />
+                      <Text style={[type.meta, { flex: 1, color: row.sync === "failed" ? colors.error : colors.muted }]} numberOfLines={2}>
+                        {row.sync === "failed" ? `${row.error ?? "Couldn't sync"}. Tap for options` : "Waiting to sync"}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <Icon name="chevron-right" size={16} />
+              </Pressable>
+            </PanelRow>
           </Animated.View>
         )}
       />
@@ -146,16 +133,7 @@ export default function Inbox() {
   );
 }
 
-const rowStyles = {
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.3)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
-  },
+const s = StyleSheet.create({
+  row: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   meta: { flexDirection: "row", alignItems: "center", gap: 4 },
-} as const;
+});

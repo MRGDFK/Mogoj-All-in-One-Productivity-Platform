@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
+import { Text, TextInput } from "../../components/Text";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../../components/Icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Area, Project, Resource } from "@mogoj/shared";
 import { useSession } from "../../lib/session";
 import { withOfflineCache } from "../../lib/cache";
 import { docParagraphs } from "../../lib/para";
 import { buildResourcePatch, resourceDraft, type ResourceDraft } from "../../lib/resourceEdit";
-import { colors, radius, space } from "../../lib/theme";
-import { Button, Chip, EmptyState, PressableCard, Screen, styles } from "../../components/ui";
+import { colors, radius, space, TOUCH } from "../../lib/theme";
+import { Button, Chip, EmptyState, IconButton, Screen, styles } from "../../components/ui";
+import { OptionRow, placeOf, SectionHeader, SkeletonRows } from "../../components/list";
 import { EntityIcon } from "../../components/EntityIcon";
 
 const UPDATED_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
@@ -35,9 +37,8 @@ function HeaderAction({ label, onPress, strong, disabled }: { label: string; onP
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      hitSlop={6}
       style={({ pressed }) => ({
-        minHeight: 40,
+        minHeight: TOUCH,
         paddingHorizontal: space.lg,
         borderRadius: radius.pill,
         alignItems: "center",
@@ -135,12 +136,12 @@ export default function ResourceScreen() {
       right={
         resource ? (
           draft ? (
-            <View style={{ flexDirection: "row", gap: space.sm }}>
+            <View style={{ flexDirection: "row", gap: space.sm, marginRight: space.md }}>
               <HeaderAction label="Cancel" onPress={() => setDraft(null)} disabled={save.isPending} />
               <HeaderAction label={save.isPending ? "Saving…" : "Save"} onPress={submit} strong disabled={save.isPending} />
             </View>
           ) : (
-            <HeaderAction label="Edit" onPress={startEditing} />
+            <IconButton icon="pencil" label="Edit resource" onPress={startEditing} />
           )
         ) : undefined
       }
@@ -152,9 +153,9 @@ export default function ResourceScreen() {
         automaticallyAdjustKeyboardInsets
       >
         {resources.isPending ? (
-          <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />
+          <SkeletonRows count={3} />
         ) : !resource ? (
-          <EmptyState title="Resource not found" hint="It may have been deleted." />
+          <EmptyState icon="file-text" title="Resource not found" hint="It may have been deleted." />
         ) : draft ? (
           <EditForm
             draft={draft}
@@ -168,17 +169,7 @@ export default function ResourceScreen() {
         ) : (
           <>
             {resource.url ? (
-              <PressableCard
-                accessibilityRole="link"
-                accessibilityLabel={`Open ${resource.url}`}
-                onPress={() => void Linking.openURL(resource.url!)}
-                style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}
-              >
-                <Ionicons name="open-outline" size={18} color={colors.brand} />
-                <Text style={[styles.text, { flex: 1, color: colors.brand }]} numberOfLines={1}>
-                  {resource.url.replace(/^https?:\/\//, "")}
-                </Text>
-              </PressableCard>
+              <OptionRow icon="external-link" label={resource.url.replace(/^https?:\/\//, "")} place={placeOf(0, 1)} onPress={() => void Linking.openURL(resource.url!)} />
             ) : null}
 
             {hasChips ? (
@@ -218,10 +209,7 @@ export default function ResourceScreen() {
                 ))}
               </View>
             ) : (
-              <View style={{ alignItems: "center", gap: 4, paddingVertical: space.xl * 1.5, borderRadius: radius.md, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border }}>
-                <Text style={[styles.text, { fontWeight: "600" }]}>Nothing written yet</Text>
-                <Text style={styles.muted}>Tap Edit to add notes, tags, a link or a project.</Text>
-              </View>
+              <EmptyState icon="pencil" title="Nothing written yet" hint="Tap the pencil to add notes, tags, a link or a project." />
             )}
           </>
         )}
@@ -234,8 +222,8 @@ const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x)
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <View style={{ gap: space.sm }}>
-      <Text style={styles.section}>{label}</Text>
+    <View>
+      <SectionHeader title={label} />
       {children}
     </View>
   );
@@ -267,8 +255,8 @@ function EditForm({
   }
 
   return (
-    <View style={{ gap: space.xl }}>
-      <Field label="TITLE">
+    <View style={{ gap: space.sm }}>
+      <Field label="Title">
         <TextInput
           value={draft.title}
           onChangeText={(title) => set({ title })}
@@ -279,7 +267,7 @@ function EditForm({
         />
       </Field>
 
-      <Field label="LINK">
+      <Field label="Link">
         <TextInput
           value={draft.url}
           onChangeText={(url) => set({ url })}
@@ -293,7 +281,7 @@ function EditForm({
         />
       </Field>
 
-      <Field label="AREAS">
+      <Field label="Areas">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           {areas.length ? (
             areas.map((a) => <Chip key={a.id} label={a.name} selected={draft.areaIds.includes(a.id)} onPress={() => set({ areaIds: toggle(draft.areaIds, a.id) })} />)
@@ -303,7 +291,7 @@ function EditForm({
         </View>
       </Field>
 
-      <Field label="PROJECTS">
+      <Field label="Projects">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           {projects.length ? (
             projects.map((p) => (
@@ -315,7 +303,7 @@ function EditForm({
         </View>
       </Field>
 
-      <Field label="TAGS">
+      <Field label="Tags">
         {draft.tags.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
             {draft.tags.map((t) => (
@@ -324,7 +312,7 @@ function EditForm({
                 label={`#${t.name}`}
                 selected
                 onPress={() => set({ tags: draft.tags.filter((x) => x.name !== t.name) })}
-                icon={<Ionicons name="close" size={14} color={colors.muted} />}
+                icon={<Icon name="x" size={14} color={colors.muted} />}
               />
             ))}
           </View>
@@ -344,7 +332,7 @@ function EditForm({
         />
       </Field>
 
-      <Field label="NOTES">
+      <Field label="Notes">
         {draft.text === null ? (
           <View style={{ borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, padding: space.lg }}>
             <Text style={styles.muted}>This note has formatting (lists, bold, headings). Edit its text on the web to keep it intact.</Text>

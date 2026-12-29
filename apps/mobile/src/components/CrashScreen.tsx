@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, View } from "react-native";
+import { Text } from "./Text";
 import type { ErrorBoundaryProps } from "expo-router";
 import { problemEmailUrl, reportCrash } from "../lib/errorReporting";
 import { space } from "../lib/theme";

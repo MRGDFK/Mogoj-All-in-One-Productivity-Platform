@@ -6,7 +6,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "./Icon";
 
 /** A bell that swings once when it appears: the mark of a reminder that has rung. Still under reduced motion. */
 export function RingingBell({ size, color }: { size: number; color: string }) {
@@ -19,7 +19,7 @@ export function RingingBell({ size, color }: { size: number; color: string }) {
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
   return (
     <Animated.View style={style}>
-      <Ionicons name="notifications" size={size} color={color} />
+      <Icon name="bell" size={size} color={color} />
     </Animated.View>
   );
 }

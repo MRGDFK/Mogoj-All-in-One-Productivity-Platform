@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInput, type TextInputSelectionChangeEvent } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, View, type TextInput, type TextInputSelectionChangeEvent } from "react-native";
+import { Text } from "./Text";
+import { Icon } from "./Icon";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -218,7 +219,7 @@ export function CaptureAssist({ capture }: { capture: CaptureText }) {
     <View style={s.pills}>
       {summary ? (
         <Pill
-          icon={<Ionicons name={date?.remindAt ? "notifications-outline" : "calendar-outline"} size={14} color={date?.remindAt ? colors.brand : colors.muted} />}
+          icon={<Icon name={date?.remindAt ? "bell" : "calendar"} size={14} color={date?.remindAt ? colors.brand : colors.muted} />}
           text={summary}
           onRemove={capture.removeDate}
         />
@@ -267,7 +268,7 @@ export function DetailsLine({ details, areas, projects }: { details: CapturedDet
     <View style={s.line}>
       {date ? (
         <View style={s.detail}>
-          {details.remindAt ? <Ionicons name="notifications-outline" size={12} color={colors.brand} /> : null}
+          {details.remindAt ? <Icon name="bell" size={12} color={colors.brand} /> : null}
           <Text style={s.hint}>{date}</Text>
         </View>
       ) : null}
@@ -306,7 +307,7 @@ function Pill({ icon, text, onRemove }: { icon: ReactNode; text: string; onRemov
           }}
           style={({ pressed }) => [s.remove, pressed && { opacity: 0.6 }]}
         >
-          <Ionicons name="close" size={15} color={colors.muted} />
+          <Icon name="x" size={15} color={colors.muted} />
         </Pressable>
       ) : null}
     </View>

@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Modal, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
-import { colors, motion, radius, space, surfaces } from "../lib/theme";
+import { colors, motion, radius, space, surfaces, type } from "../lib/theme";
+import { Text } from "./Text";
 
 const OFF = 900;
 
-/** Frosted bottom sheet: springs up, fades the page behind, and can be dragged down to close. */
-export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+/** Bottom sheet: springs up, fades the page behind, and can be dragged down to close. */
+export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const y = useSharedValue(OFF);
@@ -52,16 +52,17 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
       </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.anchor} pointerEvents="box-none">
+      {/* Edge-to-edge Android no longer resizes for the keyboard, so pad on both platforms */}
+      <KeyboardAvoidingView behavior="padding" style={styles.anchor} pointerEvents="box-none">
         <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }, sheetStyle]}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={["rgba(255,255,255,0.05)", "rgba(255,255,255,0)"]}
-            style={[StyleSheet.absoluteFill, { bottom: "70%" }]}
-          />
           <View {...drag.panHandlers} style={styles.grab} accessibilityLabel="Drag down to close">
             <View style={styles.handle} />
           </View>
+          {title ? (
+            <Text style={[type.heading, styles.title]} accessibilityRole="header" numberOfLines={3}>
+              {title}
+            </Text>
+          ) : null}
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
@@ -80,7 +81,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     gap: space.sm,
     overflow: "hidden",
+    maxHeight: "92%",
   },
   grab: { alignItems: "center", paddingTop: space.sm, paddingBottom: space.md, marginHorizontal: -space.lg },
+  title: { color: colors.foreground, marginBottom: space.xs },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border },
 });

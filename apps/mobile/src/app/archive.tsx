@@ -1,13 +1,14 @@
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Alert, ScrollView, View } from "react-native";
+import { Text } from "../components/Text";
 import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Area, Project } from "@mogoj/shared";
 import FolderKanban from "lucide-react-native/icons/folder-kanban";
 import { useSession } from "../lib/session";
 import { withOfflineCache } from "../lib/cache";
-import { colors, radius, space } from "../lib/theme";
-import { Card, EmptyState, Screen, styles } from "../components/ui";
+import { colors, space, type } from "../lib/theme";
+import { PanelRow, placeOf, SectionHeader, SkeletonRows, TextButton } from "../components/list";
+import { EmptyState, Screen } from "../components/ui";
 import { EntityIcon } from "../components/EntityIcon";
 
 /** Archive: areas and projects you've put away; Restore brings one back to active (needs a connection). */
@@ -42,11 +43,11 @@ export default function Archive() {
     <Screen title="Archive" subtitle="Restore brings an item back to active." onBack>
       <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg }}>
         {archive.isPending ? (
-          <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />
+          <SkeletonRows count={4} />
         ) : archive.isError ? (
           <EmptyState title="Couldn't load the archive" hint="Check your connection." />
         ) : empty ? (
-          <EmptyState title="Nothing archived" hint="Areas and projects you archive show up here." />
+          <EmptyState icon="archive" title="Nothing archived" hint="Finished or paused projects and areas wait here, and can come back any time." />
         ) : (
           <>
             <Group
@@ -84,38 +85,20 @@ function Group({
 }) {
   if (items.length === 0) return null;
   return (
-    <View style={{ gap: space.sm }}>
-      <Text style={styles.section} accessibilityRole="header">
-        {title} · {items.length}
-      </Text>
-      {items.map((i) => (
-        <Card key={i.id} style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
-          <EntityIcon icon={i.icon} color={i.color} size={18} background fallback={project ? FolderKanban : undefined} />
-          <Text style={[styles.text, { flex: 1 }]} numberOfLines={1}>
-            {i.name}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Restore ${i.name}`}
-            disabled={busyId === i.id}
-            onPress={() => onRestore(i.id)}
-            style={({ pressed }) => ({
-              minHeight: 40,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: space.md,
-              borderRadius: radius.pill,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: pressed ? colors.cardPressed : "rgba(255,255,255,0.04)",
-              opacity: busyId === i.id ? 0.5 : 1,
-            })}
-          >
-            {busyId === i.id ? <ActivityIndicator size="small" color={colors.brand} /> : <Ionicons name="arrow-undo" size={15} color={colors.foreground} />}
-            <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "600" }}>Restore</Text>
-          </Pressable>
-        </Card>
+    <View>
+      <SectionHeader title={title} count={items.length} />
+      {items.map((i, n) => (
+        <PanelRow key={i.id} place={placeOf(n, items.length)}>
+          <View style={{ minHeight: 60, flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.lg, paddingRight: space.lg }}>
+            <EntityIcon icon={i.icon} color={i.color} size={17} background fallback={project ? FolderKanban : undefined} />
+            <Text style={[type.label, { flex: 1, color: colors.foreground }]} numberOfLines={2}>
+              {i.name}
+            </Text>
+            <View style={{ opacity: busyId === i.id ? 0.4 : 1 }}>
+              <TextButton icon="archive-restore" label="Restore" onPress={() => busyId !== i.id && onRestore(i.id)} />
+            </View>
+          </View>
+        </PanelRow>
       ))}
     </View>
   );

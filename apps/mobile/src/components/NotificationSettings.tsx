@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Alert, Linking, Platform, Pressable, Switch, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, Switch, View } from "react-native";
+import { Text } from "./Text";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { readNotificationPrefs, withNotificationPrefs, type NotificationPrefs } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { notificationsAvailable, requestNotificationPermission, sendTestNotification } from "../lib/notifications";
 import { colors, radius, space } from "../lib/theme";
+import { SectionHeader, TextButton } from "./list";
 import { Card, styles } from "./ui";
 
 const toDate = (hhmm: string) => {
@@ -46,35 +48,39 @@ export function NotificationSettings() {
 
   if (!notificationsAvailable()) {
     return (
-      <Card style={{ gap: space.xs }}>
-        <Text style={styles.section}>Notifications</Text>
-        <Text style={styles.muted}>Reminders need the latest app build. Install the new version to turn them on.</Text>
-      </Card>
+      <>
+        <SectionHeader title="Notifications" />
+        <Card>
+          <Text style={styles.muted}>Reminders need the latest app build. Install the new version to turn them on.</Text>
+        </Card>
+      </>
     );
   }
 
   return (
-    <Card style={{ gap: space.md }}>
-      <Text style={styles.section}>Notifications</Text>
-      <Row label="Reminders" hint="A morning summary and a nudge on each task's due day, even when the app is closed. Reminders you set on a task always show.">
-        <Switch value={prefs.enabled} onValueChange={toggle} disabled={saving} trackColor={{ true: colors.brand }} accessibilityLabel="Reminders" />
-      </Row>
-      {prefs.enabled ? (
-        <>
-          <Row label="Morning summary" hint="What's due today and what's overdue.">
-            <TimeButton value={prefs.digestTime} disabled={!prefs.digest} label="Morning summary time" onChange={(digestTime) => save({ ...prefs, digestTime })} />
-            <Switch value={prefs.digest} onValueChange={(digest) => save({ ...prefs, digest })} trackColor={{ true: colors.brand }} accessibilityLabel="Morning summary" />
-          </Row>
-          <Row label="Due-day reminders" hint="One per task, on the day it's due.">
-            <TimeButton value={prefs.reminderTime} disabled={!prefs.dueReminders} label="Due-day reminder time" onChange={(reminderTime) => save({ ...prefs, reminderTime })} />
-            <Switch value={prefs.dueReminders} onValueChange={(dueReminders) => save({ ...prefs, dueReminders })} trackColor={{ true: colors.brand }} accessibilityLabel="Due-day reminders" />
-          </Row>
-          <Pressable accessibilityRole="button" onPress={() => void sendTestNotification()} hitSlop={6} style={{ alignSelf: "flex-start", minHeight: 40, justifyContent: "center" }}>
-            <Text style={{ color: colors.brand, fontSize: 15, fontWeight: "600" }}>Send a test reminder</Text>
-          </Pressable>
-        </>
-      ) : null}
-    </Card>
+    <>
+      <SectionHeader title="Notifications" />
+      <Card style={{ gap: space.lg }}>
+        <Row label="Reminders" hint="A morning summary and a nudge on each task's due day, even when the app is closed. Reminders you set on a task always show.">
+          <Switch value={prefs.enabled} onValueChange={toggle} disabled={saving} trackColor={{ true: colors.brand }} accessibilityLabel="Reminders" />
+        </Row>
+        {prefs.enabled ? (
+          <>
+            <Row label="Morning summary" hint="What's due today and what's overdue.">
+              <TimeButton value={prefs.digestTime} disabled={!prefs.digest} label="Morning summary time" onChange={(digestTime) => save({ ...prefs, digestTime })} />
+              <Switch value={prefs.digest} onValueChange={(digest) => save({ ...prefs, digest })} trackColor={{ true: colors.brand }} accessibilityLabel="Morning summary" />
+            </Row>
+            <Row label="Due-day reminders" hint="One per task, on the day it's due.">
+              <TimeButton value={prefs.reminderTime} disabled={!prefs.dueReminders} label="Due-day reminder time" onChange={(reminderTime) => save({ ...prefs, reminderTime })} />
+              <Switch value={prefs.dueReminders} onValueChange={(dueReminders) => save({ ...prefs, dueReminders })} trackColor={{ true: colors.brand }} accessibilityLabel="Due-day reminders" />
+            </Row>
+            <View style={{ alignItems: "flex-start", marginVertical: -space.sm }}>
+              <TextButton start label="Send a test reminder" onPress={() => void sendTestNotification()} />
+            </View>
+          </>
+        ) : null}
+      </Card>
+    </>
   );
 }
 
@@ -106,7 +112,7 @@ function TimeButton({ value, disabled, label, onChange }: { value: string; disab
       }
       style={({ pressed }) => ({
         ...styles.input,
-        minHeight: 40,
+        minHeight: 44,
         justifyContent: "center",
         borderRadius: radius.sm,
         opacity: disabled ? 0.4 : 1,

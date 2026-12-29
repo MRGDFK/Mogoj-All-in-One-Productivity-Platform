@@ -82,7 +82,7 @@ export default function Capture() {
         />
       </Animated.View>
       <CreateSheet
-        entity={creating}
+        kind={creating}
         onClose={() => {
           setCreating(null);
           setTimeout(leave, motion.slow);

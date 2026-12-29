@@ -35,21 +35,19 @@ export interface SearchRow {
   key: string;
   kind: "task" | "project" | "area" | "resource";
   title: string;
-  /** Screen it opens; tasks open the task sheet instead */
-  href?: string;
+  href: string;
   note?: string;
-  task?: Task;
 }
 
 /** GET /search results as one list: tasks, projects, areas, resources. Archived items open the Archive. */
 export function searchRows(r: SearchResults): SearchRow[] {
   return [
-    ...r.tasks.map((t) => ({ key: `t:${t.id}`, kind: "task" as const, title: t.title, task: t, note: t.status === "done" ? "Done" : undefined })),
+    ...r.tasks.map((t) => ({ key: `t:${t.id}`, kind: "task" as const, title: t.title, href: `/tasks/${t.parentTaskId ?? t.id}`, note: t.status === "done" ? "Done" : undefined })),
     ...r.projects.map((p) => ({
       key: `p:${p.id}`,
       kind: "project" as const,
       title: p.name,
-      href: p.status === "archived" ? "/archive" : "/projects",
+      href: p.status === "archived" ? "/archive" : `/projects/${p.id}`,
       note: p.status === "archived" ? "Archived" : undefined,
     })),
     ...r.areas.map((a) => ({

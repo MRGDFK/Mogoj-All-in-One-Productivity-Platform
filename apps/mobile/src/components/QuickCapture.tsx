@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from "react-native";
+import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Text, TextInput } from "./Text";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "./Icon";
 import * as Haptics from "expo-haptics";
 import type { InboxType } from "@mogoj/shared";
 import { useOutbox } from "../lib/outboxContext";
@@ -18,19 +19,18 @@ import { captureMenu, PastTime, priorityLabel, useCaptureText } from "./CaptureT
 import { DateSheet } from "./DateSheet";
 import { EntityIcon } from "./EntityIcon";
 
-type IconName = keyof typeof Ionicons.glyphMap;
 
 const TYPES: { value: InboxType; label: string; icon: IconName }[] = [
-  { value: "task", label: "Task", icon: "checkbox-outline" },
-  { value: "idea", label: "Idea", icon: "bulb-outline" },
-  { value: "note", label: "Note", icon: "document-text-outline" },
-  { value: "project", label: "Project", icon: "folder-outline" },
+  { value: "task", label: "Task", icon: "circle-check" },
+  { value: "idea", label: "Idea", icon: "lightbulb" },
+  { value: "note", label: "Note", icon: "file-text" },
+  { value: "project", label: "Project", icon: "folder-kanban" },
 ];
 
 const CREATE_ACTIONS: { entity: Entity; label: string; icon: IconName }[] = [
-  { entity: "task", label: "Add task", icon: "checkbox-outline" },
-  { entity: "project", label: "Add project", icon: "folder-outline" },
-  { entity: "resource", label: "Add resource", icon: "document-text-outline" },
+  { entity: "task", label: "Add task", icon: "circle-check" },
+  { entity: "project", label: "Add project", icon: "folder-kanban" },
+  { entity: "resource", label: "Add resource", icon: "file-text" },
 ];
 
 /** "Save as" picker: the highlight slides between options (the web's layoutId pill). */
@@ -64,7 +64,7 @@ function TypePicker({ value, onChange }: { value: InboxType; onChange: (t: Inbox
             }}
             style={styles.pickerOption}
           >
-            <Ionicons name={t.icon} size={16} color={on ? colors.foreground : colors.muted} />
+            <Icon name={t.icon} size={16} color={on ? colors.foreground : colors.muted} />
             <Text style={[styles.pickerText, on && { color: colors.foreground }]}>{t.label}</Text>
           </Pressable>
         );
@@ -102,7 +102,7 @@ function Tool({
       }}
       style={({ pressed }) => [styles.tool, (pressed || open) && { backgroundColor: colors.cardPressed }]}
     >
-      {typeof icon === "string" ? <Ionicons name={icon as IconName} size={22} color={color ?? colors.muted} /> : icon}
+      {typeof icon === "string" ? <Icon name={icon as IconName} size={22} color={color ?? colors.muted} /> : icon}
       {children}
     </Pressable>
   );
@@ -212,7 +212,7 @@ export function CaptureComposer({
             }}
           />
           {onCreate ? CREATE_ACTIONS.map((a) => <MoreRow key={a.entity} icon={a.icon} label={a.label} onPress={() => onCreate(a.entity)} />) : null}
-          <MoreRow icon="file-tray-outline" label="Open Inbox" onPress={onOpenInbox} />
+          <MoreRow icon="inbox" label="Open Inbox" onPress={onOpenInbox} />
         </View>
       ) : (
         <TextInput
@@ -234,7 +234,7 @@ export function CaptureComposer({
         <View style={{ flex: 1 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={styles.tools}>
             <Tool
-              icon={date?.remindAt ? "alarm-outline" : "calendar-outline"}
+              icon={date?.remindAt ? "alarm-clock" : "calendar"}
               name="Date"
               value={capture.dateLabel}
               color={date ? colors.brand : undefined}
@@ -259,11 +259,11 @@ export function CaptureComposer({
                 }}
                 style={({ pressed }) => [styles.removeDate, pressed && { opacity: 0.5 }]}
               >
-                <Ionicons name="close" size={16} color={colors.muted} />
+                <Icon name="x" size={16} color={colors.muted} />
               </Pressable>
             ) : null}
             <Tool
-              icon={read.priority ? "flag" : "flag-outline"}
+              icon={read.priority ? "flag" : "flag"}
               name="Priority"
               value={read.priority && priorityLabel(read.priority)}
               color={read.priority ? colors.prio[read.priority] : undefined}
@@ -271,7 +271,7 @@ export function CaptureComposer({
               onPress={() => openMenu("!")}
             />
             <Tool
-              icon={project ? <EntityIcon icon={project.icon} color={project.color} size={20} /> : "folder-outline"}
+              icon={project ? <EntityIcon icon={project.icon} color={project.color} size={20} /> : "folder-kanban"}
               name="Project"
               value={project?.name}
               open={capture.trigger?.char === "@"}
@@ -280,7 +280,7 @@ export function CaptureComposer({
             {/* With a project the area comes from it */}
             {project ? null : (
               <Tool
-                icon={area ? <EntityIcon icon={area.icon} color={area.color} size={20} /> : "compass-outline"}
+                icon={area ? <EntityIcon icon={area.icon} color={area.color} size={20} /> : "compass"}
                 name="Area"
                 value={area?.name}
                 open={capture.trigger?.char === "#"}
@@ -288,7 +288,7 @@ export function CaptureComposer({
               />
             )}
             <Tool
-              icon={type === "task" ? "ellipsis-horizontal" : typeOption.icon}
+              icon={type === "task" ? "ellipsis" : typeOption.icon}
               name="More"
               value={type === "task" ? null : `Save as ${typeOption.label.toLowerCase()}`}
               color={type === "task" ? undefined : colors.brand}
@@ -301,7 +301,7 @@ export function CaptureComposer({
             />
             {dictation.supported ? (
               <Tool
-                icon={dictation.listening ? "mic" : "mic-outline"}
+                icon={dictation.listening ? "mic" : "mic"}
                 name={dictation.listening ? "Stop dictation" : "Dictate"}
                 color={dictation.listening ? colors.brand : undefined}
                 open={dictation.listening}
@@ -329,7 +329,7 @@ export function CaptureComposer({
           onPress={save}
           style={({ pressed }) => [styles.send, !canSave && styles.sendOff, pressed && { transform: [{ scale: 0.94 }] }]}
         >
-          <Ionicons name="arrow-up" size={22} color={canSave ? colors.background : colors.muted} />
+          <Icon name="arrow-up" size={22} color={canSave ? colors.background : colors.muted} />
         </Pressable>
       </View>
 
@@ -364,7 +364,7 @@ function MoreRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
       }}
       style={({ pressed }) => [styles.moreRow, pressed && { backgroundColor: colors.cardPressed }]}
     >
-      <Ionicons name={icon} size={18} color={colors.muted} />
+      <Icon name={icon} size={18} color={colors.muted} />
       <Text style={styles.moreText}>{label}</Text>
     </Pressable>
   );

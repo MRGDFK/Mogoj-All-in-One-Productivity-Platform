@@ -1,49 +1,37 @@
 import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
+import { Icon, type IconName } from "./Icon";
 import * as Haptics from "expo-haptics";
 import { reminderState } from "@mogoj/shared";
-import { useSession } from "../lib/session";
-import { useOutbox } from "../lib/outboxContext";
-import { withOfflineCache } from "../lib/cache";
-import { applyTaskEdits, type TaskPatch, type TaskRow } from "../lib/outbox";
+import type { TaskRow } from "../lib/outbox";
+import { useTasks } from "../lib/useData";
 import { rangLabel } from "../lib/deadline";
 import { useNow } from "../lib/useNow";
 import { colors, radius, space } from "../lib/theme";
 import { styles } from "./ui";
+import { useActions } from "./Actions";
 import { RingingBell } from "./RingingBell";
-import type { ListedTask } from "./TaskItem";
 
 /**
- * Home's "Reminders": open tasks whose own reminder has rung, kept here until done, snoozed or dismissed.
- * Reads the same ["tasks"] query the reminder scheduler uses. Renders nothing when none have rung.
+ * HQ's "Reminders": open tasks whose own reminder has rung, kept here until done, snoozed or dismissed.
+ * Renders nothing when none have rung.
  */
-export function RangReminders({ onOpen }: { onOpen: (row: TaskRow, server: ListedTask) => void }) {
-  const { api, status } = useSession();
-  const outbox = useOutbox();
+export function RangReminders() {
+  const actions = useActions();
   const now = useNow();
-  const tasks = useQuery({
-    queryKey: ["tasks"],
-    enabled: status === "signedIn",
-    queryFn: () =>
-      withOfflineCache("mogoj.tasks", () => api.request<ListedTask[]>("GET", "/tasks")),
-  });
+  const { rows: all } = useTasks();
   const rows = useMemo(
-    () =>
-      applyTaskEdits(tasks.data ?? [], outbox.queue)
-        .filter((r) => reminderState(r.task, now) === "rang")
-        .sort((a, b) => Date.parse(a.task.remindAt!) - Date.parse(b.task.remindAt!)),
-    [tasks.data, outbox.queue, now],
+    () => all.filter((r) => reminderState(r.task, now) === "rang").sort((a, b) => Date.parse(a.task.remindAt!) - Date.parse(b.task.remindAt!)),
+    [all, now],
   );
   if (!rows.length) return null;
 
-  const server = (id: string) => tasks.data?.find((t) => t.id === id);
-  const act = (row: TaskRow, patch: TaskPatch) => {
-    const base = server(row.task.id);
-    if (!base) return;
+  const remind = (row: TaskRow, remindAt: string | null, message: string) => {
+    const was = row.task.remindAt;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    outbox.editTask(base, patch);
+    actions.edit(row, { remindAt });
+    actions.say(message, () => actions.edit(row, { remindAt: was }));
   };
 
   return (
@@ -62,10 +50,7 @@ export function RangReminders({ onOpen }: { onOpen: (row: TaskRow, server: Liste
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${row.task.title}, ${rangLabel(row.task.remindAt, now)?.toLowerCase()}. Open`}
-            onPress={() => {
-              const base = server(row.task.id);
-              if (base) onOpen(row, base);
-            }}
+            onPress={() => actions.open(row)}
           >
             <Text style={[styles.text, { fontWeight: "600" }]} numberOfLines={2}>
               {row.task.title}
@@ -81,17 +66,17 @@ export function RangReminders({ onOpen }: { onOpen: (row: TaskRow, server: Liste
           </Pressable>
           <View style={s.actions}>
             <Action
-              icon="checkmark"
+              icon="check"
               label="Done"
               color={colors.prio.low}
-              onPress={() => act(row, { status: "done" })}
+              onPress={() => actions.toggle(row)}
             />
             <Action
-              icon="time-outline"
+              icon="clock"
               label="Snooze 1h"
-              onPress={() => act(row, { remindAt: new Date(Date.now() + 3_600_000).toISOString() })}
+              onPress={() => remind(row, new Date(Date.now() + 3_600_000).toISOString(), "Snoozed for an hour")}
             />
-            <Action icon="close" label="Dismiss" onPress={() => act(row, { remindAt: null })} />
+            <Action icon="x" label="Dismiss" onPress={() => remind(row, null, "Reminder dismissed")} />
           </View>
         </View>
       ))}
@@ -105,7 +90,7 @@ function Action({
   onPress,
   color,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   label: string;
   onPress: () => void;
   color?: string;
@@ -117,7 +102,7 @@ function Action({
       onPress={onPress}
       style={({ pressed }) => [s.action, pressed && { backgroundColor: colors.cardPressed }]}
     >
-      <Ionicons name={icon} size={16} color={color ?? colors.muted} />
+      <Icon name={icon} size={16} color={color ?? colors.muted} />
       <Text style={s.actionText}>{label}</Text>
     </Pressable>
   );
@@ -127,11 +112,11 @@ const s = StyleSheet.create({
   card: {
     padding: space.lg,
     gap: space.sm,
-    borderRadius: radius.lg,
+    marginTop: space.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: "rgba(124,156,255,0.35)",
     backgroundColor: "rgba(124,156,255,0.06)",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
   },
   header: { flexDirection: "row", alignItems: "center", gap: space.sm },
   item: { gap: space.sm, paddingTop: space.sm },
@@ -142,7 +127,7 @@ const s = StyleSheet.create({
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   action: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -151,7 +136,6 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: "rgba(255,255,255,0.04)",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
   },
   actionText: { color: colors.foreground, fontSize: 14, fontWeight: "600" },
 });

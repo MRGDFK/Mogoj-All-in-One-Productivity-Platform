@@ -6,6 +6,7 @@ import { SessionProvider } from "../lib/session";
 import { OutboxProvider } from "../lib/outboxContext";
 import { colors } from "../lib/theme";
 import { SidePanelProvider } from "../components/SidePanel";
+import { ActionsProvider } from "../components/Actions";
 import { setupNotifications } from "../lib/notifications";
 import { CrashScreen } from "../components/CrashScreen";
 
@@ -18,7 +19,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 export default function RootLayout() {
-  // Tapping a reminder opens its screen (Tasks for a due-day reminder, HQ for the summary).
+  // Tapping a reminder opens its screen (the task itself for a due-day reminder, HQ for the rest).
   useEffect(() => setupNotifications((url) => router.push(url as Href)), []);
   return (
     <QueryClientProvider client={queryClient}>
@@ -26,16 +27,20 @@ export default function RootLayout() {
         <OutboxProvider>
           <SidePanelProvider>
             <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-                animation: "fade",
-              }}
-            >
-              {/* Draws its own backdrop and entrance over the screen it was opened from */}
-              <Stack.Screen name="capture" options={{ presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }} />
-            </Stack>
+            <ActionsProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                  animation: "slide_from_right",
+                }}
+              >
+                <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+                <Stack.Screen name="login" options={{ animation: "fade" }} />
+                {/* Draws its own backdrop and entrance over the screen it was opened from */}
+                <Stack.Screen name="capture" options={{ presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }} />
+              </Stack>
+            </ActionsProvider>
           </SidePanelProvider>
         </OutboxProvider>
       </SessionProvider>

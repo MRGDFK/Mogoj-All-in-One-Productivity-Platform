@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
+import { Icon, type IconName } from "./Icon";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
 import type { Area, ProcessInboxItemInput, Project } from "@mogoj/shared";
@@ -8,23 +9,26 @@ import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
 import { withOfflineCache } from "../lib/cache";
 import { buildProcessInput, type InboxRow } from "../lib/outbox";
-import { colors, space } from "../lib/theme";
+import { colors, space, type } from "../lib/theme";
+import { useActions } from "./Actions";
+import { TextButton } from "./list";
 import { DetailsLine } from "./CaptureText";
 import { Button, Chip, styles as ui } from "./ui";
 import { Sheet } from "./Sheet";
 
 type Target = ProcessInboxItemInput["target"];
 
-const TARGETS: { value: Target; label: string; action: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: "task", label: "Task", action: "Create task", icon: "checkbox-outline" },
-  { value: "project", label: "Project", action: "Create project", icon: "folder-outline" },
-  { value: "resource", label: "Resource", action: "Save as resource", icon: "document-text-outline" },
-  { value: "discard", label: "Discard", action: "Discard", icon: "trash-outline" },
+const TARGETS: { value: Target; label: string; action: string; icon: IconName }[] = [
+  { value: "task", label: "Task", action: "Create task", icon: "circle-check" },
+  { value: "project", label: "Project", action: "Create project", icon: "folder-kanban" },
+  { value: "resource", label: "Resource", action: "Save as resource", icon: "file-text" },
+  { value: "discard", label: "Discard", action: "Discard", icon: "trash-2" },
 ];
 
 export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: () => void }) {
   const { api } = useSession();
   const outbox = useOutbox();
+  const actions = useActions();
   // Keep showing the item while the sheet slides away.
   const [item, setItem] = useState(row);
   const [target, setTarget] = useState<Target>("task");
@@ -74,11 +78,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
   const needsPlace = target !== "discard";
 
   return (
-    <Sheet visible={!!row} onClose={onClose}>
-      <Text style={ui.section}>PROCESS</Text>
-      <Text style={s.title} numberOfLines={3}>
-        {item?.title}
-      </Text>
+    <Sheet visible={!!row} onClose={onClose} title={item?.title}>
       {item && target === "task" ? (
         <DetailsLine details={{ ...item.details, areaId: null, projectId: null }} areas={[]} projects={[]} />
       ) : null}
@@ -89,7 +89,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
             key={t.value}
             label={t.label}
             selected={target === t.value}
-            icon={<Ionicons name={t.icon} size={15} color={target === t.value ? colors.foreground : colors.muted} />}
+            icon={<Icon name={t.icon} size={15} color={target === t.value ? colors.foreground : colors.muted} />}
             onPress={() => {
               setTarget(t.value);
               setError(null);
@@ -101,7 +101,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
       {needsPlace ? (
         <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: space.md }}>
           <View style={{ gap: space.sm }}>
-            <Text style={ui.section}>{target === "project" ? "AREA" : "AREA (OPTIONAL)"}</Text>
+            <Text style={s.label}>{target === "project" ? "Area" : "Area (optional)"}</Text>
             {areas.data?.length ? (
               <View style={s.row}>
                 {areas.data.map((a) => (
@@ -118,15 +118,14 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
                 ))}
               </View>
             ) : (
-              <Text style={ui.muted}>
-                {areas.isPending ? "Loading areas…" : "No areas yet. Connect once to load them, or create one on the web."}
-              </Text>
+              <Text style={ui.muted}>{areas.isPending ? "Loading areas…" : "No areas yet. An area is an ongoing part of your life, like Work, Home or Health."}</Text>
             )}
+            {areas.isPending ? null : <TextButton start icon="plus" label="New area" onPress={() => actions.create("area")} />}
           </View>
 
           {target !== "project" && projectsInArea.length ? (
             <View style={{ gap: space.sm }}>
-              <Text style={ui.section}>PROJECT (OPTIONAL)</Text>
+              <Text style={s.label}>Project (optional)</Text>
               <View style={s.row}>
                 {projectsInArea.map((p) => (
                   <Chip
@@ -144,7 +143,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
           ) : null}
         </ScrollView>
       ) : (
-        <Text style={ui.muted}>The item is marked processed and leaves your inbox.</Text>
+        <Text style={ui.muted}>It leaves your inbox and isn&apos;t kept.</Text>
       )}
 
       {error ? <Text style={ui.error}>{error}</Text> : null}
@@ -161,6 +160,6 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
 }
 
 const s = StyleSheet.create({
-  title: { color: colors.foreground, fontSize: 20, fontWeight: "600", lineHeight: 26, marginBottom: space.xs },
+  label: { ...type.meta, color: colors.muted },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

@@ -1,22 +1,17 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Text, TextInput, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import type { SearchResults } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { searchRows, type SearchRow } from "../lib/para";
-import type { TaskRow } from "../lib/outbox";
 import { colors, radius, space } from "../lib/theme";
-import { EmptyState, PressableCard, Screen, styles } from "../components/ui";
-import { TaskSheet } from "../components/TaskSheet";
+import { Icon, type IconName } from "../components/Icon";
+import { OptionRow, placeOf, SkeletonRows } from "../components/list";
+import { TextInput } from "../components/Text";
+import { EmptyState, IconButton, Screen, styles } from "../components/ui";
 
-const ICON: Record<SearchRow["kind"], keyof typeof Ionicons.glyphMap> = {
-  task: "checkbox-outline",
-  project: "rocket-outline",
-  area: "folder-outline",
-  resource: "document-text-outline",
-};
+const ICON: Record<SearchRow["kind"], IconName> = { task: "circle-check", project: "folder-kanban", area: "compass", resource: "file-text" };
 const KIND = { task: "Task", project: "Project", area: "Area", resource: "Resource" } as const;
 
 /** Search tasks, projects, areas and resources by name (GET /search; needs a connection). */
@@ -25,7 +20,6 @@ export default function Search() {
   const router = useRouter();
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<TaskRow | null>(null);
 
   useEffect(() => {
     const id = setTimeout(() => setQ(text.trim()), 250);
@@ -42,8 +36,8 @@ export default function Search() {
 
   return (
     <Screen title="Search" onBack>
-      <View style={[styles.input, { flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.md, borderRadius: radius.md }]}>
-        <Ionicons name="search" size={18} color={colors.muted} />
+      <View style={[styles.input, { flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.md, paddingRight: 0, borderRadius: radius.md }]}>
+        <Icon name="search" size={18} />
         <TextInput
           value={text}
           onChangeText={setText}
@@ -54,7 +48,7 @@ export default function Search() {
           accessibilityLabel="Search"
           style={{ flex: 1, color: colors.foreground, fontSize: 16, minHeight: 48 }}
         />
-        {results.isFetching ? <ActivityIndicator size="small" color={colors.brand} /> : null}
+        {text ? <IconButton icon="x" label="Clear search" color={colors.muted} onPress={() => setText("")} /> : null}
       </View>
 
       <FlatList
@@ -62,36 +56,28 @@ export default function Search() {
         keyExtractor={(r) => r.key}
         keyboardShouldPersistTaps="handled"
         style={{ marginHorizontal: -space.lg }}
-        contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.xl, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, flexGrow: 1 }}
         ListEmptyComponent={
           !q ? (
-            <EmptyState title="Find anything" hint="Search by title across your tasks, projects, areas and resources." />
+            <EmptyState icon="search" title="Find anything" hint="Search by title across your tasks, projects, areas and resources." />
           ) : results.isError ? (
-            <EmptyState title="Search needs a connection" hint="Try again when you're back online." />
-          ) : results.isPending ? undefined : (
-            <EmptyState title={`Nothing matches "${q}"`} hint="Search looks at titles only." />
+            <EmptyState icon="cloud-off" title="Search needs a connection" hint="Try again when you're back online." />
+          ) : results.isPending ? (
+            <SkeletonRows count={4} />
+          ) : (
+            <EmptyState title={`Nothing matches “${q}”`} hint="Search looks at titles only." />
           )
         }
-        renderItem={({ item }) => (
-          <PressableCard
-            accessibilityRole="button"
-            accessibilityLabel={`${KIND[item.kind]}: ${item.title}`}
-            onPress={() => (item.task ? setOpen({ key: item.task.id, task: item.task, sync: "synced" }) : router.push(item.href as Href))}
-            style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}
-          >
-            <Ionicons name={ICON[item.kind]} size={20} color={colors.muted} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.text} numberOfLines={1}>
-                {item.title}
-              </Text>
-              <Text style={styles.muted}>{[KIND[item.kind], item.note].filter(Boolean).join(" · ")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-          </PressableCard>
+        renderItem={({ item, index }) => (
+          <OptionRow
+            icon={ICON[item.kind]}
+            label={item.title}
+            hint={[KIND[item.kind], item.note].filter(Boolean).join(" · ")}
+            place={placeOf(index, rows.length)}
+            onPress={() => router.push(item.href as Href)}
+          />
         )}
       />
-
-      <TaskSheet row={open} serverTask={open?.task} onClose={() => setOpen(null)} />
     </Screen>
   );
 }

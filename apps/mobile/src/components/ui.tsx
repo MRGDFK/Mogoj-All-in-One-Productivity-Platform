@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type PressableProps,
@@ -13,17 +12,19 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { LinearGradient } from "expo-linear-gradient";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { colors, motion, radius, space, surfaces } from "../lib/theme";
+import { colors, FONT, motion, radius, space, surfaces, TOUCH, type as scale } from "../lib/theme";
+import { Icon, type IconName } from "./Icon";
+import { usePanel } from "./SidePanel";
+import { Text } from "./Text";
 
 // Expo Go's dev-menu button sits top-right; installed builds don't have it, so titles get the full row
 const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-/** Glowing progress track (0..1); the fill eases to its value, from empty on first show. */
+/** Thin progress track (0..1); starts at its value and eases when that changes. */
 export function Progress({ value }: { value: number }) {
-  const w = useSharedValue(0);
+  const w = useSharedValue(value);
   useEffect(() => {
     w.value = withTiming(value, { duration: motion.slow * 2, easing: motion.ease });
   }, [value, w]);
@@ -40,28 +41,13 @@ export function useBottomInset() {
   return useSafeAreaInsets().bottom + 112;
 }
 
-/** Liquid-glass sheen: the faint light along the top of every glass surface. */
-function Sheen() {
-  return (
-    <LinearGradient
-      pointerEvents="none"
-      colors={["rgba(255,255,255,0.06)", "rgba(255,255,255,0)"]}
-      style={[StyleSheet.absoluteFill, { bottom: "45%" }]}
-    />
-  );
-}
-
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.card, style]}>
-      <Sheen />
-      {children}
-    </View>
+    <View style={[styles.card, style]}>{children}</View>
   );
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 /**
  * Glass card that answers touch the way the web's cursor spotlight answers hover: a soft blue glow
  * blooms where the finger lands, the surface brightens and settles back with a slight scale.
@@ -95,7 +81,6 @@ export function PressableCard({
       }}
       style={[styles.card, anim, style]}
     >
-      <Sheen />
       <Animated.View
         pointerEvents="none"
         style={[
@@ -127,6 +112,7 @@ export function Button({
 }) {
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -144,11 +130,7 @@ export function Button({
       ]}
     >
       {icon}
-      <Text
-        style={[styles.buttonText, tone === "brand" && styles.buttonTextBrand, tone === "danger" && { color: colors.destructive }]}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.buttonText, tone === "brand" && styles.buttonTextBrand, tone === "danger" && { color: colors.destructive }]}>{label}</Text>
     </AnimatedPressable>
   );
 }
@@ -188,12 +170,42 @@ export function Chip({
   );
 }
 
-/** Tab screen: graphite gradient backdrop, large title row (with an optional right slot), content below. */
+/** Round 48dp button holding one icon: header actions, close, more. */
+export function IconButton({ icon, label, onPress, color = colors.foreground }: { icon: IconName; label: string; onPress: () => void; color?: string }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.iconButton, pressed && { backgroundColor: colors.cardPressed }]}
+    >
+      <Icon name={icon} size={22} color={color} />
+    </Pressable>
+  );
+}
+
+/** Opens the side panel; sits where every main screen's header starts. */
+function MenuButton() {
+  const panel = usePanel();
+  return (
+    <IconButton
+      icon="menu"
+      label="Open menu"
+      onPress={() => {
+        void Haptics.selectionAsync();
+        panel.open();
+      }}
+    />
+  );
+}
+
+/** A screen: graphite backdrop, one app-bar row (menu or back, title, actions), content below. */
 export function Screen({
   title,
   subtitle,
   right,
   onBack,
+  menu,
   titleLines = 1,
   children,
 }: {
@@ -204,6 +216,8 @@ export function Screen({
   titleLines?: number;
   /** Pushed screens (Settings, Areas, Resources...): a back chevron before the title. */
   onBack?: boolean;
+  /** Main screens: the side-panel button before the title. */
+  menu?: boolean;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -211,26 +225,20 @@ export function Screen({
   return (
     <View style={styles.screen}>
       <LinearGradient colors={[colors.backgroundTop, colors.background]} locations={[0, 0.55]} style={StyleSheet.absoluteFill} />
-      <View style={{ flex: 1, paddingTop: insets.top + space.md, paddingHorizontal: space.lg }}>
-        {title ? (
+      <View style={{ flex: 1, paddingTop: insets.top + space.xs, paddingHorizontal: space.lg }}>
+        {title !== undefined ? (
           <View style={[styles.titleRow, IN_EXPO_GO && { paddingRight: 64 }]}>
             {onBack ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Back"
-                onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
-                hitSlop={8}
-                style={({ pressed }) => [styles.back, pressed && { backgroundColor: colors.cardPressed }]}
-              >
-                <Ionicons name="chevron-back" size={22} color={colors.foreground} />
-              </Pressable>
+              <IconButton icon="chevron-left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))} />
+            ) : menu ? (
+              <MenuButton />
             ) : null}
-            <View style={{ flexShrink: 1, flexGrow: 1, gap: 2 }}>
+            <View style={{ flexShrink: 1, flexGrow: 1 }}>
               <Text style={styles.title} accessibilityRole="header" numberOfLines={titleLines}>
                 {title}
               </Text>
               {subtitle ? (
-                <Text style={styles.muted} numberOfLines={1}>
+                <Text style={[scale.meta, { color: colors.muted }]} numberOfLines={1}>
                   {subtitle}
                 </Text>
               ) : null}
@@ -244,11 +252,13 @@ export function Screen({
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({ title, hint, icon, children }: { title: string; hint?: string; icon?: IconName; children?: ReactNode }) {
   return (
     <View style={styles.empty}>
+      {icon ? <Icon name={icon} size={28} /> : null}
       <Text style={styles.emptyTitle}>{title}</Text>
-      {hint ? <Text style={[styles.muted, { textAlign: "center" }]}>{hint}</Text> : null}
+      {hint ? <Text style={[styles.muted, { textAlign: "center", maxWidth: 300 }]}>{hint}</Text> : null}
+      {children ? <View style={{ marginTop: space.md }}>{children}</View> : null}
     </View>
   );
 }
@@ -259,21 +269,15 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: space.lg,
-    minHeight: 44,
-    gap: space.sm,
+    marginBottom: space.sm,
+    minHeight: 56,
+    marginHorizontal: -space.md,
+    gap: space.xs,
   },
-  back: {
-    width: 40,
-    height: 40,
-    marginLeft: -space.sm,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  iconButton: { width: TOUCH, height: TOUCH, borderRadius: TOUCH / 2, alignItems: "center", justifyContent: "center" },
   card: { ...surfaces.card, borderRadius: radius.md, padding: space.lg, overflow: "hidden" },
-  track: { height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.4)", overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3, backgroundColor: colors.brand, boxShadow: "0 0 10px rgba(124,156,255,0.6)" },
+  track: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.08)", overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 2, backgroundColor: colors.brand },
   disabled: { opacity: 0.45 },
   button: {
     minHeight: 50,
@@ -287,16 +291,16 @@ export const styles = StyleSheet.create({
     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
   },
   buttonBrand: {
-    backgroundColor: colors.brand,
-    borderColor: colors.brand,
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 24px rgba(0,0,0,0.4), 0 0 28px -6px rgba(124,156,255,0.6)",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    boxShadow: "none",
   },
   buttonDanger: { borderColor: "rgba(229,72,77,0.5)", backgroundColor: "rgba(229,72,77,0.08)" },
-  buttonText: { color: colors.foreground, fontSize: 16, fontWeight: "600" },
+  buttonText: { fontFamily: FONT, color: colors.foreground, fontSize: 16, fontWeight: "600" },
   buttonTextBrand: { color: colors.background },
   chip: {
-    minHeight: 40,
-    paddingHorizontal: space.md,
+    minHeight: 44,
+    paddingHorizontal: 11,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -311,9 +315,8 @@ export const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: "rgba(124,156,255,0.55)",
-    boxShadow: "0 0 18px -4px rgba(124,156,255,0.55)",
   },
-  chipText: { color: colors.muted, fontSize: 15, fontWeight: "500" },
+  chipText: { ...scale.label, fontSize: 14, color: colors.muted },
   chipTextOn: { color: colors.foreground },
   dot: { width: 8, height: 8, borderRadius: 4 },
   input: {
@@ -321,14 +324,15 @@ export const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: radius.sm,
     paddingHorizontal: space.md,
+    fontFamily: FONT,
     color: colors.foreground,
     fontSize: 16,
   },
-  title: { color: colors.foreground, fontSize: 30, fontWeight: "700", letterSpacing: -0.5 },
-  text: { color: colors.foreground, fontSize: 16, lineHeight: 22 },
-  muted: { color: colors.muted, fontSize: 14 },
-  error: { color: colors.destructive, fontSize: 14 },
-  section: { color: colors.muted, fontSize: 13, fontWeight: "600", letterSpacing: 0.2 },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 80 },
-  emptyTitle: { color: colors.foreground, fontSize: 18, fontWeight: "600" },
+  title: { ...scale.title, fontFamily: FONT, color: colors.foreground },
+  text: { ...scale.body, fontFamily: FONT, color: colors.foreground },
+  muted: { fontFamily: FONT, color: colors.muted, fontSize: 14, lineHeight: 20 },
+  error: { fontFamily: FONT, color: colors.error, fontSize: 14, lineHeight: 20 },
+  section: { ...scale.label, color: colors.foreground },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm, paddingVertical: 64 },
+  emptyTitle: { ...scale.heading, color: colors.foreground, textAlign: "center" },
 });

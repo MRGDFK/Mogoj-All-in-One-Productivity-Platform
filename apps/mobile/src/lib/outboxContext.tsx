@@ -4,17 +4,20 @@ import NetInfo from "@react-native-community/netinfo";
 import Storage from "expo-sqlite/kv-store";
 import * as Crypto from "expo-crypto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreateInboxItemInput, InboxItem, ProcessInboxItemInput, Task } from "@mogoj/shared";
+import type { CreateInboxItemInput, InboxItem, ProcessInboxItemInput, Project, Task } from "@mogoj/shared";
 import { useSession } from "./session";
 import { ApiRequestError } from "./apiClient";
 import { clearOfflineCache, withOfflineCache } from "./cache";
 import { LOCAL_OWNER_KEY, localDataAction } from "./localOwner";
 import { remindOfCapture } from "./notifications";
 import {
+  addTaskPatch,
   applyRebases,
   CREATE_PATH,
   discardOp,
   newCreateOp,
+  newDeleteOp,
+  newProjectPatchOp,
   type Entity,
   flushQueue,
   mergeInbox,
@@ -24,10 +27,13 @@ import {
   rebaseOp,
   type ItemRef,
   type Op,
+  type ProjectPatch,
   type TaskPatch,
 } from "./outbox";
 
 const OUTBOX_KEY = "mogoj.outbox";
+/** Lists the queue can change; refetched after it sends something. */
+const SYNCED_LISTS = ["inbox", "tasks", "projects", "dashboard", "areas", "resources", "archive"];
 
 interface Outbox {
   queue: Op[];
@@ -40,6 +46,9 @@ interface Outbox {
   create(entity: Entity, input: Record<string, unknown>): void;
   /** `task` is the server version (its updatedAt is the version the edit is based on). */
   editTask(task: Task, patch: TaskPatch): void;
+  editProject(project: Pick<Project, "id" | "name">, patch: ProjectPatch): void;
+  /** Deletes a task (with its subtasks) or a project (with its tasks and resources). Ask first: there is no undo. */
+  remove(entity: "task" | "project", target: { id: string; title: string }): void;
   /** Conflict → "keep mine": re-send the failed edit on top of the server's current version. */
   keepMine(id: string, serverUpdatedAt: string): void;
   retry(id: string): void;
@@ -74,10 +83,21 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const send = useCallback(
-    async (op: Op): Promise<string | void> => {
+    async (op: Op): Promise<string | { id: string; updatedAt: string } | void> => {
       if (op.kind === "capture") return (await api.request<InboxItem>("POST", "/inbox", op.input)).id;
       if (op.kind === "create") {
-        await api.request("POST", CREATE_PATH[op.entity], op.input);
+        const made = await api.request<{ id: string; updatedAt: string }>("POST", CREATE_PATH[op.entity], op.input);
+        return op.entity === "task" ? { id: made.id, updatedAt: made.updatedAt } : undefined;
+      }
+      if (op.kind === "projectPatch") {
+        await api.request("PATCH", `/projects/${op.projectId}`, op.patch);
+        return;
+      }
+      if (op.kind === "delete") {
+        await api.request("DELETE", `/${op.entity}s/${op.targetId}`).catch((err: unknown) => {
+          // Already gone, here or on the web: that's what was asked for
+          if (!(err instanceof ApiRequestError && err.status === 404)) throw err;
+        });
         return;
       }
       if (op.kind === "taskPatch") {
@@ -105,12 +125,7 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       // A conflicted edit also refetches, so "keep mine / use theirs" sees the latest server version.
       const conflicted = result.queue.some((o) => o.kind === "taskPatch" && o.failed);
       if (result.sent.length || conflicted) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["inbox"] }),
-          queryClient.invalidateQueries({ queryKey: ["tasks"] }),
-          queryClient.invalidateQueries({ queryKey: ["projects"] }),
-          queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-        ]);
+        await Promise.all(SYNCED_LISTS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
       }
       // Merge into the live queue: ops added or discarded during the flush are kept as they are.
       const inSnapshot = new Set(snapshot.map((o) => o.id));
@@ -220,6 +235,16 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
     },
     editTask(task, patch) {
       const op = newTaskPatchOp(task, patch, Crypto.randomUUID(), Date.now());
+      update((q) => addTaskPatch(q, op, flushing.current !== null));
+      void flush();
+    },
+    editProject(project, patch) {
+      const op = newProjectPatchOp(project, patch, Crypto.randomUUID(), Date.now());
+      update((q) => [...q, op]);
+      void flush();
+    },
+    remove(entity, target) {
+      const op = newDeleteOp(entity, target, Crypto.randomUUID(), Date.now());
       update((q) => [...q, op]);
       void flush();
     },

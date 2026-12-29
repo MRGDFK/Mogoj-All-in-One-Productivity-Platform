@@ -99,3 +99,14 @@ test("a failed create shows up in Needs attention as 'New task'", () => {
   const op = { ...newCreateOp("task", ok(buildCreate("task", { title: "Pay rent", areaId: AREA })), CID, NOW), failed: true, error: "Invalid areaId" };
   assert.deepEqual(attentionItems([op]).map((i) => [i.title, i.action, i.error]), [["Pay rent", "New task", "Invalid areaId"]]);
 });
+
+test("a project can carry its icon, colour and end date", () => {
+  assert.deepEqual(ok(buildCreate("project", { title: "Garden", areaId: AREA, icon: "Leaf", color: "#4ade80", dueDate: "2027-01-10T12:00:00.000Z" })), {
+    name: "Garden",
+    areaId: AREA,
+    priority: "medium",
+    icon: "Leaf",
+    color: "#4ade80",
+    endDate: "2027-01-10T12:00:00.000Z",
+  });
+});

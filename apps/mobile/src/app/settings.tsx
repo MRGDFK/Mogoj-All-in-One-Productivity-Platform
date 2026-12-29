@@ -1,17 +1,18 @@
-import { Alert, Image, Linking, ScrollView, Text, View } from "react-native";
+import { Alert, Image, Linking, ScrollView, StyleSheet, View } from "react-native";
+import Constants from "expo-constants";
+import { Text } from "../components/Text";
 import { useRouter, type Href } from "expo-router";
-import Animated, { FadeInDown } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon } from "../components/Icon";
 import { useQueryClient } from "@tanstack/react-query";
 import { CONTACT_EMAIL } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
 import { attentionItems, type AttentionItem } from "../lib/outbox";
-import { API_URL } from "../lib/config";
 import { problemEmailUrl } from "../lib/errorReporting";
 import { ApiRequestError } from "../lib/apiClient";
-import { colors, motion, space } from "../lib/theme";
-import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../components/ui";
+import { colors, space, type } from "../lib/theme";
+import { OptionRow, PanelRow, placeOf, SectionHeader } from "../components/list";
+import { Screen, styles } from "../components/ui";
 import { OfflineMarker } from "../components/TabBar";
 import { NotificationSettings } from "../components/NotificationSettings";
 
@@ -20,7 +21,6 @@ export default function Settings() {
   const outbox = useOutbox();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const bottom = useBottomInset();
   const unsynced = outbox.queue.length;
   const attention = attentionItems(outbox.queue);
   const waiting = unsynced - attention.length;
@@ -79,96 +79,70 @@ export default function Settings() {
 
   return (
     <Screen title="Settings" onBack right={<OfflineMarker />}>
-      <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: bottom }}>
-        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease)}>
-          <Card style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: colors.brandSoft,
-                borderWidth: 1,
-                borderColor: "rgba(124,156,255,0.4)",
-                boxShadow: "0 0 24px -6px rgba(124,156,255,0.6)",
-              }}
-            >
-              {user?.avatar ? (
-                <Image source={{ uri: user.avatar }} style={{ width: 46, height: 46, borderRadius: 23 }} accessibilityIgnoresInvertColors />
-              ) : (
-                <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{initial}</Text>
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.text, { fontWeight: "600" }]}>{user?.name ?? "Signed in"}</Text>
-              {user?.email ? <Text style={styles.muted}>{user.email}</Text> : null}
-            </View>
-          </Card>
-        </Animated.View>
+      <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl }}>
+        <View style={s.who}>
+          <View style={s.avatar}>
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={{ width: 48, height: 48, borderRadius: 24 }} accessibilityIgnoresInvertColors />
+            ) : (
+              <Text style={[type.heading, { color: colors.foreground }]}>{initial}</Text>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.heading, { color: colors.foreground }]}>{user?.name ?? "Signed in"}</Text>
+            {user?.email ? <Text style={styles.muted}>{user.email}</Text> : null}
+          </View>
+        </View>
 
         {/* undefined on a profile saved before this existed: only null means "not confirmed" */}
         {user?.emailVerifiedAt === null ? (
-          <PressableCard onPress={() => void resendConfirmation()} style={{ gap: space.xs }} accessibilityRole="button">
-            <Text style={styles.text}>Confirm your email</Text>
-            <Text style={styles.muted}>
-              Needed to reset your password if you forget it. Tap to send the link again.
-            </Text>
-          </PressableCard>
+          <OptionRow icon="mail" label="Confirm your email" hint="Needed to reset a forgotten password. Tap to send the link again." chevron={false} place={placeOf(0, 1)} onPress={() => void resendConfirmation()} />
         ) : null}
 
-        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(40)}>
-          <Card style={{ gap: space.xs }}>
-            <Text style={styles.section}>Sync</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-              <Ionicons
-                name={!outbox.online ? "cloud-offline-outline" : unsynced ? "cloud-upload-outline" : "cloud-done-outline"}
-                size={18}
-                color={attention.length ? colors.destructive : unsynced ? colors.muted : colors.prio.low}
-              />
-              <Text style={[styles.text, { flex: 1 }]}>{outbox.online ? syncText : `Offline · ${syncText}`}</Text>
-            </View>
-          </Card>
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(60)}>
-          <NotificationSettings />
-        </Animated.View>
+        <SectionHeader title="Sync" />
+        <PanelRow place={placeOf(0, 1)}>
+          <View style={s.sync}>
+            <Icon
+              name={!outbox.online ? "cloud-off" : unsynced ? "cloud-upload" : "cloud-check"}
+              size={19}
+              color={attention.length ? colors.error : unsynced ? colors.muted : colors.prio.low}
+            />
+            <Text style={[type.label, { color: colors.foreground, flex: 1 }]}>{outbox.online ? syncText : `Offline · ${syncText}`}</Text>
+          </View>
+        </PanelRow>
 
         {attention.length ? (
-          <View style={{ gap: space.sm }}>
-            <Text style={styles.section}>Needs attention</Text>
-            {attention.map((item) => (
-              <PressableCard key={item.id} onPress={() => resolve(item)} style={{ gap: space.xs }}>
-                <Text style={styles.text} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <Text style={styles.muted}>{item.action}</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-                  <Ionicons name="alert-circle-outline" size={14} color={colors.destructive} />
-                  <Text style={[styles.error, { flex: 1 }]} numberOfLines={2}>
-                    {item.conflict ? "Changed on another device. Tap to choose in Tasks" : item.error}
-                  </Text>
-                </View>
-              </PressableCard>
+          <>
+            <SectionHeader title="Needs attention" count={attention.length} tone="overdue" />
+            {attention.map((item, i) => (
+              <OptionRow
+                key={item.id}
+                icon="circle-alert"
+                label={item.title}
+                hint={`${item.action}. ${item.conflict ? "Changed on another device, tap to choose" : item.error}`}
+                chevron={false}
+                place={placeOf(i, attention.length)}
+                onPress={() => resolve(item)}
+              />
             ))}
-          </View>
+          </>
         ) : null}
 
-        <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(80)}>
-          <Card style={{ gap: space.xs }}>
-            <Text style={styles.section}>Server</Text>
-            <Text style={styles.muted} selectable>
-              {API_URL}
-            </Text>
-          </Card>
-        </Animated.View>
+        <NotificationSettings />
 
-        <Button label="Report a problem" tone="plain" onPress={reportProblem} />
-        <Button label="Sign out" onPress={confirmSignOut} />
-        <Button label="Delete account" tone="danger" onPress={() => router.push("/delete-account" as Href)} />
+        <SectionHeader title="Account" />
+        <OptionRow icon="message-circle-warning" label="Report a problem" place={placeOf(0, 3)} onPress={reportProblem} />
+        <OptionRow icon="log-out" label="Sign out" chevron={false} place={placeOf(1, 3)} onPress={confirmSignOut} />
+        <OptionRow icon="trash-2" label="Delete account" tone="danger" place={placeOf(2, 3)} onPress={() => router.push("/delete-account" as Href)} />
+        <Text style={s.version}>Mogoj {Constants.expoConfig?.version ?? ""}</Text>
       </ScrollView>
     </Screen>
   );
 }
+
+const s = StyleSheet.create({
+  who: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm, marginBottom: space.md },
+  avatar: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: colors.brandSoft, borderWidth: 1, borderColor: "rgba(124,156,255,0.4)" },
+  sync: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg },
+  version: { ...type.meta, color: colors.muted, textAlign: "center", marginTop: space.xl },
+});

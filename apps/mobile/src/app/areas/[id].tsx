@@ -1,100 +1,146 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import type { Area } from "@mogoj/shared";
-import FolderKanban from "lucide-react-native/icons/folder-kanban";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { normalizeSection, SECTION_MAX_LENGTH, type Area, type UpdateAreaInput } from "@mogoj/shared";
 import { useSession } from "../../lib/session";
-import { useOutbox } from "../../lib/outboxContext";
-import { withOfflineCache } from "../../lib/cache";
-import { applyTaskEdits, type TaskRow } from "../../lib/outbox";
+import { ApiRequestError } from "../../lib/apiClient";
 import { areaContents } from "../../lib/para";
-import type { ListedProject } from "../../lib/projects";
-import { colors, space } from "../../lib/theme";
-import { EmptyState, PressableCard, Progress, Screen, styles } from "../../components/ui";
+import { useAreas, useProjects, useResources, useTasks } from "../../lib/useData";
+import { ICON_COLORS } from "../../lib/iconColors";
+import { colors, radius, space } from "../../lib/theme";
+import { useActions } from "../../components/Actions";
 import { EntityIcon } from "../../components/EntityIcon";
-import { TaskItem, type ListedTask } from "../../components/TaskItem";
-import { TaskSheet } from "../../components/TaskSheet";
+import { IconSheet } from "../../components/IconSheet";
+import { OptionRow, placeOf, SectionHeader, SkeletonRows } from "../../components/list";
+import { ProjectRow } from "../../components/ProjectRow";
+import { ResourceRow } from "../../components/ResourceRow";
+import { Sheet } from "../../components/Sheet";
+import { TaskItem } from "../../components/TaskItem";
+import { Text, TextInput } from "../../components/Text";
+import { Button, EmptyState, IconButton, Screen, styles } from "../../components/ui";
+import { useRefresh } from "../../components/useRefresh";
 
-/** One area: its projects with progress, and the tasks that sit directly in it. */
+/** One area: its projects with progress, the tasks that sit directly in it, and its resources. */
 export default function AreaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { api, status } = useSession();
-  const outbox = useOutbox();
-  const router = useRouter();
-  const [editing, setEditing] = useState<TaskRow | null>(null);
-  const on = status === "signedIn";
+  const actions = useActions();
+  const refreshControl = useRefresh();
+  const { query, areas } = useAreas();
+  const { projects: all } = useProjects();
+  const { rows: allRows, counts, query: tasks } = useTasks();
+  const { resources } = useResources();
+  const [editing, setEditing] = useState(false);
 
-  const areas = useQuery({ queryKey: ["areas", "active"], enabled: on, queryFn: () => withOfflineCache("mogoj.areas", () => api.request<Area[]>("GET", "/areas?status=active")) });
-  const projects = useQuery({ queryKey: ["projects"], enabled: on, queryFn: () => withOfflineCache("mogoj.projects", () => api.request<ListedProject[]>("GET", "/projects")) });
-  const tasks = useQuery({ queryKey: ["tasks"], enabled: on, queryFn: () => withOfflineCache("mogoj.tasks", () => api.request<ListedTask[]>("GET", "/tasks")) });
-
-  const area = areas.data?.find((a) => a.id === id);
-  const contents = useMemo(() => areaContents(id, projects.data ?? [], tasks.data ?? []), [id, projects.data, tasks.data]);
-  const rows = useMemo(() => applyTaskEdits(contents.tasks, outbox.queue), [contents.tasks, outbox.queue]);
-  const serverTask = (taskId: string) => tasks.data?.find((t) => t.id === taskId);
-  const loading = areas.isPending || projects.isPending || tasks.isPending;
+  const area = areas.find((a) => a.id === id);
+  const projects = areaContents(id, all, []).projects;
+  const rows = allRows.filter((r) => areaContents(id, [], [r.task]).tasks.length);
+  const linked = resources.filter((r) => r.areas.some((a) => a.id === id));
 
   return (
-    <Screen title={area?.name ?? "Area"} subtitle={area?.description ?? undefined} onBack>
-      <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg }}>
-        {loading ? (
-          <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />
+    <Screen
+      title={area?.name ?? "Area"}
+      subtitle={area?.description ?? undefined}
+      onBack
+      right={area ? <IconButton icon="pencil" label="Edit area" onPress={() => setEditing(true)} /> : undefined}
+    >
+      <ScrollView style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl }} refreshControl={refreshControl}>
+        {query.isPending || tasks.isPending ? (
+          <SkeletonRows count={6} />
         ) : !area ? (
           <EmptyState title="Area not found" hint="It may have been archived or deleted." />
         ) : (
           <>
-            <View style={{ gap: space.sm }}>
-              <Text style={styles.section} accessibilityRole="header">
-                {contents.projects.length ? `Projects · ${contents.projects.length}` : "Projects"}
-              </Text>
-              {contents.projects.length === 0 ? (
-                <Text style={styles.muted}>No projects in this area.</Text>
-              ) : (
-                contents.projects.map((p) => {
-                  const total = p.totalTasks ?? 0;
-                  const done = p.completedTasks ?? 0;
-                  return (
-                    <PressableCard key={p.id} accessibilityRole="button" onPress={() => router.navigate("/projects")} style={{ gap: space.sm }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-                        <EntityIcon icon={p.icon} color={p.color} size={18} background fallback={FolderKanban} />
-                        <Text style={[styles.text, { flex: 1, fontWeight: "600" }]} numberOfLines={1}>
-                          {p.name}
-                        </Text>
-                        <Text style={[styles.muted, { fontVariant: ["tabular-nums"] }]}>{total ? `${done}/${total}` : "No tasks"}</Text>
-                      </View>
-                      <Progress value={total ? done / total : 0} />
-                    </PressableCard>
-                  );
-                })
-              )}
-            </View>
+            <SectionHeader title="Projects" count={projects.length} action="Add" actionIcon="plus" onAction={() => actions.create("project", { areaId: id })} />
+            {projects.length ? projects.map((p, i) => <ProjectRow key={p.id} project={p} counts={counts.get(p.id)} place={placeOf(i, projects.length)} />) : <Clear text="No projects in this area yet." />}
 
-            <View style={{ gap: space.sm }}>
-              <Text style={styles.section} accessibilityRole="header">
-                {rows.length ? `Tasks · ${rows.length}` : "Tasks"}
-              </Text>
-              {rows.length === 0 ? (
-                <Text style={styles.muted}>No open tasks directly in this area.</Text>
-              ) : (
-                rows.map((row) => (
-                  <TaskItem
-                    key={row.key}
-                    row={row}
-                    hidePlace
-                    onPress={() => setEditing(row)}
-                    onToggle={() => {
-                      const server = serverTask(row.task.id);
-                      if (server) outbox.editTask(server, { status: row.task.status === "done" ? "todo" : "done" });
-                    }}
-                  />
-                ))
-              )}
-            </View>
+            <SectionHeader title="Tasks" count={rows.length} action="Add" actionIcon="plus" onAction={() => actions.create("task", { areaId: id })} />
+            {rows.length ? rows.map((row, i) => <TaskItem key={row.key} row={row} hidePlace place={placeOf(i, rows.length)} />) : <Clear text="Tasks that belong here but to no project." />}
+
+            <SectionHeader title="Resources" count={linked.length} action="Add" actionIcon="plus" onAction={() => actions.create("resource", { areaId: id })} />
+            {linked.length ? linked.map((r, i) => <ResourceRow key={r.id} resource={r} hidePlace place={placeOf(i, linked.length)} />) : <Clear text="Notes and links for this part of your life." />}
           </>
         )}
       </ScrollView>
-      <TaskSheet row={editing} serverTask={editing ? serverTask(editing.task.id) : undefined} onClose={() => setEditing(null)} />
+      {area ? <EditArea area={area} visible={editing} onClose={() => setEditing(false)} /> : null}
     </Screen>
   );
 }
+
+const Clear = ({ text }: { text: string }) => (
+  <View style={s.clear}>
+    <Text style={styles.muted}>{text}</Text>
+  </View>
+);
+
+/** Name, section, icon and archiving. Needs a connection: areas don't go through the offline queue. */
+function EditArea({ area, visible, onClose }: { area: Area; visible: boolean; onClose: () => void }) {
+  const { api } = useSession();
+  const actions = useActions();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(area.name);
+  const [section, setSection] = useState(area.section ?? "");
+  const [look, setLook] = useState({ icon: area.icon, color: area.color });
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    setName(area.name);
+    setSection(area.section ?? "");
+    setLook({ icon: area.icon, color: area.color });
+    // Fresh form each time it opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  const save = useMutation({
+    mutationFn: (patch: UpdateAreaInput) => api.request<Area>("PATCH", `/areas/${area.id}`, patch),
+    onSuccess: () => {
+      for (const key of ["areas", "projects", "tasks", "archive", "dashboard"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    },
+    onError: (err) => Alert.alert("Couldn't save", err instanceof ApiRequestError && err.status > 0 ? err.message : "Changing an area needs a connection. Try again when you're online."),
+  });
+  const submit = () =>
+    save.mutate(
+      { name: name.trim(), section: normalizeSection(section), icon: look.icon, ...(/^#[0-9a-f]{6}$/i.test(look.color) && { color: look.color }) },
+      { onSuccess: onClose },
+    );
+  const archive = () =>
+    save.mutate(
+      { status: "archived" },
+      {
+        onSuccess: () => {
+          onClose();
+          actions.say("Area archived", () => save.mutate({ status: "active" }));
+          router.back();
+        },
+      },
+    );
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Edit area">
+      <View style={s.nameRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Change icon and colour" onPress={() => setPicking(true)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+          <EntityIcon icon={look.icon} color={look.color} size={22} background />
+        </Pressable>
+        <TextInput style={[styles.input, { flex: 1 }]} value={name} onChangeText={setName} maxLength={100} accessibilityLabel="Area name" />
+      </View>
+      <TextInput
+        style={styles.input}
+        value={section}
+        onChangeText={setSection}
+        maxLength={SECTION_MAX_LENGTH}
+        placeholder="Section (optional), like Work or Life"
+        placeholderTextColor={colors.muted}
+        accessibilityLabel="Section, optional"
+      />
+      <OptionRow icon="archive" label="Archive area" hint="Keeps everything in it, out of your lists" chevron={false} disabled={save.isPending} place={placeOf(0, 1)} onPress={archive} />
+      <Button label={save.isPending ? "Saving…" : "Save"} onPress={submit} disabled={save.isPending || !name.trim()} />
+      <IconSheet visible={picking} icon={look.icon} color={look.color || ICON_COLORS[0]} onChange={(next) => setLook((l) => ({ ...l, ...next }))} onClose={() => setPicking(false)} />
+    </Sheet>
+  );
+}
+
+const s = StyleSheet.create({
+  clear: { padding: space.lg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.hairline },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+});

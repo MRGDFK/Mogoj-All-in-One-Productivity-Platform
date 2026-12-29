@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "./Text";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { Ionicons } from "@expo/vector-icons";
+import { Icon, type IconName } from "./Icon";
 import * as Haptics from "expo-haptics";
 import {
   REPEAT_PRESETS,
@@ -156,10 +157,10 @@ export function DateSheet({
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={s.header}>
-        <RoundButton icon="close" label="Cancel" onPress={onClose} />
+        <RoundButton icon="x" label="Cancel" onPress={onClose} />
         <Text style={s.heading}>Date</Text>
         <RoundButton
-          icon="checkmark"
+          icon="check"
           label="Save date"
           tone="brand"
           onPress={() => onDone(draft)}
@@ -174,12 +175,12 @@ export function DateSheet({
           })}
         </Text>
         <RoundButton
-          icon="chevron-back"
+          icon="chevron-left"
           label="Previous month"
           onPress={() => setView((v) => shiftMonth(v.year, v.month, -1))}
         />
         <RoundButton
-          icon="chevron-forward"
+          icon="chevron-right"
           label="Next month"
           onPress={() => setView((v) => shiftMonth(v.year, v.month, 1))}
         />
@@ -238,7 +239,7 @@ export function DateSheet({
       {!dateOnly ? (
         <View style={s.well}>
           <Row
-            icon="alarm-outline"
+            icon="alarm-clock"
             label="Reminder"
             value={reminderValue}
             active={!!draft.remindAt}
@@ -309,8 +310,8 @@ export function DateSheet({
                 <Chip
                   label="Count from when it's done"
                   icon={
-                    <Ionicons
-                      name="checkmark-done"
+                    <Icon
+                      name="check-check"
                       size={15}
                       color={draft.repeat.basis === "done" ? colors.foreground : colors.muted}
                     />
@@ -353,7 +354,7 @@ function RoundButton({
   onPress,
   tone,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   label: string;
   onPress: () => void;
   tone?: "brand";
@@ -370,7 +371,7 @@ function RoundButton({
         pressed && { transform: [{ scale: 0.94 }] },
       ]}
     >
-      <Ionicons name={icon} size={20} color={tone === "brand" ? colors.brand : colors.foreground} />
+      <Icon name={icon} size={20} color={tone === "brand" ? colors.brand : colors.foreground} />
     </Pressable>
   );
 }
@@ -384,7 +385,7 @@ function Row({
   onPress,
   onClear,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IconName;
   label: string;
   value: string;
   active: boolean;
@@ -401,14 +402,14 @@ function Row({
         onPress={onPress}
         style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.cardPressed }]}
       >
-        <Ionicons name={icon} size={20} color={active ? colors.brand : colors.muted} />
+        <Icon name={icon} size={20} color={active ? colors.brand : colors.muted} />
         <Text style={[s.rowLabel, active && { color: colors.brand }]}>{label}</Text>
         <Text style={[s.rowValue, active && { color: colors.brand }]} numberOfLines={1}>
           {value}
         </Text>
         {!onClear ? (
-          <Ionicons
-            name={expanded ? "chevron-up" : "chevron-forward"}
+          <Icon
+            name={expanded ? "chevron-up" : "chevron-right"}
             size={16}
             color={colors.muted}
           />
@@ -422,7 +423,7 @@ function Row({
           hitSlop={8}
           style={s.rowClear}
         >
-          <Ionicons name="close" size={18} color={colors.brand} />
+          <Icon name="x" size={18} color={colors.brand} />
         </Pressable>
       ) : null}
     </View>
@@ -456,7 +457,7 @@ const s = StyleSheet.create({
   cell: { width: `${100 / 7}%`, height: 46, alignItems: "center", justifyContent: "center" },
   day: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   today: { borderWidth: 1.5, borderColor: colors.brand },
-  selected: { backgroundColor: colors.brand, boxShadow: "0 2px 10px rgba(124,156,255,0.35)" },
+  selected: { backgroundColor: colors.brand },
   dayText: { color: colors.foreground, fontSize: 16, fontVariant: ["tabular-nums"] },
   outside: { color: "rgba(139,143,153,0.45)" },
   todayText: { color: colors.brand, fontWeight: "700" },
@@ -500,5 +501,5 @@ const s = StyleSheet.create({
     marginHorizontal: space.lg,
   },
   clearAll: { alignSelf: "center", paddingHorizontal: space.lg, paddingVertical: space.md },
-  clearText: { color: colors.destructive, fontSize: 16, fontWeight: "600" },
+  clearText: { color: colors.error, fontSize: 16, fontWeight: "600" },
 });

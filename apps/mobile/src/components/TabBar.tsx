@@ -1,29 +1,26 @@
 import { useEffect, type ComponentProps } from "react";
-import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import type { Tabs } from "expo-router";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useInboxRows, useOutbox } from "../lib/outboxContext";
-import { colors, motion, radius, surfaces } from "../lib/theme";
+import { colors, motion, radius, surfaces, type } from "../lib/theme";
 import { useRouter } from "expo-router";
-import { usePanel } from "./SidePanel";
+import { Icon, type IconName } from "./Icon";
+import { Text } from "./Text";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
-type IconName = keyof typeof Ionicons.glyphMap;
 
-// Routes not listed here (projects) stay reachable but get no tab: they open from the side panel.
-// "more" isn't a route: it opens the side panel.
-const TABS: Record<string, { label: string; on: IconName; off: IconName }> = {
-  home: { label: "HQ", on: "grid", off: "grid-outline" },
-  inbox: { label: "Inbox", on: "file-tray-full", off: "file-tray-outline" },
-  tasks: { label: "Tasks", on: "checkbox", off: "checkbox-outline" },
-  more: { label: "More", on: "menu", off: "menu-outline" },
+const TABS: Record<string, { label: string; icon: IconName }> = {
+  home: { label: "HQ", icon: "layout-dashboard" },
+  inbox: { label: "Inbox", icon: "inbox" },
+  tasks: { label: "Tasks", icon: "list-todo" },
+  projects: { label: "Projects", icon: "folder-kanban" },
 };
 
 function TabButton({ name, focused, badge, onPress }: { name: string; focused: boolean; badge: number; onPress: () => void }) {
-  const tab = TABS[name] ?? { label: name, on: "ellipse", off: "ellipse-outline" };
+  const tab = TABS[name]!;
   const on = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
     on.value = withTiming(focused ? 1 : 0, { duration: motion.base, easing: motion.ease });
@@ -39,7 +36,7 @@ function TabButton({ name, focused, badge, onPress }: { name: string; focused: b
     >
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabFill, fill]} />
       <View>
-        <Ionicons name={focused ? tab.on : tab.off} size={21} color={focused ? colors.foreground : colors.muted} />
+        <Icon name={tab.icon} size={21} color={focused ? colors.foreground : colors.muted} />
         {badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{badge > 9 ? "9+" : badge}</Text>
@@ -69,17 +66,16 @@ function PlusButton() {
           }}
           style={styles.plusHit}
         >
-          <Ionicons name="add" size={30} color={colors.background} />
+          <Icon name="plus" size={28} color={colors.background} />
         </Pressable>
       </Animated.View>
     </View>
   );
 }
 
-/** The web's floating frosted bottom bar: Inbox · Tasks · (+) · Projects · More. Slides away while typing. */
+/** The floating bottom bar: HQ · Inbox · (+) · Tasks · Projects. Everything else is in the side panel. Slides away while typing. */
 export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
-  const panel = usePanel();
   const { rows } = useInboxRows();
   const hidden = useSharedValue(0);
 
@@ -124,15 +120,6 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
       {shown.slice(0, 2)}
       <PlusButton />
       {shown.slice(2)}
-      <TabButton
-        name="more"
-        focused={false}
-        badge={0}
-        onPress={() => {
-          void Haptics.selectionAsync();
-          panel.open();
-        }}
-      />
     </Animated.View>
   );
 }
@@ -146,8 +133,8 @@ export function OfflineMarker() {
       accessibilityLabel="Offline. Changes will sync when you're back online"
       style={styles.offline}
     >
-      <Ionicons name="cloud-offline-outline" size={15} color={colors.muted} />
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "500" }}>Offline</Text>
+      <Icon name="cloud-off" size={15} color={colors.muted} />
+      <Text style={[type.meta, { color: colors.muted }]}>Offline</Text>
     </View>
   );
 }
@@ -166,7 +153,7 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, height: 54, alignItems: "center", justifyContent: "center", gap: 2, borderRadius: radius.pill },
   tabFill: { backgroundColor: "rgba(255,255,255,0.1)", borderRadius: radius.pill },
-  label: { fontSize: 11, fontWeight: "500", color: colors.muted },
+  label: { ...type.micro, color: colors.muted },
   badge: {
     position: "absolute",
     top: -4,
@@ -185,8 +172,8 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colors.brand,
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.4), 0 10px 28px rgba(0,0,0,0.5), 0 0 32px -6px rgba(124,156,255,0.6)",
+    backgroundColor: colors.primary,
+    boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
   },
   plusHit: { flex: 1, alignItems: "center", justifyContent: "center" },
   offline: {

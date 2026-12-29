@@ -86,7 +86,7 @@ async function scheduleAll(N: Notifications, plan: PlannedReminder[]) {
   for (const r of plan) {
     await N.scheduleNotificationAsync({
       identifier: r.id,
-      content: { title: r.title, body: r.body, data: { url: r.kind === "due" ? "/tasks" : "/home" } },
+      content: { title: r.title, body: r.body, data: { url: r.kind === "due" ? `/tasks/${r.taskId}` : "/home" } },
       trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
     });
   }

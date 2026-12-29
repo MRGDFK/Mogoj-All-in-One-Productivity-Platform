@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupProjects, type ListedProject } from "./projects";
+import type { TaskRow } from "./outbox";
+import { groupProjects, projectCounts, type ListedProject } from "./projects";
 
 const p = (id: string, area: string | null, extra: Partial<ListedProject> = {}): ListedProject =>
   ({
@@ -33,7 +34,11 @@ test("an area with only archived projects disappears", () => {
   assert.deepEqual(groupProjects([p("1", "Old", { status: "archived" })]), []);
 });
 
-test("progress is the share of top-level tasks done (0 when there are none)", () => {
-  const [s] = groupProjects([p("1", "Work", { totalTasks: 4, completedTasks: 1 }), p("2", "Work")]);
-  assert.deepEqual(s!.data.map((x) => x.progress), [0.25, 0]);
+test("counts done and all tasks per project from the rows on screen, quick tasks left out", () => {
+  const row = (projectId: string | null, status = "todo") => ({ task: { projectId, status } }) as unknown as TaskRow;
+  const counts = projectCounts([row("p1"), row("p1", "done"), row("p2"), row(null, "done")]);
+  assert.deepEqual([...counts], [
+    ["p1", { done: 1, total: 2 }],
+    ["p2", { done: 0, total: 1 }],
+  ]);
 });

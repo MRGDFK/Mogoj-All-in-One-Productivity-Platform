@@ -266,6 +266,8 @@ flowchart LR
 
 **On the phone** one card (`CaptureComposer` in `components/QuickCapture.tsx`) has two placements: the `/capture` route, a transparent modal that sits on the keyboard, and the floating box at the top of the screen. The app draws edge to edge, so Android doesn't resize it for the keyboard; `app/capture.tsx` measures the overlap from the `Keyboard` events. Text left unsaved is kept in memory until it is saved or the user signs out (`lib/unsentCapture.ts`).
 
+**Phone screens.** The tabs are HQ, Inbox, Tasks and Projects; the rest open from the side panel (`lib/nav.ts`). `components/Actions.tsx` is the one place that ticks, moves, edits and deletes, with the undo message, so every list behaves the same. Its writes go through `lib/outbox.ts`: creates, edits and deletes queue on the device and are replayed in order, and rows made offline are matched to their server id once it is known. Lists read through `lib/useData.ts`, which lays the queue over the last synced data.
+
 **Creating.** `POST /inbox` checks that the area and project belong to the user and that the project is in the area; a project alone sets its area. A repeated `clientId` returns the first item.
 
 **Processing.** `processInboxItem` creates the Task / Project / Resource, sets `status: processed`, `processedAt` and the matching `promotedTo*Id` in one transaction, and logs a `promoted` activity. Retrying with the same target returns the existing result; another target is a 409. For tasks, `carryOver.ts` decides each detail: a value that was sent wins, `null` clears it, and one that was left out keeps what was captured, so older clients carry everything over without knowing about it.

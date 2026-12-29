@@ -35,6 +35,16 @@ Checked against the code on 2026-12-29. This replaces the November UI/UX audit a
 - Drag and drop announces raw ids to screen readers, and has no keyboard sensor.
 - Login errors have no `role="alert"`; tabs have no tab semantics.
 
+## Phone app
+
+| Item | Today |
+|---|---|
+| Views | Lists only: no Kanban, Timeline or full Calendar |
+| Notes with formatting | Shown as plain text and edited on the web, so the formatting isn't lost. Project notes are web only |
+| Icons | Library icons only; emoji and image icons are shown but can't be picked |
+| Needs a connection | Area edits, resource edits, the journal and search. Tasks and projects work offline |
+| Predictive back | `predictiveBackGestureEnabled` is off in `app.json`; needs testing on a device first |
+
 ## Phone browsers
 
 - Boards and the calendar drag by holding a card. There is no "Move to…" menu for people who can't drag.

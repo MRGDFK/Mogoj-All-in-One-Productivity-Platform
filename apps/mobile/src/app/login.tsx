@@ -42,7 +42,7 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  if (status === "signedIn") return <Redirect href="/inbox" />;
+  if (status === "signedIn") return <Redirect href="/home" />;
 
   async function submit() {
     setBusy(true);

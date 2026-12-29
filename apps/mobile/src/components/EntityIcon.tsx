@@ -1,7 +1,9 @@
-import { Image, Text, View } from "react-native";
+import { Image, View } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import Folder from "lucide-react-native/icons/folder";
 import { ICON_LIBRARY, isImageIcon, isLucideIconName } from "../lib/iconRegistry";
+import { colors } from "../lib/theme";
+import { Text } from "./Text";
 
 /**
  * Project/area icon, same rules as the web's EntityIcon: an image URL, one of the web's Lucide
@@ -21,7 +23,8 @@ export function EntityIcon({
   /** Tinted rounded-square chip behind the icon (list/card size). */
   background?: boolean;
 }) {
-  const tint = color || "#8b8f99";
+  // Black is the API's "no colour chosen", and would vanish on this background
+  const tint = !color || color === "#000000" ? colors.muted : color;
   let content;
   if (icon && isImageIcon(icon)) {
     const s = background ? Math.round(size * 2.2) : size;
@@ -29,7 +32,8 @@ export function EntityIcon({
   } else if (icon && isLucideIconName(icon)) {
     const Icon = ICON_LIBRARY[icon]!;
     content = <Icon size={size} color={tint} strokeWidth={1.9} />;
-  } else if (icon) {
+  } else if (icon && !/^\w+$/.test(icon)) {
+    // An emoji. A plain word is an icon name this version doesn't know: show the fallback, not the word
     content = <Text style={{ fontSize: size, lineHeight: size * 1.2 }}>{icon}</Text>;
   } else {
     content = <Fallback size={size} color={tint} strokeWidth={1.9} />;
@@ -44,10 +48,7 @@ export function EntityIcon({
         borderRadius: 10,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: `${tint}26`,
-        borderWidth: 1,
-        borderColor: `${tint}40`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.08), 0 0 16px -6px ${tint}`,
+        backgroundColor: `${tint}1f`,
       }}
     >
       {content}

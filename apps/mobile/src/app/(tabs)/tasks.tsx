@@ -1,139 +1,173 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, SectionList, Text } from "react-native";
-import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
-import { useSession } from "../../lib/session";
-import { useOutbox } from "../../lib/outboxContext";
-import { withOfflineCache } from "../../lib/cache";
-import type { Task } from "@mogoj/shared";
-import { applyTaskEdits, pendingCreates, type TaskRow } from "../../lib/outbox";
-import { colors, motion, space } from "../../lib/theme";
-import { EmptyState, Screen, styles, useBottomInset } from "../../components/ui";
-import { STATUSES, TaskSheet } from "../../components/TaskSheet";
-import { TaskItem, type ListedTask } from "../../components/TaskItem";
+import { Pressable, ScrollView, SectionList, StyleSheet, View } from "react-native";
+import Storage from "expo-sqlite/kv-store";
+import type { Priority } from "@mogoj/shared";
+import { groupTasks, matchesFilter, type GroupBy } from "../../lib/agenda";
+import { localDayKey } from "../../lib/deadline";
+import { useAreas, useTasks } from "../../lib/useData";
+import { useNow } from "../../lib/useNow";
+import { colors, radius, space, type } from "../../lib/theme";
+import { useActions } from "../../components/Actions";
+import { EntityIcon } from "../../components/EntityIcon";
+import { Icon } from "../../components/Icon";
+import { placeOf, SectionHeader, SkeletonRows, TextButton } from "../../components/list";
+import { PRIORITIES } from "../../components/priorities";
+import { PriorityIcon } from "../../components/PriorityIcon";
+import { Sheet } from "../../components/Sheet";
 import { OfflineMarker } from "../../components/TabBar";
+import { TaskItem } from "../../components/TaskItem";
+import { Text } from "../../components/Text";
+import { Button, Chip, EmptyState, IconButton, Screen, useBottomInset } from "../../components/ui";
+import { useRefresh } from "../../components/useRefresh";
+
+const GROUPS: { value: GroupBy; label: string }[] = [
+  { value: "date", label: "Date" },
+  { value: "project", label: "Project" },
+  { value: "priority", label: "Priority" },
+  { value: "status", label: "Status" },
+];
+const GROUP_KEY = "mogoj.tasksGroupBy";
+/** Under these headings the date is already said. */
+const DATED = new Set(["today", "tomorrow"]);
 
 export default function Tasks() {
-  const { api, status } = useSession();
-  const outbox = useOutbox();
+  const actions = useActions();
   const bottom = useBottomInset();
-  const [refreshing, setRefreshing] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const [editing, setEditing] = useState<TaskRow | null>(null);
+  const refreshControl = useRefresh();
+  const { query, rows } = useTasks();
+  const { areas } = useAreas();
+  const today = localDayKey(useNow());
+  const [groupBy, setGroupBy] = useState<GroupBy>(() => GROUPS.find((g) => g.value === Storage.getItemSync(GROUP_KEY))?.value ?? "date");
+  const [areaId, setAreaId] = useState<string | undefined>();
+  const [priorities, setPriorities] = useState<Priority[]>([]);
+  const [shut, setShut] = useState<Record<string, boolean>>({ done: true });
+  const [choosing, setChoosing] = useState(false);
 
-  // Full list on every load: simpler than updatedSince deltas and it also notices deleted tasks.
-  const tasks = useQuery({
-    queryKey: ["tasks"],
-    enabled: status === "signedIn",
-    queryFn: () => withOfflineCache("mogoj.tasks", () => api.request<ListedTask[]>("GET", "/tasks")),
-  });
-
-  const rows = useMemo(() => {
-    const serverIds = new Set((tasks.data ?? []).map((t) => (t as { clientId?: string | null }).clientId).filter((c): c is string => !!c));
-    // Tasks made on the phone and not synced yet: shown first in To do until the server returns them.
-    const created: TaskRow[] = pendingCreates(outbox.queue, "task", serverIds).map((c) => ({
-      key: c.key,
-      opId: c.opId,
-      sync: c.sync,
-      error: c.error,
-      task: {
-        id: c.key,
-        title: c.title,
-        status: "todo",
-        priority: (c.input.priority as Task["priority"]) ?? "medium",
-        dueDate: (c.input.dueDate as string | undefined) ?? null,
-        tags: [],
-        updatedAt: "",
-      } as unknown as Task,
-    }));
-    return [...created, ...applyTaskEdits(tasks.data ?? [], outbox.queue)];
-  }, [tasks.data, outbox.queue]);
-  const sections = STATUSES.map((st) => {
-    const data = rows.filter((r) => r.task.status === st.value);
-    return { key: st.value, title: st.label, count: data.length, data: st.value === "done" && !showDone ? [] : data };
-  }).filter((sec) => sec.count > 0);
-  const serverTask = (id: string) => tasks.data?.find((t) => t.id === id);
-
-  async function refresh() {
-    setRefreshing(true);
-    await outbox.flush();
-    await tasks.refetch();
-    setRefreshing(false);
-  }
-
-  function toggleDone(row: TaskRow) {
-    const server = serverTask(row.task.id);
-    if (server) outbox.editTask(server, { status: row.task.status === "done" ? "todo" : "done" });
-  }
-
-  function onRowPress(row: TaskRow) {
-    // A new task still on its way to the server has nothing to edit yet.
-    if (row.sync === "pending" && !serverTask(row.task.id)) return;
-    if (row.sync !== "failed" || !row.opId) return setEditing(row);
-    const opId = row.opId;
-    if (row.status === 409) {
-      Alert.alert("Changed on another device", "This task was edited elsewhere after your change. Which version should win?", [
-        { text: "Use theirs", style: "destructive", onPress: () => outbox.discard(opId) },
-        {
-          text: "Keep mine",
-          onPress: async () => {
-            const fresh = (await tasks.refetch()).data?.find((t) => t.id === row.task.id);
-            if (fresh) outbox.keepMine(opId, fresh.updatedAt);
-          },
-        },
-      ]);
-      return;
-    }
-    Alert.alert("Couldn't save this change", row.error ?? "The server rejected it.", [
-      { text: "Discard", style: "destructive", onPress: () => outbox.discard(opId) },
-      { text: "Try again", onPress: () => outbox.retry(opId) },
-    ]);
-  }
+  const groups = useMemo(
+    () => groupTasks(rows.filter((r) => matchesFilter(r.task, { areaId, priorities })), groupBy, today),
+    [rows, areaId, priorities, groupBy, today],
+  );
+  const sections = groups.map((g) => ({ ...g, count: g.data.length, data: shut[g.key] ? [] : g.data }));
+  const area = areas.find((a) => a.id === areaId);
+  const filters = (area ? 1 : 0) + priorities.length;
+  const clear = () => {
+    setAreaId(undefined);
+    setPriorities([]);
+  };
+  const togglePriority = (p: Priority) => setPriorities((list) => (list.includes(p) ? list.filter((x) => x !== p) : [...list, p]));
 
   return (
-    <Screen title="Tasks" right={<OfflineMarker />}>
+    <Screen
+      title="Tasks"
+      menu
+      right={
+        <>
+          <OfflineMarker />
+          <IconButton icon="sliders-horizontal" label={filters ? `Group and filter, ${filters} on` : "Group and filter"} color={filters ? colors.brand : undefined} onPress={() => setChoosing(true)} />
+          <IconButton icon="plus" label="New task" onPress={() => actions.create("task", { areaId })} />
+        </>
+      }
+    >
+      {filters ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filters} contentContainerStyle={s.filterRow}>
+          {area ? <Active label={area.name} onRemove={() => setAreaId(undefined)} /> : null}
+          {priorities.map((p) => (
+            <Active key={p} label={PRIORITIES.find((x) => x.value === p)!.label} onRemove={() => togglePriority(p)} />
+          ))}
+          <TextButton label="Clear" onPress={clear} />
+        </ScrollView>
+      ) : null}
+
       <SectionList
         sections={sections}
         keyExtractor={(r) => r.key}
         stickySectionHeadersEnabled={false}
         style={{ marginHorizontal: -space.lg }}
-        contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: bottom, flexGrow: 1 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} progressBackgroundColor="#1a1d24" />}
+        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: bottom, flexGrow: 1 }}
+        refreshControl={refreshControl}
         ListEmptyComponent={
-          tasks.isPending ? (
-            <ActivityIndicator color={colors.brand} style={{ marginTop: space.xl }} />
-          ) : tasks.isError ? (
-            <EmptyState title="Couldn't load your tasks" hint="Pull down to try again." />
+          query.isPending ? (
+            <SkeletonRows count={7} />
+          ) : !query.data ? (
+            <EmptyState icon="cloud-off" title="Couldn't load your tasks" hint="Check your connection, then pull down to try again." />
+          ) : filters ? (
+            <EmptyState title="No tasks match" hint="Try fewer filters.">
+              <Button label="Clear filters" tone="plain" onPress={clear} />
+            </EmptyState>
           ) : (
-            <EmptyState title="No tasks" hint="Process inbox items into tasks, or add them on the web." />
+            <EmptyState icon="list-todo" title="No tasks yet" hint="Add one here, or sort something from your Inbox into a task.">
+              <Button label="New task" onPress={() => actions.create("task")} />
+            </EmptyState>
           )
         }
         renderSectionHeader={({ section }) => (
-          <Pressable
-            disabled={section.key !== "done"}
-            onPress={() => setShowDone((v) => !v)}
-            accessibilityRole={section.key === "done" ? "button" : "header"}
-            style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.md }}
-          >
-            <Text style={styles.section}>
-              {section.title} · {section.count}
-            </Text>
-            {section.key === "done" ? (
-              <Ionicons name={showDone ? "chevron-up" : "chevron-down"} size={14} color={colors.muted} />
-            ) : null}
-          </Pressable>
+          <SectionHeader
+            title={section.title}
+            count={section.count}
+            tone={section.key === "overdue" ? "overdue" : undefined}
+            expanded={!shut[section.key]}
+            onToggle={() => setShut((x) => ({ ...x, [section.key]: !x[section.key] }))}
+            action={section.key === "overdue" ? "Move to today" : undefined}
+            onAction={() => actions.moveTo(groups.find((g) => g.key === "overdue")!.data, today)}
+          />
         )}
-        renderItem={({ item: row, index }) => (
-          <Animated.View
-            entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(Math.min(index, 8) * 30)}
-            exiting={FadeOut.duration(motion.fast)}
-          >
-            <TaskItem row={row} onPress={() => onRowPress(row)} onToggle={() => toggleDone(row)} />
-          </Animated.View>
+        renderItem={({ item, index, section }) => (
+          <TaskItem row={item} place={placeOf(index, section.data.length)} hideDue={groupBy === "date" && DATED.has(section.key)} hidePlace={groupBy === "project" && section.key !== "none" && section.key !== "done"} />
         )}
       />
-      <TaskSheet row={editing} serverTask={editing ? serverTask(editing.task.id) : undefined} onClose={() => setEditing(null)} />
+
+      <Sheet visible={choosing} onClose={() => setChoosing(false)} title="Group and filter">
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space.sm, paddingBottom: space.sm }}>
+          <Text style={s.label}>Group by</Text>
+          <View style={s.chips}>
+            {GROUPS.map((g) => (
+              <Chip
+                key={g.value}
+                label={g.label}
+                selected={groupBy === g.value}
+                onPress={() => {
+                  setGroupBy(g.value);
+                  void Storage.setItem(GROUP_KEY, g.value);
+                }}
+              />
+            ))}
+          </View>
+          <Text style={s.label}>Priority</Text>
+          <View style={s.chips}>
+            {PRIORITIES.map((p) => (
+              <Chip key={p.value} label={p.label} icon={<PriorityIcon priority={p.value} size={14} />} selected={priorities.includes(p.value)} onPress={() => togglePriority(p.value)} />
+            ))}
+          </View>
+          {areas.length ? (
+            <>
+              <Text style={s.label}>Area</Text>
+              <View style={s.chips}>
+                {areas.map((a) => (
+                  <Chip key={a.id} label={a.name} icon={<EntityIcon icon={a.icon} color={a.color} size={15} />} selected={areaId === a.id} onPress={() => setAreaId(areaId === a.id ? undefined : a.id)} />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </ScrollView>
+        <Button label="Done" onPress={() => setChoosing(false)} />
+      </Sheet>
     </Screen>
   );
 }
+
+function Active({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Remove filter ${label}`} onPress={onRemove} style={({ pressed }) => [s.active, pressed && { opacity: 0.6 }]}>
+      <Text style={[type.label, { color: colors.foreground, fontSize: 14 }]}>{label}</Text>
+      <Icon name="x" size={14} />
+    </Pressable>
+  );
+}
+
+const s = StyleSheet.create({
+  filters: { flexGrow: 0, marginHorizontal: -space.lg },
+  filterRow: { alignItems: "center", gap: space.sm, paddingLeft: space.lg, paddingRight: space.xl },
+  active: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.brandSoft },
+  label: { ...type.meta, color: colors.muted, marginTop: space.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+});
