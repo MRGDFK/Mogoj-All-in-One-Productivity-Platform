@@ -21,7 +21,7 @@ import { useOnboardingTour } from "@/hooks/useOnboardingTour";
 import { useCreateInboxItem } from "@/hooks/useInbox";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { getApiErrorMessage } from "@/lib/api";
-import { buildInboxCapture } from "@/lib/inboxCapture";
+import { buildInboxCapture } from "@mogoj/shared";
 import { formatShortcut, isMacPlatform } from "@/lib/shortcut";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/shared/Button";

@@ -10,8 +10,8 @@ const task = { id: "t1", title: "Renew passport", updatedAt: "2026-11-29T10:00:0
 
 test("attentionItems lists only failed ops, oldest first, described in plain words", () => {
   const queue: Op[] = [
-    newCaptureOp("still pending", id("00000000", 1), NOW),
-    { ...newCaptureOp("bad capture", id("00000000", 2), NOW + 1), failed: true, error: "Validation failed", status: 400 },
+    newCaptureOp({ title: "still pending" }, id("00000000", 1), NOW),
+    { ...newCaptureOp({ title: "bad capture" }, id("00000000", 2), NOW + 1), failed: true, error: "Validation failed", status: 400 },
     {
       ...newProcessOp({ itemId: "i1" }, "Call the bank", { target: "project", areaId: AREA }, id("11111111", 1), NOW + 2),
       failed: true,
@@ -55,11 +55,11 @@ test("process actions read naturally for every target", () => {
 });
 
 test("nothing needs attention when nothing failed", () => {
-  assert.deepEqual(attentionItems([newCaptureOp("ok", id("00000000", 1), NOW)]), []);
+  assert.deepEqual(attentionItems([newCaptureOp({ title: "ok" }, id("00000000", 1), NOW)]), []);
   assert.deepEqual(attentionItems([]), []);
 });
 
 test("a failure without a server message still says something", () => {
-  const [item] = attentionItems([{ ...newCaptureOp("x", id("00000000", 1), NOW), failed: true }]);
+  const [item] = attentionItems([{ ...newCaptureOp({ title: "x" }, id("00000000", 1), NOW), failed: true }]);
   assert.equal(item!.error, "The server rejected it");
 });

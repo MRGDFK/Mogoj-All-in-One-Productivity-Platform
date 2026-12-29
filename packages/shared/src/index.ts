@@ -3,6 +3,8 @@ export * from "./types/index";
 export * from "./recurrence";
 export * from "./reminders";
 export * from "./capture";
+export * from "./captureDraft";
+export * from "./inboxCapture";
 export * from "./monthGrid";
 export * from "./onboarding";
 export * from "./areaSections";

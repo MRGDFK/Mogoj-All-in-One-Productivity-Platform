@@ -28,7 +28,7 @@ import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useUIStore } from "@/store/useUIStore";
 import { getApiErrorMessage } from "@/lib/api";
-import { captureInput } from "@/lib/captureDraft";
+import { captureInput } from "@mogoj/shared";
 import { askToNotify } from "@/lib/notify";
 import { isMacPlatform, matchesShortcut } from "@/lib/shortcut";
 import { cn } from "@/lib/utils";

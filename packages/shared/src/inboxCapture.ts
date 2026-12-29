@@ -1,4 +1,6 @@
-import type { CreateInboxItemInput, InboxType, TipTapDocument } from "@mogoj/shared";
+import type { InboxType } from "./constants/enums";
+import type { CreateInboxItemInput } from "./schemas/inbox.schema";
+import type { TipTapDocument } from "./types/index";
 
 const TITLE_MAX = 300; // createInboxItemSchema limit
 

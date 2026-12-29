@@ -19,7 +19,7 @@ const cid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0"
 const pid = (n: number) => `11111111-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const item = (id: string, clientId: string | null, title = id): InboxItem =>
   ({ id, title, clientId, status: "captured", createdAt: "2026-11-29T00:00:00.000Z" }) as InboxItem;
-const capture = (n: number) => newCaptureOp(`idea ${n}`, cid(n), NOW - 100 + n);
+const capture = (n: number) => newCaptureOp({ title: `idea ${n}` }, cid(n), NOW - 100 + n);
 const toTask = { target: "task", areaId: AREA } as const;
 
 // buildProcessInput mirrors the web Process modal's rules.
@@ -44,6 +44,15 @@ test("buildProcessInput: task and resource take a project or an area, and a proj
     assert.deepEqual(buildProcessInput(target, AREA, PROJECT), { input: { target, projectId: PROJECT } });
     assert.deepEqual(buildProcessInput(target, "", PROJECT), { input: { target, projectId: PROJECT } });
   }
+});
+
+test("buildProcessInput: a task's captured place is cleared only when the user removed it", () => {
+  const captured = { areaId: AREA, projectId: PROJECT };
+  assert.deepEqual(buildProcessInput("task", "", "", captured), { input: { target: "task", areaId: null, projectId: null } });
+  assert.deepEqual(buildProcessInput("task", AREA, "", captured), { input: { target: "task", areaId: AREA, projectId: null } });
+  assert.deepEqual(buildProcessInput("task", AREA, PROJECT, captured), { input: { target: "task", projectId: PROJECT } });
+  assert.deepEqual(buildProcessInput("task", "", "", {}), { input: { target: "task" } });
+  assert.deepEqual(buildProcessInput("resource", "", "", captured), { input: { target: "resource" } });
 });
 
 test("newProcessOp validates the input with the shared schema", () => {

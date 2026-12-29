@@ -14,14 +14,14 @@ import {
 const NOW = 1_000_000;
 const cid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const op = (n: number, extra: Partial<CaptureOp> = {}): CaptureOp => ({
-  ...newCaptureOp(`idea ${n}`, cid(n), NOW - 1000 + n),
+  ...newCaptureOp({ title: `idea ${n}` }, cid(n), NOW - 1000 + n),
   ...extra,
 });
 const serverItem = (id: string, clientId: string | null, title = id): InboxItem =>
   ({ id, title, clientId, status: "captured", createdAt: "2026-11-29T00:00:00.000Z" }) as InboxItem;
 
 test("newCaptureOp trims the title and carries the clientId", () => {
-  const o = newCaptureOp("  buy milk  ", cid(1), NOW);
+  const o = newCaptureOp({ title: "  buy milk  " }, cid(1), NOW);
   assert.equal(o.kind, "capture");
   assert.deepEqual(o.input, { title: "buy milk", clientId: cid(1) });
   assert.equal(o.id, cid(1));
@@ -31,8 +31,8 @@ test("newCaptureOp trims the title and carries the clientId", () => {
 });
 
 test("newCaptureOp rejects empty or too-long titles (shared schema)", () => {
-  assert.throws(() => newCaptureOp("   ", cid(1), NOW));
-  assert.throws(() => newCaptureOp("x".repeat(301), cid(1), NOW));
+  assert.throws(() => newCaptureOp({ title: "   " }, cid(1), NOW));
+  assert.throws(() => newCaptureOp({ title: "x".repeat(301) }, cid(1), NOW));
 });
 
 test("classifyFailure: offline, 401, 408, 429 and 5xx retry; other 4xx fail", () => {

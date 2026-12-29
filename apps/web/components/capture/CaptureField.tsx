@@ -2,7 +2,6 @@
 
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import { Bell, Calendar, FolderKanban, X } from "lucide-react";
-import type { CaptureToken, Priority } from "@mogoj/shared";
 import { useAreas } from "@/hooks/useAreas";
 import { useProjects } from "@/hooks/useProjects";
 import {
@@ -16,7 +15,9 @@ import {
   typeText,
   type CaptureChoice,
   type CaptureDraft,
-} from "@/lib/captureDraft";
+  type CaptureToken,
+  type Priority,
+} from "@mogoj/shared";
 import { cn, formatDate } from "@/lib/utils";
 import { EntityIcon } from "@/components/shared/EntityIcon";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/shared/Popover";

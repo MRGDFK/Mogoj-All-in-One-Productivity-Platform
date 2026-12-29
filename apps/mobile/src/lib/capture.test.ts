@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appendHeard, buildCapture, fillFromDictation } from "./capture";
-import { newCaptureOp } from "./outbox";
+import { captureInput, EMPTY_DRAFT, readDraft, typeText, type InboxItem } from "@mogoj/shared";
+import { appendHeard, fillFromDictation, matchNames } from "./capture";
+import { mergeInbox, newCaptureOp, unsyncedReminders } from "./outbox";
+
+process.env.TZ = "Asia/Dhaka";
+const CID = "00000000-0000-4000-8000-000000000001";
+const NOW = new Date(2026, 11, 29, 14, 20);
+const typed = (text: string, body = "") => captureInput(readDraft(typeText(EMPTY_DRAFT, text), NOW), "task", body)!;
 
 test("full-page capture: dictation fills an empty box, then continues the text", () => {
   assert.equal(appendHeard("", " buy milk "), "buy milk");
@@ -31,54 +37,51 @@ test("blank dictation changes nothing", () => {
   assert.deepEqual(fillFromDictation(fields, "   "), fields);
 });
 
-// Same rules as apps/web/lib/inboxCapture.ts (web Quick Capture).
-
-test("empty or whitespace-only text captures nothing", () => {
-  assert.equal(buildCapture("", "task"), null);
-  assert.equal(buildCapture("   \n\t \n", "idea"), null);
-});
-
-test("a single line is the title, with no body", () => {
-  assert.deepEqual(buildCapture("  Renew passport  ", "task"), { title: "Renew passport", type: "task" });
-});
-
-test("the first line is the title and the rest become body paragraphs", () => {
-  assert.deepEqual(buildCapture("Garden ideas\nraised beds\n\nherb spiral", "idea"), {
-    title: "Garden ideas",
-    type: "idea",
-    body: {
-      type: "doc",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "raised beds" }] },
-        { type: "paragraph", content: [{ type: "text", text: "herb spiral" }] },
-      ],
-    },
-  });
-});
-
-test("leading blank lines are skipped when picking the title", () => {
-  assert.equal(buildCapture("\n\n  Call mum\n", "task")?.title, "Call mum");
-});
-
-test("a first line over 300 chars is cut for the title and kept whole in the body", () => {
-  const long = "x".repeat(350);
-  const c = buildCapture(long, "note")!;
-  assert.equal(c.title.length, 300);
-  assert.equal((c.body!.content![0] as { content: { text: string }[] }).content[0]!.text, long);
-});
-
-test("a capture op carries the type and body to POST /inbox", () => {
-  const cid = "00000000-0000-4000-8000-000000000001";
-  const op = newCaptureOp("Garden ideas", cid, 1, { type: "idea", body: buildCapture("t\nraised beds", "idea")!.body });
+test("typed details are queued as plain JSON, so they survive a restart in the offline outbox", () => {
+  const op = newCaptureOp(typed("Call mum tomorrow at 2pm !high", "about the trip"), CID, 1);
   assert.deepEqual(op.input, {
-    title: "Garden ideas",
-    clientId: cid,
-    type: "idea",
-    body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "raised beds" }] }] },
+    title: "Call mum",
+    clientId: CID,
+    type: "task",
+    body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "about the trip" }] }] },
+    priority: "high",
+    dueDate: "2026-12-30T12:00:00.000Z",
+    remindAt: "2026-12-30T08:00:00.000Z",
   });
+  assert.deepEqual(JSON.parse(JSON.stringify(op.input)), op.input);
 });
 
-test("a capture op without extras stays exactly as before", () => {
-  const cid = "00000000-0000-4000-8000-000000000002";
-  assert.deepEqual(newCaptureOp("x", cid, 1).input, { title: "x", clientId: cid });
+test("plain text is queued without any details", () => {
+  assert.deepEqual(newCaptureOp(typed("Read 1984"), CID, 1).input, { title: "Read 1984", clientId: CID, type: "task" });
+});
+
+test("a time that has passed today keeps the date and sets no reminder", () => {
+  const { input } = newCaptureOp(typed("Test reminder today at 2pm"), CID, 1);
+  assert.deepEqual([input.title, input.dueDate, input.remindAt], ["Test reminder", "2026-12-29T12:00:00.000Z", undefined]);
+});
+
+test("inbox rows show captured details before and after syncing", () => {
+  const op = newCaptureOp(typed("Call mum tomorrow at 2pm !high"), CID, 1);
+  const details = { dueDate: "2026-12-30T12:00:00.000Z", remindAt: "2026-12-30T08:00:00.000Z", priority: "high" };
+  const server = { id: "i1", title: "Call mum", type: "task", status: "captured", areaId: null, projectId: null, recurrence: null, ...details } as InboxItem;
+  for (const [row] of [mergeInbox([], [op]), mergeInbox([server], [])]) {
+    const { dueDate, remindAt, priority } = row!.details;
+    assert.deepEqual({ dueDate, remindAt, priority }, details);
+  }
+});
+
+test("reminders of unsynced captures are planned until the server returns the item", () => {
+  const op = newCaptureOp(typed("Call mum tomorrow at 2pm"), CID, 1);
+  const plain = newCaptureOp(typed("Buy milk"), "00000000-0000-4000-8000-000000000002", 1);
+  assert.deepEqual(unsyncedReminders([], [op, plain]), [
+    { id: CID, title: "Call mum", status: "captured", remindAt: "2026-12-30T08:00:00.000Z" },
+  ]);
+  assert.deepEqual(unsyncedReminders([{ id: "i1", clientId: CID } as InboxItem], [op]), []);
+});
+
+test("menu matches: anywhere in the name, names that start with it first, capped", () => {
+  const items = ["Clients", "Client work", "New clients", "Home"].map((name) => ({ name }));
+  assert.deepEqual(matchNames(items, "CL", 4).map((i) => i.name), ["Clients", "Client work", "New clients"]);
+  assert.deepEqual(matchNames(items, "", 2).map((i) => i.name), ["Clients", "Client work"]);
+  assert.deepEqual(matchNames(items, "zzz", 4), []);
 });

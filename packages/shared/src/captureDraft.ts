@@ -6,13 +6,12 @@ import {
   shiftRanges,
   type CaptureDateValue,
   type CaptureToken,
-  type CreateInboxItemInput,
   type EntityToken,
-  type InboxType,
   type MenuTrigger,
-  type Priority,
   type TextRange,
-} from "@mogoj/shared";
+} from "./capture";
+import type { InboxType, Priority } from "./constants/enums";
+import type { CreateInboxItemInput } from "./schemas/inbox.schema";
 import { buildInboxCapture } from "./inboxCapture";
 
 // Quick Capture state. Typed text and the controls edit the same values: text always wins over the
