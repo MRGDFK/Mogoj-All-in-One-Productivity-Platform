@@ -28,9 +28,11 @@ import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useUIStore } from "@/store/useUIStore";
 import { getApiErrorMessage } from "@/lib/api";
-import { buildInboxCapture } from "@/lib/inboxCapture";
+import { captureInput } from "@/lib/captureDraft";
+import { askToNotify } from "@/lib/notify";
 import { isMacPlatform, matchesShortcut } from "@/lib/shortcut";
 import { cn } from "@/lib/utils";
+import { CaptureField, CapturePills, useCapture } from "@/components/capture/CaptureField";
 import { Button } from "@/components/shared/Button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/shared/DropdownMenu";
 import { CREATE_ACTIONS, runCreateAction } from "@/components/layout/createActions";
@@ -119,6 +121,7 @@ function useSaveToInbox() {
   const queryClient = useQueryClient();
   const createInbox = useCreateInboxItem();
   function save(item: CreateInboxItemInput) {
+    if (item.remindAt) askToNotify();
     queryClient.setQueryData<number>(["inbox", "unprocessed-count"], (n) => (n ?? 0) + 1);
     queryClient.setQueriesData<HQDashboard>({ queryKey: ["dashboard"] }, (old) =>
       old && { ...old, inboxUnprocessedCount: old.inboxUnprocessedCount + 1 },
@@ -176,19 +179,19 @@ function CaptureScreen({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { save, pending } = useSaveToInbox();
   const { data: inboxCount } = useUnprocessedInboxCount();
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState("");
+  const capture = useCapture();
+  const { fieldRef } = capture;
   const [type, setType] = useState<InboxType>("task");
-  const { supported: canSpeak, listening, toggle: toggleSpeak } = useDictation((heard) => setText((t) => append(t, heard)));
+  const { supported: canSpeak, listening, toggle: toggleSpeak } = useDictation((heard) => capture.setText((t) => append(t, heard)));
   const mod = isMacPlatform() ? "⌘" : "Ctrl";
 
   function submit(keepOpen: boolean) {
-    const item = buildInboxCapture(text, type);
+    const item = captureInput(capture.read, type);
     if (!item || pending) return;
     save(item);
     if (!keepOpen) return onClose();
-    setText("");
-    textRef.current?.focus();
+    capture.reset();
+    fieldRef.current?.focus();
   }
 
   function go(href: string) {
@@ -232,27 +235,35 @@ function CaptureScreen({ onClose }: { onClose: () => void }) {
         <label htmlFor="quick-capture-text" className="text-sm font-medium">
           What would you like to capture?
         </label>
-        <textarea
-          id="quick-capture-text"
-          ref={textRef}
-          autoFocus
-          rows={3}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+        <CaptureField
+          capture={capture}
+          multiline
+          className="mt-3 rounded-xl bg-black/40 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]"
+          textClassName="rounded-xl border px-3 py-2.5 text-[15px] leading-relaxed"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               submit(e.shiftKey);
             }
           }}
-          placeholder="A thought, task or link. The first line becomes the title."
-          className="mt-3 w-full resize-none rounded-xl max-sm:h-[5.25rem] border border-white/10 bg-black/40 px-3 py-2.5 text-[15px] leading-relaxed text-foreground shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)] outline-none placeholder:text-muted-foreground focus-visible:border-ring/60"
-        />
+        >
+          {({ className, ...field }) => (
+            <textarea
+              id="quick-capture-text"
+              autoFocus
+              rows={3}
+              placeholder="A thought, task or link. The first line becomes the title."
+              className={cn(className, "resize-none border-white/10 focus-visible:border-ring/60")}
+              {...field}
+            />
+          )}
+        </CaptureField>
+        <CapturePills capture={capture} className="mt-2" />
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => textRef.current?.focus()}
+            onClick={() => fieldRef.current?.focus()}
             className={cn(CHIP, !listening ? "border-white/15 bg-white/[0.07] text-foreground" : "border-white/10 text-muted-foreground")}
           >
             <Keyboard className="h-4 w-4" strokeWidth={1.75} /> Type
@@ -297,7 +308,7 @@ function CaptureScreen({ onClose }: { onClose: () => void }) {
               );
             })}
           </div>
-          <Button type="submit" disabled={!text.trim() || pending} className="max-sm:w-full">
+          <Button type="submit" disabled={!capture.read.title || pending} className="max-sm:w-full">
             Save to Inbox
           </Button>
         </div>
@@ -372,20 +383,21 @@ function CompactCaptureContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const keyboard = useKeyboardInset();
   const { save, pending } = useSaveToInbox();
-  const titleRef = useRef<HTMLInputElement>(null);
+  const capture = useCapture();
+  const { fieldRef: titleRef } = capture;
+  const title = capture.draft.text;
   const descRef = useRef<HTMLTextAreaElement>(null);
-  const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<InboxType>("task");
   const { supported: canSpeak, listening, toggle: toggleSpeak } = useDictation((heard) =>
     // Dictation fills the title first, then the description
-    title.trim() ? setDescription((d) => append(d, heard)) : setTitle((t) => append(t, heard)),
+    title.trim() ? setDescription((d) => append(d, heard)) : capture.setText((t) => append(t, heard)),
   );
   const current = TYPES.find((t) => t.value === type) ?? TYPES[0]!;
   const TypeIcon = current.icon;
 
   function submit() {
-    const item = buildInboxCapture(`${title}\n${description}`, type);
+    const item = captureInput(capture.read, type, description);
     if (!item || pending) return;
     save(item);
     onClose();
@@ -420,22 +432,26 @@ function CompactCaptureContent({ onClose }: { onClose: () => void }) {
           submit();
         }}
       >
-        <input
-          autoComplete="off"
-          ref={titleRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+        <CaptureField
+          capture={capture}
+          textClassName="px-2 pt-1.5 text-lg font-medium"
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
               descRef.current?.focus();
             }
           }}
-          enterKeyHint="next"
-          aria-label="What would you like to capture?"
-          placeholder={listening && !title ? "Listening…" : "What would you like to capture?"}
-          className="w-full bg-transparent px-2 pt-1.5 text-lg font-medium text-foreground outline-none placeholder:text-muted-foreground"
-        />
+        >
+          {(field) => (
+            <input
+              autoComplete="off"
+              enterKeyHint="next"
+              aria-label="What would you like to capture?"
+              placeholder={listening && !title ? "Listening…" : "What would you like to capture?"}
+              {...field}
+            />
+          )}
+        </CaptureField>
         <textarea
           autoComplete="off"
           ref={descRef}
@@ -446,6 +462,8 @@ function CompactCaptureContent({ onClose }: { onClose: () => void }) {
           placeholder={listening && title ? "Listening…" : "Description"}
           className="mt-1 max-h-32 w-full resize-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground [field-sizing:content]"
         />
+
+        <CapturePills capture={capture} className="mt-1 px-2" />
 
         <div className="mt-2 flex items-center gap-0.5">
           <DropdownMenu>
@@ -509,7 +527,7 @@ function CompactCaptureContent({ onClose }: { onClose: () => void }) {
             <button
               type="submit"
               aria-label="Save to Inbox"
-              disabled={!title.trim() || pending}
+              disabled={!capture.read.title || pending}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity duration-(--dur-fast) disabled:opacity-40"
             >
               <ArrowUp className="h-5 w-5" strokeWidth={2} />

@@ -45,6 +45,11 @@ describe("capture draft: picking from the menu", () => {
     const { draft } = typeAndPick(EMPTY_DRAFT, "Ship !h", { kind: "priority", id: "high", name: "high" });
     assert.deepEqual([draft.text, read(draft).priority, read(draft).title], ["Ship !high ", "high", "Ship"]);
   });
+  it("a picked priority replaces the current one, wherever it sits", () => {
+    const d = type("!h ship !low");
+    const { draft, caret } = pick(d, menuAt(d, 2, NOW)!, { kind: "priority", id: "high", name: "high" });
+    assert.deepEqual([draft.text, caret, read(draft).priority], ["!high ship", 6, "high"]);
+  });
   it("editing inside a picked name turns it back into text", () => {
     const d = typeAndPick(EMPTY_DRAFT, "Ship @m", mogoj).draft;
     const r = read(type("Ship @Moj App ", d));

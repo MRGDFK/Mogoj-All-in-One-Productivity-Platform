@@ -2,11 +2,15 @@
 
 import { m } from "motion/react";
 import type { InboxItem } from "@mogoj/shared";
-import { Trash2, Check } from "lucide-react";
+import { Bell, Trash2, Check } from "lucide-react";
+import { useAreas } from "@/hooks/useAreas";
 import { useDeleteInboxItem } from "@/hooks/useInbox";
+import { useProjects } from "@/hooks/useProjects";
 import { useUIStore } from "@/store/useUIStore";
 import { Badge } from "@/components/shared/Badge";
 import { Button } from "@/components/shared/Button";
+import { PRIORITY_LABELS, PriorityIcon } from "@/components/shared/PriorityIcon";
+import { dateSummary } from "@/components/tasks/DatePickerPopover";
 import { docToText } from "@/lib/tiptap";
 import { formatRelativeTime } from "@/lib/utils";
 
@@ -33,6 +37,7 @@ export function InboxItemCard({ item, index = 0 }: { item: InboxItem; index?: nu
         </div>
         <p className="truncate text-sm font-medium">{item.title}</p>
         {bodyText && <p className="mt-0.5 truncate text-sm text-muted-foreground">{bodyText}</p>}
+        <CapturedDetails item={item} />
       </div>
 
       {item.status === "captured" ? (
@@ -56,5 +61,30 @@ export function InboxItemCard({ item, index = 0 }: { item: InboxItem; index?: nu
         </Badge>
       )}
     </m.li>
+  );
+}
+
+/** What was typed along with the title: date, priority, project or area. */
+function CapturedDetails({ item }: { item: InboxItem }) {
+  const { data: areas } = useAreas({ status: "active" });
+  const { data: projects } = useProjects({});
+  const date = dateSummary(item);
+  const place = projects?.find((p) => p.id === item.projectId)?.name ?? areas?.find((a) => a.id === item.areaId)?.name;
+  if (!date && !item.priority && !place) return null;
+  return (
+    <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {date && (
+        <span className="flex items-center gap-1">
+          {item.remindAt && <Bell className="h-3 w-3 text-brand" aria-hidden />}
+          {date}
+        </span>
+      )}
+      {item.priority && (
+        <span className="flex items-center gap-1">
+          <PriorityIcon priority={item.priority} size={12} /> {PRIORITY_LABELS[item.priority]}
+        </span>
+      )}
+      {place && <span className="truncate">{place}</span>}
+    </p>
   );
 }
