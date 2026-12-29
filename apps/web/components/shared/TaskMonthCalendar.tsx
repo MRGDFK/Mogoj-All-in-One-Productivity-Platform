@@ -5,21 +5,20 @@ import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
 import type { Task, TaskQuery } from "@mogoj/shared";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useTasks, useUpdateTask, useUpdateTaskById } from "@/hooks/useTasks";
+import { noDrag, useDragSensors } from "@/hooks/useDragSensors";
 import { useAreas } from "@/hooks/useAreas";
 import { useProjects } from "@/hooks/useProjects";
 import { useUIStore } from "@/store/useUIStore";
-import { dayKey, dueDateForDay, gridRange, groupByDueDay, localDayKey, monthGrid, shiftMonth } from "@/lib/calendarGrid";
+import { dayKey, gridRange, groupByDueDay, localDayKey, monthGrid, shiftMonth } from "@/lib/calendarGrid";
+import { movedTo } from "@/lib/reschedule";
 import { cn } from "@/lib/utils";
 import { CompletionIcon } from "@/components/shared/CompletionIcon";
 import { NewTaskModal } from "@/components/tasks/NewTaskModal";
@@ -47,7 +46,7 @@ export function TaskMonthCalendar({ className }: { className?: string }) {
   const { data: areas } = useAreas({ status: "active" });
   const { data: projects } = useProjects();
   const reschedule = useUpdateTaskById();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const sensors = useDragSensors(4);
 
   const todayKey = localDayKey();
   const cells = monthGrid(year, month);
@@ -71,7 +70,7 @@ export function TaskMonthCalendar({ className }: { className?: string }) {
     const task = (tasks ?? []).find((t) => t.id === e.active.id);
     const target = e.over?.id;
     if (!task?.dueDate || typeof target !== "string" || dayKey(task.dueDate) === target) return;
-    reschedule.mutate({ id: task.id, input: { dueDate: dueDateForDay(target) } });
+    reschedule.mutate({ id: task.id, input: movedTo(task, target) });
   }
 
   const pills: { value: Filter; label: string }[] = [
@@ -235,7 +234,7 @@ function DayCell({
 function TaskChip({ task, todayKey }: { task: Task; todayKey: string }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} className={cn("touch-none outline-none", isDragging && "opacity-30")}>
+    <div ref={setNodeRef} {...attributes} {...listeners} className={cn("touch-manipulation select-none outline-none [-webkit-touch-callout:none]", isDragging && "opacity-30")}>
       <ChipBody task={task} todayKey={todayKey} />
     </div>
   );
@@ -272,7 +271,7 @@ function ChipBody({ task, todayKey, lifted }: { task: Task; todayKey: string; li
           e.stopPropagation();
           updateTask.mutate({ status: done ? "todo" : "done" });
         }}
-        onPointerDown={(e) => e.stopPropagation()}
+        {...noDrag}
         aria-label={done ? "Mark as not done" : "Mark as done"}
         className="mt-px shrink-0 text-muted-foreground hover:text-brand"
       >

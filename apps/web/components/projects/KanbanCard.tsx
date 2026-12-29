@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/shared/DropdownMenu";
 import { cn } from "@/lib/utils";
+import { noDrag } from "@/hooks/useDragSensors";
 import { BREATHE_STRIP_CLASS } from "@/lib/priorityBreath";
 
 const STRIP_LABEL: Record<Priority, string> = {
@@ -84,7 +85,7 @@ function KanbanCardImpl({ id, priority, breathing, onOpen, onDelete, children }:
       {...attributes}
       {...listeners}
       className={cn(
-        "spotlight group relative cursor-grab touch-none rounded-xl outline-none active:cursor-grabbing",
+        "spotlight group relative cursor-grab touch-manipulation select-none rounded-xl [-webkit-touch-callout:none] outline-none active:cursor-grabbing",
         "focus-visible:ring-2 focus-visible:ring-ring",
         // Leave a soft placeholder where the card was picked up
         isDragging && "opacity-30",
@@ -103,7 +104,7 @@ function KanbanCardImpl({ id, priority, breathing, onOpen, onDelete, children }:
             <button
               type="button"
               onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
+              {...noDrag}
               className={cn(
                 "touch-hit absolute right-2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity duration-(--dur-fast) hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
                 priority ? "top-8" : "top-2",

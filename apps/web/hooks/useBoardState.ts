@@ -2,14 +2,12 @@
 
 import { useEffect, useState } from "react";
 import {
-  PointerSensor,
   closestCorners,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { useDragSensors } from "@/hooks/useDragSensors";
 
 export interface BoardItem {
   id: string;
@@ -62,7 +60,7 @@ export function useBoardState<T extends BoardItem, S extends string>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceItems, statuses]);
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useDragSensors(6);
 
   function findColumnOfItem(id: string): BoardColumn<T, S> | undefined {
     return columns.find((col) => col.items.some((item) => item.id === id));

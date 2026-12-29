@@ -23,7 +23,8 @@ import { ViewToggle } from "@/components/shared/ViewToggle";
 import { AnimatedViewSwitch } from "@/components/shared/AnimatedViewSwitch";
 import { TaskMonthCalendar } from "@/components/shared/TaskMonthCalendar";
 import { TimelineView, spanToDates, taskToTimelineItem } from "@/components/shared/TimelineView";
-import { dueDateForDay, localDayKey } from "@/lib/calendarGrid";
+import { dayKey, localDayKey } from "@/lib/calendarGrid";
+import { movedTo } from "@/lib/reschedule";
 import { dayIndex } from "@/lib/timeline";
 import { FilterPopover, type FilterFieldConfig, type FilterState } from "@/components/shared/FilterPopover";
 import { SortPopover, type SortValue } from "@/components/shared/SortPopover";
@@ -215,6 +216,11 @@ export default function TasksPage({
     });
   }
 
+  function moveTaskTo(id: string, day: string, extra: { startDate?: Date } = {}) {
+    const task = visibleTasks.find((t) => t.id === id);
+    if (task) updateTaskById.mutate({ id, input: { ...movedTo(task, day), ...extra } });
+  }
+
   async function handleConfirmDelete() {
     if (!taskToDelete) return;
     try {
@@ -315,9 +321,9 @@ export default function TasksPage({
             onOpen={openTaskDetail}
             onReschedule={(id, span) => {
               const { start, end } = spanToDates(span);
-              updateTaskById.mutate({ id, input: { startDate: start, dueDate: end } });
+              moveTaskTo(id, dayKey(end), { startDate: start });
             }}
-            onScheduleToday={(id) => updateTaskById.mutate({ id, input: { dueDate: dueDateForDay(localDayKey()) } })}
+            onScheduleToday={(id) => moveTaskTo(id, localDayKey())}
             onNew={() => setNewTaskOpen(true)}
             newLabel="New task"
           />,
