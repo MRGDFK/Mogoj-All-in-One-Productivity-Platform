@@ -8,6 +8,7 @@
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-community/netinfo": "12.0.1",
     "@react-native-google-signin/google-signin": "^17.0.0",
+    "@sentry/react-native": "~8.28.1",
     "@tanstack/react-query": "^5.62.7",
     "expo": "~58.1.0",
     "expo-blur": "~58.0.6",
@@ -49,7 +50,8 @@
     "android": "expo start --android",
     "lint": "expo lint --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "update:preview": "EXPO_PUBLIC_API_URL=https://mogoj-api.vercel.app/api/v1 eas update --channel preview --environment preview --platform android"
+    "update:preview": "EXPO_PUBLIC_API_URL=https://mogoj.app/api/v1 eas update --channel preview --environment preview --platform android",
+    "update:sourcemaps": "eas env:exec preview 'sentry-expo-upload-sourcemaps dist'"
   },
   "private": true,
   "expo": {

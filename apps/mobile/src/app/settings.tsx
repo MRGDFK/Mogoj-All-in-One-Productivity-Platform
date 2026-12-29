@@ -1,12 +1,14 @@
-import { Alert, Image, ScrollView, Text, View } from "react-native";
+import { Alert, Image, Linking, ScrollView, Text, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
+import { CONTACT_EMAIL } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
 import { attentionItems, type AttentionItem } from "../lib/outbox";
 import { API_URL } from "../lib/config";
+import { problemEmailUrl } from "../lib/errorReporting";
 import { ApiRequestError } from "../lib/apiClient";
 import { colors, motion, space } from "../lib/theme";
 import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../components/ui";
@@ -48,6 +50,11 @@ export default function Settings() {
     } catch (err) {
       Alert.alert("Couldn't send the email", err instanceof ApiRequestError ? err.message : "Try again later.");
     }
+  }
+
+  function reportProblem() {
+    // Fails when the phone has no email app: show the address instead.
+    Linking.openURL(problemEmailUrl(user?.id)).catch(() => Alert.alert("No email app found", `Write to us at ${CONTACT_EMAIL}.`));
   }
 
   function resolve(item: AttentionItem) {
@@ -158,6 +165,7 @@ export default function Settings() {
           </Card>
         </Animated.View>
 
+        <Button label="Report a problem" tone="plain" onPress={reportProblem} />
         <Button label="Sign out" onPress={confirmSignOut} />
         <Button label="Delete account" tone="danger" onPress={() => router.push("/delete-account" as Href)} />
       </ScrollView>

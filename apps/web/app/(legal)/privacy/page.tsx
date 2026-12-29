@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
+import { CONTACT_EMAIL } from "@mogoj/shared";
 
 export const metadata: Metadata = { title: "Privacy Policy · Mogoj" };
-
-const CONTACT = "sharjilskhan3771@gmail.com";
 
 export default function PrivacyPage() {
   return (
@@ -27,6 +26,10 @@ export default function PrivacyPage() {
           <strong>Your content:</strong> the projects, areas, tasks, notes, resources, tags, inbox items and files you
           create, plus your app preferences and an activity log of changes you make.
         </li>
+        <li>
+          <strong>Crash reports:</strong> when Mogoj hits an error, we receive the error, where in the app it happened, your
+          app version, your browser or device type and your account ID. We remove the text you wrote and your email address.
+        </li>
         <li><strong>Sign-in sessions:</strong> tokens that keep you signed in on your devices.</li>
       </ul>
 
@@ -46,14 +49,14 @@ export default function PrivacyPage() {
       <p>
         The app is hosted on Vercel and your data is stored in a PostgreSQL database run by our hosting providers. Files
         you upload are stored with Cloudflare R2. Account emails (confirming your
-        address, resetting your password) are sent through Resend. These providers process data only on our behalf.
+        address, resetting your password) are sent through Resend. Crash reports are processed by Sentry. These providers process data only on our behalf.
       </p>
 
       <h2>Keeping and deleting your data</h2>
       <p>
         We keep your data for as long as you have an account. You can delete your account and everything in it, including
         uploaded files, under Settings → Delete account on the web or in the phone app. To get a copy of your data, or if
-        you can&apos;t sign in to delete it, email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address on your account. If you
+        you can&apos;t sign in to delete it, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> from the address on your account. If you
         signed in with Google, you can also remove Mogoj&apos;s access at{" "}
         <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
       </p>
@@ -63,7 +66,7 @@ export default function PrivacyPage() {
 
       <h2>Contact</h2>
       <p>
-        Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </p>
     </>
   );

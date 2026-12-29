@@ -37,7 +37,7 @@ Checked against the code on 2026-12-29. This replaces the November UI/UX audit a
 
 ## Phone browsers
 
-- Boards and the calendar use `PointerSensor` only, which competes with scrolling on touch. Plan: long-press to drag, plus a "Move to…" menu.
+- Boards and the calendar drag by holding a card. There is no "Move to…" menu for people who can't drag.
 - `Modal` has no side gutter or maximum height. Plan: a bottom sheet below `sm`.
 - No PWA: no manifest, offline capture or share target.
 
@@ -45,10 +45,9 @@ Checked against the code on 2026-12-29. This replaces the November UI/UX audit a
 
 | Item | Today |
 |---|---|
-| CI, integration and browser tests 📦 | Unit tests only, run by hand. `main` deploys straight to production, so this should come before the 🗄 items |
-| Password reset and email verification 🗄📦 | Not available; needs an email provider |
 | Login throttling | 10 attempts per 15 minutes, counted per server instance. No growing delay |
-| Logging and error tracking 📦 | `console` only |
+| Logging | `console`, plus Sentry for crashes. Crashes while Next.js renders on the server are not reported separately |
+| Usage numbers | No admin page: user counts come from the database, downloads from the GitHub release |
 | Pagination | List endpoints return everything |
 | Tags 🗄 | A table for resources, JSON on tasks |
 | Search 🗄 | Titles and names only, not note content |

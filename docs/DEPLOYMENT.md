@@ -15,6 +15,9 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional. Defaults `15m` and `30` (sliding: each refresh renews it). Leave unset or set 30 |
 | `ALLOW_REGISTRATION` | `false` closes `POST /auth/register` (defaults to closed in production) and Google sign-up for new emails |
 | `GOOGLE_CLIENT_IDS` | Optional: Google OAuth client IDs (comma-separated). Defaults to Mogoj's Web client in `config/env.ts` |
+| `RESEND_API_KEY` | Password reset and confirmation emails ([resend.com](https://resend.com), with `mogoj.app` verified as a sending domain). Without it, those requests return 503 in production |
+| `EMAIL_FROM` | Optional. Defaults to `Mogoj <no-reply@mogoj.app>` |
+| `SENTRY_DSN` | Optional: crash reports for the API. Unset, errors only go to the function log |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Optional; without all five, `POST /resources/upload-url` returns 503 |
 
 ## Vercel project: Web (root directory `apps/web`)
@@ -25,15 +28,29 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Optional override; defaults to Mogoj's Web client. Add the production origin under the client's Authorized JavaScript origins |
 | `API_ORIGIN` | The API project's public URL, no trailing slash. Read at build time; it must stay listed under `env` in `turbo.json` or Turbo strips it and the rewrite is missing |
 
+| `NEXT_PUBLIC_SENTRY_DSN` | Optional: crash reports from browsers |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Optional, all three together: the build uploads source maps so reports show real file names. A failed upload doesn't fail the build. Listed in `turbo.json` for the same reason as `API_ORIGIN` |
+
+"Automatically expose System Environment Variables" must be on (the default): it supplies the version shown in crash reports and support emails.
+
+## Checks before production
+
+`.github/workflows/ci.yml` runs three jobs on every push: `code` (typecheck, lint, unit), `api` (integration tests on real Postgres) and `browser` (Playwright). They only hold back a deploy when they are selected under **Settings → Deployment Checks** in both Vercel projects, so keep the job names stable.
+
+## Crash reports (Sentry)
+
+Three Sentry projects: API (Node), web (Browser JavaScript), phone (React Native). Turn on **Prevent Storing of IP Addresses** in each one's Security & Privacy settings. Reports are stripped by `packages/shared/src/errorReport.ts` before they leave the device: account ID only, no quoted text, emails, query strings, clicks or console output. Native Android crashes don't pass through that function, but they hold no app content.
+
 ## Mobile app (Android APK + over-the-air updates)
 
 Run from `apps/mobile`, signed in with `eas login`. If a change needs a new API route or field, deploy the API first.
 
 | Change | Command |
 |---|---|
-| JS only: screens, logic, styling, images used by screens | `pnpm update:preview --message "What changed"` |
+| JS only: screens, logic, styling, images used by screens | `pnpm update:preview --message "What changed"`, then `pnpm update:sourcemaps` so its crash reports are readable |
 | Native: new native library, `app.json`, `plugins/`, app icon, Expo SDK | `eas build --profile preview --platform android`, then install the APK over the current app |
 
+- Before the first build with Sentry, set `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` in the EAS `preview` environment (`eas env:set`; make the token `sensitive`, not `secret`, so updates from your Mac can upload source maps too). Without the last three, the Android build stops at the source map upload.
 - An update downloads when the app opens and is used on the next full restart (close it, then reopen).
 - It publishes the files on your Mac, committed or not. Run `pnpm typecheck && pnpm lint` and the tests first.
 - Use the script, not a bare `eas update`: without `--environment`, `.env.local` is bundled and the phone could be pointed at your Mac instead of the live API.

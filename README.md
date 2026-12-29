@@ -121,7 +121,9 @@ For the Android app, see [Running in ARCHITECTURE.md](docs/ARCHITECTURE.md#9-con
 
 ```bash
 pnpm typecheck && pnpm lint
-R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts "$R"/apps/mobile/src/lib/*.test.ts "$R"/packages/shared/src/*.test.ts
+pnpm test               # unit
+pnpm test:integration   # API on the local Postgres (mogoj_test)
+pnpm test:e2e           # browser, builds web first
 ```
 
 ### Documentation

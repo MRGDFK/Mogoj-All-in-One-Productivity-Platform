@@ -9,6 +9,8 @@ export * from "./monthGrid";
 export * from "./onboarding";
 export * from "./areaSections";
 export * from "./journal";
+export * from "./errorReport";
+export * from "./support";
 
 export * from "./schemas/common.schema";
 export * from "./schemas/document.schema";

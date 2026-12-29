@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
+import { setUser } from "@sentry/browser";
 import { usePathname } from "next/navigation";
 import type { AuthUser } from "@mogoj/shared";
 import { useMe } from "@/hooks/useAuth";
@@ -21,6 +22,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // the cookies of a sign-in that finished before it.
   const enabled = checksSession(usePathname());
   const { data: user, isLoading, isError, refetch } = useMe({ enabled });
+  const userId = user?.id;
+  // Only the ID goes into crash reports.
+  useEffect(() => setUser(userId ? { id: userId } : null), [userId]);
 
   return (
     <AuthContext.Provider value={{ user: user ?? null, isLoading, isError, retry: () => void refetch() }}>

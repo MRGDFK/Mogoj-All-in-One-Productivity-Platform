@@ -1,4 +1,5 @@
 // App entry: Expo Router's own entry, plus the two extra roots Android uses outside the main screen.
+import "./src/lib/errorReporting";
 import "expo-router/entry";
 import { AppRegistry } from "react-native";
 import { FloatingCapture } from "./src/capture/FloatingCapture";

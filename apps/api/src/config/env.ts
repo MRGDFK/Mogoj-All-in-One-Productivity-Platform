@@ -24,6 +24,8 @@ const envSchema = z.object({
   // Password reset and confirmation emails. Unset: printed in dev, 503 in production.
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).default("Mogoj <no-reply@mogoj.app>"),
+  // Crash reports. Unset: errors only go to the server log.
+  SENTRY_DSN: z.string().url().optional(),
   // Unset: open in dev, closed in production.
   ALLOW_REGISTRATION: z.enum(["true", "false"]).optional(),
 });

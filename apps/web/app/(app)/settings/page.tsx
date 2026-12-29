@@ -15,7 +15,8 @@ import { useRouter } from "next/navigation";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useNotificationPrefs } from "@/hooks/useNotificationPrefs";
 import { useOnboardingTour } from "@/hooks/useOnboardingTour";
-import type { NotificationPrefs } from "@mogoj/shared";
+import { reportProblemUrl, type NotificationPrefs } from "@mogoj/shared";
+import { APP_VERSION } from "@/lib/appVersion";
 import {
   DEFAULT_QUICK_CAPTURE_SHORTCUT,
   eventToShortcut,
@@ -88,6 +89,16 @@ export default function SettingsPage() {
       <NotificationSetting />
 
       <TourSetting />
+
+      <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
+        <div>
+          <h2 className="text-sm font-medium">Report a problem</h2>
+          <p className="text-xs text-muted-foreground">Opens an email to us with your app version filled in.</p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <a href={reportProblemUrl({ app: "web", version: APP_VERSION, userId: user.id })}>Write to us</a>
+        </Button>
+      </div>
 
       <div className="mt-6 border-t border-border pt-4">
         <Button

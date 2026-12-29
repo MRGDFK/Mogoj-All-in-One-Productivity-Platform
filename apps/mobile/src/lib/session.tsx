@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { AuthUser } from "@mogoj/shared";
 import { createApiClient, type ApiClient, type TokenPair, type TokenStore } from "./apiClient";
 import { API_URL, GOOGLE_WEB_CLIENT_ID } from "./config";
+import { setReportUser } from "./errorReporting";
 import { hydrateQueries, restoreSession } from "./restoreSession";
 import { clearUnsentCapture } from "./unsentCapture";
 
@@ -80,6 +81,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
     });
   }, [api, queryClient]);
+
+  const userId = user?.id;
+  useEffect(() => setReportUser(userId), [userId]);
 
   // Keep the saved profile in step with the session, and drop it when the session ends.
   useEffect(() => {

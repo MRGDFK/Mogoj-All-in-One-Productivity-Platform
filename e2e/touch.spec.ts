@@ -18,7 +18,8 @@ async function openBoard(page: Page) {
   await page.getByRole("button", { name: "Kanban" }).click();
   await page.waitForTimeout(600); // the view slides in
   const card = page.getByText("Card 3", { exact: true }).filter({ visible: true }).first();
-  await card.scrollIntoViewIfNeeded();
+  // Centered: at the edge of the screen the tab bar covers it
+  await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box = (await card.boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>

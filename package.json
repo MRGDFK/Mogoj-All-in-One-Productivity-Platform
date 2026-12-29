@@ -14,7 +14,7 @@
     "typecheck": "turbo run typecheck",
     "test": "pnpm --filter @mogoj/api run test",
     "test:integration": "pnpm --filter @mogoj/api run test:integration",
-    "test:e2e": "NEXT_PUBLIC_API_URL=/api/v1 API_ORIGIN=http://localhost:4100 pnpm --filter @mogoj/web build && pnpm --filter @mogoj/e2e test",
+    "test:e2e": "NEXT_PUBLIC_SENTRY_DSN=http://key@localhost:3100/1 NEXT_PUBLIC_API_URL=/api/v1 API_ORIGIN=http://localhost:4100 pnpm --filter @mogoj/web build && pnpm --filter @mogoj/e2e test",
     "db:migrate": "pnpm --filter @mogoj/api exec prisma migrate dev",
     "db:generate": "pnpm --filter @mogoj/api exec prisma generate",
     "db:migrate:deploy": "pnpm --filter @mogoj/api run db:migrate:deploy",

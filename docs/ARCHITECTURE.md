@@ -156,7 +156,7 @@ erDiagram
 - `planReminders` (shared) decides what to show: a morning digest, one reminder per task on its due day, and every exact reminder. The first two follow the notification settings; exact reminders always fire.
 - **Delivery is on the device; the server sends nothing.** Web: `WebReminders` runs timers while a tab is open, and shares shown ids through localStorage so several tabs don't repeat one. Phone: local notifications are rescheduled whenever tasks, inbox or settings sync, and then fire with the app closed. A phone capture's own reminder is scheduled at once (`remindOfCapture`), offline and from the floating box too; the next sync replaces it.
 - Unprocessed inbox items take part through `inboxReminders`. Once processed, the reminder belongs to the task.
-- Completing a repeating task creates the next one with its reminder shifted (`spawnNextOccurrence`). The date picker moves a reminder along with the day; calendar and timeline drags currently don't.
+- Completing a repeating task creates the next one with its reminder shifted (`spawnNextOccurrence`). The date picker moves a reminder along with the day, and so do calendar drags, timeline drags and "Schedule today" (`lib/reschedule.ts`).
 
 ### Tasks (`/tasks`)
 - Five always-mounted views: **Kanban**, list, cards, **Timeline** and **Calendar** (switching never unmounts — see `AnimatedViewSwitch`, which takes N panels and marks inactive ones `inert`).
@@ -206,7 +206,7 @@ sequenceDiagram
   participant C as controller (asyncHandler)
   participant S as service (Prisma)
   W->>A: request + cookies (+ X-CSRF-Token on mutations)
-  A->>A: helmet · cors(WEB_ORIGIN, credentials) · json 2mb · cookieParser
+  A->>A: helmet · cors(WEB_ORIGIN, credentials) · cookieParser · rate limit (per user when signed in, else per address) · json 2mb
   A->>R: route match
   R->>M: authMiddleware (all) · csrfMiddleware (mutations) · validate(params/query/body via @mogoj/shared)
   M->>C: typed input
@@ -218,10 +218,15 @@ sequenceDiagram
 
 Every service query filters by `userId`, which is the tenancy boundary.
 
+**Crashes.** `errorMiddleware` awaits `reportError` before replying to a 500, because Vercel may pause the function afterwards. The SDK is loaded on the first crash, not at startup. Web (`instrumentation-client.ts`, `ErrorScreen`) and phone (`lib/errorReporting.ts`, `CrashScreen`) report too; all three clean reports with `cleanErrorReport` (shared). No DSN means no reports.
+
 ### 6.2 Authentication
 
 - **Access token**: short-lived JWT in an httpOnly cookie.
 - **Refresh token**: rotated on every refresh; stored server-side **hashed** (`RefreshToken.tokenHash`) with `expiresAt` / `revokedAt`.
+- **Emailed links** (`utils/emailToken.ts`): signed tokens, nothing stored. The key covers the state the link depends on, so a reset link (30 minutes) dies once the password changes, and a confirmation link (7 days) once the email does. The token sits after `#`, out of server logs. A reset signs out every device. Sent through Resend with plain `fetch` (`utils/sendEmail.ts`).
+- **Unconfirmed email** (`emailVerifiedAt` is null) shows a banner and locks nothing.
+- **Deleting an account** needs the typed email, removes the rows by cascade and the uploaded files from R2 (`auth/userFiles.ts`).
 - **CSRF**: double-submit cookie `mogoj_csrf_token`; the web client echoes it as `X-CSRF-Token` on mutating requests.
 - **Silent refresh**: `apps/web/lib/api.ts` catches a 401, calls `/auth/refresh` once (concurrent 401s share one refresh promise), then retries the original request.
 - **Production**: the web app proxies `/api/v1`, so cookies are first-party: `SameSite=Lax; Secure`.
@@ -302,11 +307,11 @@ The browser asks the API for a presigned `PUT` URL (`POST /resources/upload-url`
 
 ## 8. API reference
 
-All routes are under `/api/v1`, require auth except `register` / `login` / `google` / `refresh`, and return `{ success, message, data }`.
+All routes are under `/api/v1`, require auth except `register` / `login` / `google` / `refresh` / `forgot-password` / `reset-password` / `verify-email`, and return `{ success, message, data }`.
 
 | Domain | Endpoints |
 |---|---|
-| auth | `POST /register` · `POST /login` · `POST /google` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` |
+| auth | `POST /register` · `POST /login` · `POST /google` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` · `POST /forgot-password` · `POST /reset-password` · `POST /verify-email` · `POST /resend-verification` · `DELETE /account` |
 | areas | `GET /` · `POST /` · `GET /:id` · `GET /:id/dashboard` · `PATCH /:id` · `DELETE /:id` |
 | projects | `GET /` · `POST /` · `GET /:id` · `GET /:id/kanban` · `PATCH /:id` · `DELETE /:id` |
 | tasks | `GET /` (optional `updatedSince`) · `POST /` · `GET /:id` · `PATCH /:id` (optional `ifUpdatedAt`: 409 if the task changed since that version; `dueDate`/`startDate: null` clears) · `DELETE /:id` · `GET /:id/subtasks` · `POST /:id/subtasks` · `POST /:id/worklogs` |
@@ -332,11 +337,10 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `goog
 
 **Verification**
 - `pnpm typecheck` and `pnpm lint` (zero warnings allowed) across all workspaces.
-- Unit tests (673 on 2026-12-29) use Node's built-in runner; no framework is installed. They cover pure logic in `apps/web/lib`, `apps/api/src/{modules,utils}`, `apps/mobile/src/lib` and `packages/shared/src`.
-  ```bash
-  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts "$R"/apps/mobile/src/lib/*.test.ts "$R"/packages/shared/src/*.test.ts
-  ```
-  Web lib files under test use relative imports because `@/` doesn't resolve under Node. There are no component, API integration or E2E tests, so check UI changes in the browser.
+- `pnpm test`: unit tests on Node's built-in runner, next to the logic they cover. Web lib files under test use relative imports because `@/` doesn't resolve under Node.
+- `pnpm test:integration`: the API against real Postgres (`mogoj_test`, never the dev database), including a check that no route shows one user another's data. A new `/:id` route must be added there or it fails.
+- `pnpm test:e2e`: builds web, then runs Playwright (`e2e/`) on ports 3100 and 4100. First time: `pnpm --filter @mogoj/e2e exec playwright install chromium`.
+- CI runs all of these on every push. There are no component tests, and nothing tests the phone's screens.
 - Don't run `next build` while `make dev` is running: both write `apps/web/.next`, and the build breaks the dev server's chunks.
 
 ## 10. Known limitations

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
+import { CONTACT_EMAIL } from "@mogoj/shared";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "Terms of Service · Mogoj" };
-
-const CONTACT = "sharjilskhan3771@gmail.com";
 
 export default function TermsPage() {
   return (
@@ -50,7 +49,7 @@ export default function TermsPage() {
       <h2>Ending your account</h2>
       <p>
         You can stop using Mogoj at any time and ask us to delete your account by emailing{" "}
-        <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
       </p>
 
       <h2>Changes</h2>
@@ -58,7 +57,7 @@ export default function TermsPage() {
 
       <h2>Contact</h2>
       <p>
-        Questions: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </p>
     </>
   );
