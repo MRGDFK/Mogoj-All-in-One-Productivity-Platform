@@ -10,10 +10,23 @@ import { ApiError } from "../../utils/ApiError.js";
 import { writeActivityLog } from "../activity/activity.service.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
 import { decideProcess, isUniqueViolation, processedTarget } from "./idempotency.js";
+import { carryOver } from "./carryOver.js";
 
 async function assertProjectOwnership(userId: string, projectId: string) {
   const project = await prisma.project.findFirst({ where: { id: projectId, userId } });
   if (!project) throw ApiError.badRequest("Invalid projectId");
+}
+
+/** The area to store with a capture: the project's own, which a given areaId must match. */
+async function resolveCapturedArea(userId: string, { projectId, areaId }: CreateInboxItemInput) {
+  if (!projectId) {
+    if (areaId) await assertAreaOwnership(userId, areaId);
+    return areaId;
+  }
+  const project = await prisma.project.findFirst({ where: { id: projectId, userId } });
+  if (!project) throw ApiError.badRequest("Invalid projectId");
+  if (areaId && areaId !== project.areaId) throw ApiError.badRequest("The project isn't in this area");
+  return project.areaId;
 }
 
 async function assertAreaOwnership(userId: string, areaId: string) {
@@ -50,6 +63,12 @@ export async function createInboxItem(userId: string, input: CreateInboxItemInpu
     body: toJsonInput(input.body),
     type: input.type,
     attachments: input.attachments,
+    areaId: await resolveCapturedArea(userId, input),
+    projectId: input.projectId,
+    priority: input.priority,
+    dueDate: input.dueDate,
+    remindAt: input.remindAt,
+    recurrence: toJsonInput(input.recurrence ?? undefined),
     clientId,
   };
 
@@ -157,21 +176,28 @@ async function promoteInboxItem(
     // No project or area is fine: it becomes a quick task.
     // areaId always mirrors the project's area once a project is chosen —
     // same rule as task.service.ts's createTask/updateTask.
-    let areaId = input.areaId;
-    if (input.projectId) {
-      const project = await prisma.project.findFirst({ where: { id: input.projectId, userId } });
+    const captured = item.projectId ? await prisma.project.findFirst({ where: { id: item.projectId, userId } }) : null;
+    const values = carryOver(item, captured?.areaId ?? null, input);
+    let areaId = values.areaId;
+    if (values.projectId) {
+      const project = await prisma.project.findFirst({ where: { id: values.projectId, userId } });
       if (!project) throw ApiError.badRequest("Invalid projectId");
       areaId = project.areaId;
-    } else if (input.areaId) {
-      await assertAreaOwnership(userId, input.areaId);
+    } else if (areaId) {
+      await assertAreaOwnership(userId, areaId);
     }
 
     const taskData: Prisma.TaskUncheckedCreateInput = {
       userId,
       title: item.title,
       description: toJsonInput(item.body),
-      projectId: input.projectId,
+      projectId: values.projectId,
       areaId,
+      priority: values.priority,
+      dueDate: values.dueDate,
+      remindAt: values.remindAt,
+      recurrence: toJsonInput(values.recurrence ?? undefined),
+      isRecurring: Boolean(values.recurrence),
     };
     const { task, updated } = await prisma.$transaction(async (tx) => {
       const task = await tx.task.create({ data: taskData });

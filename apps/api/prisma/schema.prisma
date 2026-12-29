@@ -164,6 +164,8 @@ model Area {
   resources Resource[] @relation("ResourceAreas")
   notes     Note[]
 
+  capturedInboxItems InboxItem[]
+
   @@index([userId, status])
   @@map("areas")
 }
@@ -194,6 +196,7 @@ model Project {
   notes     Note[]
 
   promotedFromInboxItem InboxItem? @relation("PromotedProject")
+  capturedInboxItems    InboxItem[] @relation("CapturedProject")
 
   @@index([userId, status])
   @@index([areaId])
@@ -357,6 +360,16 @@ model InboxItem {
   promotedToResourceId  String?   @unique
   promotedToResource    Resource? @relation("PromotedResource", fields: [promotedToResourceId], references: [id], onDelete: SetNull)
 
+  // Captured up front ("tomorrow 2pm !high @Project"), same format as Task; carried over when processed.
+  areaId     String?
+  area       Area?     @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  projectId  String?
+  project    Project?  @relation("CapturedProject", fields: [projectId], references: [id], onDelete: SetNull)
+  priority   Priority?
+  dueDate    DateTime?
+  remindAt   DateTime?
+  recurrence Json?
+
   attachments String[] @default([])
   // Client-generated id (mobile) so a retried capture returns the same row.
   clientId    String?
@@ -365,6 +378,8 @@ model InboxItem {
 
   @@unique([userId, clientId])
   @@index([userId, status])
+  @@index([areaId])
+  @@index([projectId])
   @@map("inbox_items")
 }
 

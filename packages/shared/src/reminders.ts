@@ -35,6 +35,16 @@ export interface ReminderTask {
   remindAt?: string | null;
 }
 
+/**
+ * Unprocessed inbox items as reminder tasks. No due date on purpose: only their exact reminder fires,
+ * and the digest keeps counting tasks. Once processed, the reminder belongs to the task.
+ */
+export function inboxReminders(items: { id: string; title: string; status: string; remindAt?: string | null }[]): ReminderTask[] {
+  return items
+    .filter((i) => i.status === "captured" && i.remindAt)
+    .map((i) => ({ id: i.id, title: i.title, status: "todo", dueDate: null, remindAt: i.remindAt }));
+}
+
 export interface PlannedReminder {
   /** Stable across re-plans, so a reminder already shown can be recognised */
   id: string;

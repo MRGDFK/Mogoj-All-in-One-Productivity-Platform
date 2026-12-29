@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { boundedDocSchema, DOCUMENT_LIMITS } from "./document.schema";
-import { InboxType } from "../constants/enums";
+import { InboxType, Priority } from "../constants/enums";
+import { recurrenceSchema } from "../recurrence";
 
 const tiptapDocSchema = boundedDocSchema(DOCUMENT_LIMITS.short);
+const prioritySchema = z.enum([Priority.LOW, Priority.MEDIUM, Priority.HIGH, Priority.CRITICAL]);
 
 export const createInboxItemSchema = z.object({
   title: z.string().min(1).max(300),
@@ -11,6 +13,13 @@ export const createInboxItemSchema = z.object({
     .enum([InboxType.TASK, InboxType.PROJECT, InboxType.NOTE, InboxType.IDEA])
     .default(InboxType.TASK),
   attachments: z.array(z.string().url()).max(10).default([]),
+  // Optional details, in the same format as a task; processing into a task carries them over.
+  areaId: z.string().cuid().optional(),
+  projectId: z.string().cuid().optional(),
+  priority: prioritySchema.optional(),
+  dueDate: z.preprocess((val) => (val === "" || val === null ? undefined : val), z.coerce.date().optional()),
+  remindAt: z.preprocess((val) => (val === "" || val === null ? undefined : val), z.coerce.date().optional()),
+  recurrence: recurrenceSchema.nullable().optional(),
   // Client-generated id so an offline capture can be retried without duplicating.
   clientId: z.string().uuid().optional(),
 });
@@ -30,8 +39,13 @@ export type UpdateInboxItemInput = z.infer<typeof updateInboxItemSchema>;
 export const processInboxItemSchema = z.discriminatedUnion("target", [
   z.object({
     target: z.literal("task"),
-    areaId: z.string().cuid().optional(),
-    projectId: z.string().cuid().optional(),
+    // Left out: keep what was captured. null: clear it.
+    areaId: z.string().cuid().nullable().optional(),
+    projectId: z.string().cuid().nullable().optional(),
+    priority: prioritySchema.optional(),
+    dueDate: z.union([z.null(), z.coerce.date()]).optional(),
+    remindAt: z.union([z.null(), z.coerce.date()]).optional(),
+    recurrence: recurrenceSchema.nullable().optional(),
   }),
   z.object({
     target: z.literal("project"),
