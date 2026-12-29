@@ -18,7 +18,9 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "migrate:vercel": "if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; else echo \"skip prisma migrate deploy (VERCEL_ENV=${VERCEL_ENV:-unset})\"; fi",
     "lint": "eslint src --max-warnings 0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test ../web/lib/*.test.ts src/modules/*/*.test.ts src/utils/*.test.ts ../mobile/src/lib/*.test.ts ../../packages/shared/src/*.test.ts",
+    "test:integration": "export DATABASE_URL=\"${TEST_DATABASE_URL:-postgresql://mogoj:mogoj@localhost:5433/mogoj_test}\" && export DIRECT_URL=\"$DATABASE_URL\" && prisma migrate deploy && tsx --test src/integration/*.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.716.0",

@@ -5,6 +5,8 @@ build/
 .next/
 out/
 coverage/
+playwright-report/
+test-results/
 .turbo/
 .env
 .env.*

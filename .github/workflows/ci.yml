@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TEST_DATABASE_URL: postgresql://mogoj:mogoj@localhost:5432/mogoj_test
+  # Throwaway values: the API refuses to start without them.
+  DATABASE_URL: postgresql://mogoj:mogoj@localhost:5432/mogoj_test
+  WEB_ORIGIN: http://localhost:3000
+  JWT_ACCESS_SECRET: ci-only-access-secret-at-least-32-chars
+  JWT_REFRESH_SECRET: ci-only-refresh-secret-at-least-32-chars
+  CSRF_SECRET: ci-only-csrf-secret-at-least-32-chars
+
+jobs:
+  # Vercel's Deployment Checks refer to these jobs by name: keep "code", "api" and "browser" stable.
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &postgres
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: mogoj, POSTGRES_PASSWORD: mogoj, POSTGRES_DB: mogoj_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U mogoj -d mogoj_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm test:integration
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: *postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @mogoj/e2e exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: e2e/playwright-report }
