@@ -179,7 +179,7 @@ function ProcessForm({ item, onClose }: { item: InboxItem; onClose: () => void }
       )}
 
       {target === "task" && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[2fr_3fr]">
           <div className="space-y-1.5">
             <Label>Priority</Label>
             <Select value={priority} onValueChange={(p) => setPriority(p as Priority)}>
