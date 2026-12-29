@@ -1,5 +1,8 @@
 import type { Request } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { parseBearerToken } from "../utils/clientAuth.js";
+import { ACCESS_TOKEN_COOKIE } from "../utils/cookieOptions.js";
+import { verifyAccessToken } from "../utils/generateToken.js";
 
 // The default in-memory store is per instance; on serverless each instance
 // counts separately, so these limits are best-effort, not a hard guarantee.
@@ -13,5 +16,17 @@ function authKey(req: Request): string {
   return `${ipKeyGenerator(req.ip ?? "")}|${email}`;
 }
 
-export const globalLimiter = rateLimit({ ...base, windowMs: 15 * 60 * 1000, limit: 600, message });
+// Signed-in requests count per user, for the same reason. The signature is checked (no database), so
+// invented tokens can't mint new allowances; everything else counts against the address.
+function globalKey(req: Request): string {
+  const token = parseBearerToken(req.header("authorization")) ?? (req.cookies?.[ACCESS_TOKEN_COOKIE] as string | undefined);
+  try {
+    if (token) return `user:${verifyAccessToken(token).sub}`;
+  } catch {
+    // expired or invalid: fall through to the address
+  }
+  return ipKeyGenerator(req.ip ?? "");
+}
+
+export const globalLimiter = rateLimit({ ...base, windowMs: 15 * 60 * 1000, limit: 600, message, keyGenerator: globalKey });
 export const authLimiter = rateLimit({ ...base, windowMs: 15 * 60 * 1000, limit: 10, message, keyGenerator: authKey });
