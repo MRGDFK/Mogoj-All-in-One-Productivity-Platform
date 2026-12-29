@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import { describe, it, test } from "node:test";
 import assert from "node:assert/strict";
-import { planReminders, readNotificationPrefs, reminderAt, reminderPreset, reminderState, moveReminder, withNotificationPrefs, type ReminderTask } from "./reminders";
+import { inboxReminders, planReminders, readNotificationPrefs, reminderAt, reminderPreset, reminderState, moveReminder, withNotificationPrefs, type ReminderTask } from "./reminders";
 
 // Times are local (the device schedules in its own timezone); due dates are noon-UTC calendar days.
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
@@ -148,4 +148,20 @@ test("moveReminder keeps the reminder's offset from the due day when the day mov
   assert.equal(moveReminder(null, "2026-12-15", r), r);
   assert.equal(moveReminder("2026-12-08", null, r), r);
   assert.equal(moveReminder("2026-12-08", "2026-12-15", null), null);
+});
+
+describe("inboxReminders", () => {
+  const prefs = readNotificationPrefs({ notifications: { enabled: true } });
+  const now = new Date(2026, 11, 29, 10, 0);
+  const item = { id: "i1", title: "Call Rafi", status: "captured", remindAt: new Date(2026, 11, 29, 14, 0).toISOString() };
+
+  it("plans only the exact reminder: no digest or due-day entry", () => {
+    const plan = planReminders(inboxReminders([item]), prefs, now);
+    assert.deepEqual(plan.map((r) => [r.kind, r.title]), [["at", "Call Rafi"]]);
+  });
+  it("skips processed items (the task owns the reminder) and items without one", () => {
+    assert.deepEqual(inboxReminders([{ ...item, status: "processed" }, { ...item, remindAt: null }]), []);
+    // An API that doesn't have the field yet
+    assert.deepEqual(inboxReminders([{ id: "i2", title: "x", status: "captured" }]), []);
+  });
 });
