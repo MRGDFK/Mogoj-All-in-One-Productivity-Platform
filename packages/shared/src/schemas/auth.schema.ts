@@ -27,6 +27,23 @@ export const refreshTokenBodySchema = z.object({
 });
 export type RefreshTokenBody = z.infer<typeof refreshTokenBodySchema>;
 
+export const forgotPasswordSchema = z.object({ email: z.string().email().toLowerCase() });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** `token` comes from the emailed link. */
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(2000),
+  password: registerSchema.shape.password,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const verifyEmailSchema = resetPasswordSchema.pick({ token: true });
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+
+/** Typing the account's own email confirms the deletion. */
+export const deleteAccountSchema = forgotPasswordSchema;
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+
 export const updateProfileSchema = z.object({
   name: z.string().min(1).max(100).optional(),
   avatar: z.string().url().max(2048).optional().nullable(),
@@ -43,6 +60,8 @@ export const authUserSchema = z.object({
   email: z.string().email(),
   avatar: z.string().nullable(),
   preferences: z.record(z.string(), z.unknown()),
+  /** null: not confirmed yet. Missing on profiles the phone saved before this existed. */
+  emailVerifiedAt: z.date().nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

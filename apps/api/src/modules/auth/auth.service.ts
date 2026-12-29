@@ -14,6 +14,7 @@ import { toJsonInput } from "../../utils/prismaJson.js";
 import { decideRefresh } from "./refreshPolicy.js";
 import { decideGoogleSignIn } from "./googlePolicy.js";
 import { verifyGoogleIdToken } from "./googleIdentity.js";
+import { sendVerificationEmail } from "./account.service.js";
 
 const PUBLIC_USER_SELECT = {
   id: true,
@@ -21,6 +22,7 @@ const PUBLIC_USER_SELECT = {
   email: true,
   avatar: true,
   preferences: true,
+  emailVerifiedAt: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -61,6 +63,9 @@ export async function registerUser(input: RegisterInput) {
     data: { name: input.name, email: input.email, passwordHash, preferences: toJsonInput(NEW_USER_PREFERENCES) },
     select: PUBLIC_USER_SELECT,
   });
+
+  // The account works without it, and Settings can send it again.
+  await sendVerificationEmail(user.id).catch((err) => console.error("Confirmation email failed", err));
 
   const tokens = await issueTokens(user.id);
   return { user, tokens };
@@ -114,7 +119,7 @@ export async function googleSignIn(idToken: string) {
       await prisma.$transaction([
         prisma.authAccount.create({ data: { ...account, userId: decision.userId } }),
         // tokenVersion bump: access tokens are stateless, so this is what ends them too.
-        prisma.user.update({ where: { id: decision.userId }, data: { passwordHash: null, tokenVersion: { increment: 1 } } }),
+        prisma.user.update({ where: { id: decision.userId }, data: { passwordHash: null, tokenVersion: { increment: 1 }, emailVerifiedAt: new Date() } }),
         prisma.refreshToken.updateMany({
           where: { userId: decision.userId, revokedAt: null },
           data: { revokedAt: new Date() },
@@ -128,6 +133,7 @@ export async function googleSignIn(idToken: string) {
           name: (google.name ?? google.email.split("@")[0]!).slice(0, 100),
           email: google.email,
           avatar: google.picture,
+          emailVerifiedAt: new Date(),
           preferences: toJsonInput(NEW_USER_PREFERENCES),
           authAccounts: { create: account },
         },

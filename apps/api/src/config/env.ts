@@ -21,6 +21,9 @@ const envSchema = z.object({
   // Comma-separated OAuth client IDs whose Google ID tokens we accept. Public values, so Mogoj's
   // Web client is the default; set the env var to replace it.
   GOOGLE_CLIENT_IDS: z.string().min(1).default("801080388796-l4nf0jbv8pmlmu9kv6shg1h8vkh68e7h.apps.googleusercontent.com"),
+  // Password reset and confirmation emails. Unset: printed in dev, 503 in production.
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(1).default("Mogoj <no-reply@mogoj.app>"),
   // Unset: open in dev, closed in production.
   ALLOW_REGISTRATION: z.enum(["true", "false"]).optional(),
 });

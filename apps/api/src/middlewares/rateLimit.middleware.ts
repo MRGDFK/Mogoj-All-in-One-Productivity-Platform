@@ -30,3 +30,11 @@ function globalKey(req: Request): string {
 
 export const globalLimiter = rateLimit({ ...base, windowMs: 15 * 60 * 1000, limit: 600, message, keyGenerator: globalKey });
 export const authLimiter = rateLimit({ ...base, windowMs: 15 * 60 * 1000, limit: 10, message, keyGenerator: authKey });
+// Each request sends someone an email: per typed address when signed out, per user when signed in.
+export const emailLimiter = rateLimit({
+  ...base,
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  message,
+  keyGenerator: (req) => (req.body?.email ? authKey(req) : globalKey(req)),
+});

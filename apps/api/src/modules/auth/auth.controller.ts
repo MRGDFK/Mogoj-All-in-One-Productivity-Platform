@@ -1,7 +1,17 @@
 import type { Request, Response } from "express";
 import { refreshTokenBodySchema } from "@mogoj/shared";
-import type { RegisterInput, LoginInput, GoogleLoginInput, UpdateProfileInput } from "@mogoj/shared";
+import type {
+  RegisterInput,
+  LoginInput,
+  GoogleLoginInput,
+  UpdateProfileInput,
+  ForgotPasswordInput,
+  ResetPasswordInput,
+  VerifyEmailInput,
+  DeleteAccountInput,
+} from "@mogoj/shared";
 import * as authService from "./auth.service.js";
+import * as accountService from "./account.service.js";
 import { sendSuccess } from "../../utils/ApiResponse.js";
 import { env } from "../../config/env.js";
 import { ApiError } from "../../utils/ApiError.js";
@@ -119,4 +129,32 @@ export const updateProfile = asyncHandler(async (req: Request, res: Response) =>
   const input = req.body as UpdateProfileInput;
   const user = await authService.updateUserProfile(req.user!.id, input);
   sendSuccess(res, 200, "Profile updated", user);
+});
+
+export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
+  await accountService.requestPasswordReset((req.body as ForgotPasswordInput).email);
+  sendSuccess(res, 200, "If that email has an account, a reset link is on its way", null);
+});
+
+export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
+  const { token, password } = req.body as ResetPasswordInput;
+  await accountService.resetPassword(token, password);
+  clearAuthCookies(res); // every session just ended, this browser's included
+  sendSuccess(res, 200, "Password changed", null);
+});
+
+export const verifyEmail = asyncHandler(async (req: Request, res: Response) => {
+  await accountService.verifyEmail((req.body as VerifyEmailInput).token);
+  sendSuccess(res, 200, "Email confirmed", null);
+});
+
+export const resendVerification = asyncHandler(async (req: Request, res: Response) => {
+  await accountService.sendVerificationEmail(req.user!.id);
+  sendSuccess(res, 200, "Confirmation email sent", null);
+});
+
+export const deleteAccount = asyncHandler(async (req: Request, res: Response) => {
+  await accountService.deleteAccount(req.user!.id, (req.body as DeleteAccountInput).email);
+  clearAuthCookies(res);
+  sendSuccess(res, 200, "Account deleted", null);
 });

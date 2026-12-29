@@ -95,6 +95,8 @@ model User {
   preferences  Json     @default("{}")
   // Bumped to invalidate every access token issued before (e.g. when Google takes over the account).
   tokenVersion Int      @default(0)
+  // null: the address was never confirmed. Set by the emailed link, a password reset or Google.
+  emailVerifiedAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import { usePathname } from "next/navigation";
 import type { AuthUser } from "@mogoj/shared";
 import { useMe } from "@/hooks/useAuth";
-import { isAuthRoute } from "@/lib/routeAccess";
+import { checksSession } from "@/lib/routeAccess";
 
 interface AuthContextValue {
   user: AuthUser | null | undefined;
@@ -17,9 +17,9 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({ user: undefined, isLoading: true, isError: false, retry: () => {} });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  // Not on /login or /register: there is no session to check, and a slow failed refresh would clear
+  // Not on the sign-in and emailed-link pages: there is no session to check, and a slow failed refresh would clear
   // the cookies of a sign-in that finished before it.
-  const enabled = !isAuthRoute(usePathname());
+  const enabled = checksSession(usePathname());
   const { data: user, isLoading, isError, refetch } = useMe({ enabled });
 
   return (
