@@ -6,6 +6,7 @@ import type { AuthUser } from "@mogoj/shared";
 import { createApiClient, type ApiClient, type TokenPair, type TokenStore } from "./apiClient";
 import { API_URL, GOOGLE_WEB_CLIENT_ID } from "./config";
 import { hydrateQueries, restoreSession } from "./restoreSession";
+import { clearUnsentCapture } from "./unsentCapture";
 
 const TOKENS_KEY = "mogoj.tokens";
 /** Last known profile, so the app opens without waiting for the server. */
@@ -83,7 +84,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Keep the saved profile in step with the session, and drop it when the session ends.
   useEffect(() => {
     if (user) void Storage.setItem(USER_KEY, JSON.stringify(user));
-    else if (status === "signedOut") void Storage.removeItem(USER_KEY);
+    else if (status === "signedOut") {
+      clearUnsentCapture();
+      void Storage.removeItem(USER_KEY);
+    }
   }, [user, status]);
 
   const value: Session = {

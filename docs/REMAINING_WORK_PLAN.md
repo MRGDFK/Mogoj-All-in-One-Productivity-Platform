@@ -10,7 +10,7 @@ Checked against the code on 2026-12-29. This replaces the November UI/UX audit a
 |---|---|
 | Reminders don't follow a drag | Moving a task in the calendar or timeline, or "Schedule today", changes the date but leaves the reminder on the old day (`TaskMonthCalendar.tsx`, `tasks/page.tsx`). The date picker does move it (`moveReminder`) |
 | Reminders with everything closed 🗄📦 | The web needs an open tab; the phone needs to have synced since the reminder was set. Fixing this means push notifications |
-| Phone Quick Capture details | Chips show what was understood, without highlights in the text. Date and priority can't be changed in the Process sheet, only on the task afterwards |
+| Phone Process sheet details | Date and priority can't be changed in the Process sheet, only on the task afterwards |
 | Language in the Inbox page's own box | Plain text only |
 | Repeat phrases ("every monday at 9am") | Left as plain text on purpose |
 

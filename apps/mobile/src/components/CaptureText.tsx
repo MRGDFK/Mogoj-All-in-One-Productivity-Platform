@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInputSelectionChangeEvent } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInput, type TextInputSelectionChangeEvent } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery } from "@tanstack/react-query";
@@ -11,16 +11,19 @@ import {
   menuAt,
   pick,
   readDraft,
+  setDate,
   typeText,
   type Area,
   type CaptureChoice,
+  type CaptureDraft,
+  type CaptureDateValue,
   type CaptureToken,
   type InboxType,
   type Priority,
   type Project,
 } from "@mogoj/shared";
 import { withOfflineCache } from "../lib/cache";
-import { matchNames } from "../lib/capture";
+import { dateLabel, highlightParts, matchNames, type TextPart } from "../lib/capture";
 import { dayKey } from "../lib/deadline";
 import type { CapturedDetails } from "../lib/outbox";
 import { useSession } from "../lib/session";
@@ -29,7 +32,7 @@ import { dateDraftSummary } from "./DateSheet";
 import { EntityIcon } from "./EntityIcon";
 
 const PRIORITIES: Priority[] = ["critical", "high", "medium", "low"];
-const label = (p: Priority) => p[0]!.toUpperCase() + p.slice(1);
+export const priorityLabel = (p: Priority) => p[0]!.toUpperCase() + p.slice(1);
 /** What fits above the keyboard; typing narrows it down. */
 const MENU_MAX = 4;
 
@@ -50,12 +53,32 @@ export function usePlaces() {
   return { areas, projects };
 }
 
+const HIGHLIGHT = {
+  date: { color: "#9db5ff", backgroundColor: "rgba(124,156,255,0.2)" },
+  place: { color: colors.foreground, backgroundColor: "rgba(255,255,255,0.14)" },
+};
+const highlightStyle = ({ kind, value }: TextPart) =>
+  kind === "priority"
+    ? { color: colors.prio[value as Priority], backgroundColor: `${colors.prio[value as Priority]}2e` }
+    : kind && HIGHLIGHT[kind];
+
 /** A capture box's text and the details read from it; the web's rules, from @mogoj/shared. */
-export function useCaptureText() {
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [caret, setCaret] = useState(0);
+export function useCaptureText(initial: CaptureDraft = EMPTY_DRAFT) {
+  const [draft, setDraft] = useState(initial);
+  const [caret, setCaret] = useState(initial.text.length);
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  const nextCaret = useRef<number | null>(initial.text.length || null);
   const places = usePlaces();
-  const read = readDraft(draft, new Date());
+  const now = new Date();
+  const read = readDraft(draft, now);
+  const trigger = menuAt(draft, caret, now);
+
+  // Text changed from here, not the keyboard: put the caret where the change ended
+  useEffect(() => {
+    if (nextCaret.current === null) return;
+    ref.current?.setSelection(nextCaret.current, nextCaret.current);
+    nextCaret.current = null;
+  }, [draft.text]);
 
   function setText(text: string) {
     const edit = diffEdit(draft.text, text);
@@ -63,32 +86,66 @@ export function useCaptureText() {
     setDraft(typeText(draft, text));
   }
 
+  function edit(next: CaptureDraft, at: number) {
+    setDraft(next);
+    setCaret(at);
+    nextCaret.current = at;
+  }
+
+  const plain = (d: CaptureDraft, kinds: CaptureToken["kind"][]) => read.tokens.filter((t) => kinds.includes(t.kind)).reduce(dismissToken, d);
+
   return {
     ...places,
+    draft,
     text: draft.text,
     setText,
     read,
-    trigger: menuAt(draft, caret, new Date()),
-    /** For the TextInput holding the text */
+    trigger,
+    dateLabel: dateLabel(read.date, now),
+    /** For the TextInput holding the text. Highlights are styled children, which Android draws inside the field. */
     field: {
-      value: draft.text,
+      ref,
       onChangeText: setText,
       onSelectionChange: (e: TextInputSelectionChangeEvent) => {
         const { start, end } = e.nativeEvent.selection;
         if (start === end) setCaret(start);
       },
+      cursorColor: colors.brand,
+      selectionHandleColor: colors.brand,
+      selectionColor: "rgba(124,156,255,0.4)",
+      children: draft.text
+        ? highlightParts(draft.text, read.tokens).map((p, i) =>
+            p.kind ? (
+              <Text key={i} style={highlightStyle(p)}>
+                {p.text}
+              </Text>
+            ) : (
+              p.text
+            ),
+          )
+        : null,
     },
     choose(choice: CaptureChoice) {
-      const trigger = menuAt(draft, caret, new Date());
       if (!trigger) return;
       const next = pick(draft, trigger, choice);
-      setDraft(next.draft);
-      setCaret(next.caret);
+      edit(next.draft, next.caret);
     },
+    /** Types "!", "@" or "#" at the caret, which opens its menu; pressed again, takes it back. */
+    toggleMenu(char: "!" | "@" | "#") {
+      const from = trigger ? trigger.start : caret;
+      const rest = draft.text.slice(trigger ? from + 1 + trigger.query.length : from);
+      const before = draft.text.slice(0, from);
+      const insert = trigger?.char === char ? "" : (/\S$/.test(before) ? " " : "") + char;
+      edit(typeText(draft, before + insert + rest), from + insert.length);
+      ref.current?.focus();
+    },
+    setDate: (value: CaptureDateValue) => setDraft(setDate(draft, value, new Date())),
+    /** Drops the date; words it was read from stay as plain text. */
+    removeDate: () => setDraft({ ...plain(draft, ["date", "time"]), date: null }),
     /** Turns what was understood back into plain text. */
-    keepAsText: (kinds: CaptureToken["kind"][]) =>
-      setDraft(read.tokens.filter((t) => kinds.includes(t.kind)).reduce(dismissToken, draft)),
-    input: (type: InboxType, body?: string) => captureInput(read, type, body),
+    keepAsText: (kinds: CaptureToken["kind"][]) => setDraft(plain(draft, kinds)),
+    /** `description`: a separate field for the body; lines pasted into the text itself stay part of it. */
+    input: (type: InboxType, description = "") => captureInput(read, type, `${read.body}\n${description}`),
     reset() {
       setDraft(EMPTY_DRAFT);
       setCaret(0);
@@ -97,76 +154,77 @@ export function useCaptureText() {
 }
 export type CaptureText = ReturnType<typeof useCaptureText>;
 
-/** Under a capture box: the !, @ or # menu while one is being typed, otherwise what was understood. */
-export function CaptureAssist({ capture }: { capture: CaptureText }) {
-  const { read, trigger, areas, projects } = capture;
+/** The !, @ or # menu while one is being typed. */
+export function captureMenu({ trigger, areas, projects, choose }: CaptureText): ReactNode {
+  if (!trigger) return null;
+  const active = projects.filter((p) => p.status === "active" && areas.some((a) => a.id === p.areaId));
+  const options: { name: string; choice: CaptureChoice; hint?: string; icon: ReactNode }[] =
+    trigger.char === "!"
+      ? PRIORITIES.map((p) => ({ name: priorityLabel(p), choice: { kind: "priority", id: p, name: p }, icon: <PriorityDot priority={p} /> }))
+      : trigger.char === "@"
+        ? active.map((p) => ({
+            name: p.name,
+            choice: { kind: "project", id: p.id, name: p.name, areaId: p.areaId },
+            hint: areas.find((a) => a.id === p.areaId)?.name,
+            icon: <EntityIcon icon={p.icon} color={p.color} />,
+          }))
+        : areas.map((a) => ({
+            name: a.name,
+            choice: { kind: "area", id: a.id, name: a.name },
+            icon: <EntityIcon icon={a.icon} color={a.color} />,
+          }));
+  const matches = matchNames(options, trigger.query, MENU_MAX);
+  if (!matches.length) return null;
+  return (
+    <View style={s.menu}>
+      {matches.map((o) => (
+        <Pressable
+          key={o.choice.id}
+          accessibilityRole="button"
+          accessibilityLabel={o.hint ? `${o.name}, ${o.hint}` : o.name}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            choose(o.choice);
+          }}
+          style={({ pressed }) => [s.option, pressed && { backgroundColor: colors.cardPressed }]}
+        >
+          <View style={s.optionIcon}>{o.icon}</View>
+          <Text style={s.optionText} numberOfLines={1}>
+            {o.name}
+          </Text>
+          {o.hint ? (
+            <Text style={s.hint} numberOfLines={1}>
+              {o.hint}
+            </Text>
+          ) : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
-  if (trigger) {
-    const active = projects.filter((p) => p.status === "active" && areas.some((a) => a.id === p.areaId));
-    const options: { name: string; choice: CaptureChoice; hint?: string; icon: ReactNode }[] =
-      trigger.char === "!"
-        ? PRIORITIES.map((p) => ({ name: label(p), choice: { kind: "priority", id: p, name: p }, icon: <PriorityDot priority={p} /> }))
-        : trigger.char === "@"
-          ? active.map((p) => ({
-              name: p.name,
-              choice: { kind: "project", id: p.id, name: p.name, areaId: p.areaId },
-              hint: areas.find((a) => a.id === p.areaId)?.name,
-              icon: <EntityIcon icon={p.icon} color={p.color} />,
-            }))
-          : areas.map((a) => ({
-              name: a.name,
-              choice: { kind: "area", id: a.id, name: a.name },
-              icon: <EntityIcon icon={a.icon} color={a.color} />,
-            }));
-    const matches = matchNames(options, trigger.query, MENU_MAX);
-    if (matches.length) {
-      return (
-        <View style={s.menu}>
-          {matches.map((o) => (
-            <Pressable
-              key={o.choice.id}
-              accessibilityRole="button"
-              accessibilityLabel={o.hint ? `${o.name}, ${o.hint}` : o.name}
-              onPress={() => {
-                void Haptics.selectionAsync();
-                capture.choose(o.choice);
-              }}
-              style={({ pressed }) => [s.option, pressed && { backgroundColor: colors.cardPressed }]}
-            >
-              <View style={s.optionIcon}>{o.icon}</View>
-              <Text style={s.optionText} numberOfLines={1}>
-                {o.name}
-              </Text>
-              {o.hint ? (
-                <Text style={s.hint} numberOfLines={1}>
-                  {o.hint}
-                </Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </View>
-      );
-    }
-  }
+/** Under the Inbox's one-line box: the menu, otherwise what was understood. */
+export function CaptureAssist({ capture }: { capture: CaptureText }) {
+  const { read, areas, projects } = capture;
+  const menu = captureMenu(capture);
+  if (menu) return menu;
 
   const { date, priority } = read;
-  const summary = date && detailsSummary(date);
+  const summary = capture.dateLabel;
   const project = projects.find((p) => p.id === read.project?.id);
   const area = areas.find((a) => a.id === read.areaId);
-  if (!summary && !priority && !area) {
-    return <Text style={[s.hint, s.empty]}>Try “tomorrow 2pm”, !priority, @project or #area</Text>;
-  }
+  if (!summary && !priority && !area) return null;
   return (
     <View style={s.pills}>
       {summary ? (
         <Pill
-          icon={<Ionicons name={date.remindAt ? "notifications-outline" : "calendar-outline"} size={14} color={date.remindAt ? colors.brand : colors.muted} />}
+          icon={<Ionicons name={date?.remindAt ? "notifications-outline" : "calendar-outline"} size={14} color={date?.remindAt ? colors.brand : colors.muted} />}
           text={summary}
-          onRemove={() => capture.keepAsText(["date", "time"])}
+          onRemove={capture.removeDate}
         />
       ) : null}
       {priority ? (
-        <Pill icon={<PriorityDot priority={priority} />} text={label(priority)} onRemove={() => capture.keepAsText(["priority"])} />
+        <Pill icon={<PriorityDot priority={priority} />} text={priorityLabel(priority)} onRemove={() => capture.keepAsText(["priority"])} />
       ) : null}
       {project ? (
         <Pill icon={<EntityIcon icon={project.icon} color={project.color} size={14} />} text={project.name} onRemove={() => capture.keepAsText(["project"])} />
@@ -179,13 +237,18 @@ export function CaptureAssist({ capture }: { capture: CaptureText }) {
           onRemove={project ? undefined : () => capture.keepAsText(["area"])}
         />
       ) : null}
-      {read.timePast ? (
-        <Text accessibilityLiveRegion="polite" style={s.past}>
-          That time has already passed today, so no reminder is set.
-        </Text>
-      ) : null}
+      <PastTime capture={capture} />
     </View>
   );
+}
+
+/** "today at 2pm" typed at 3pm. */
+export function PastTime({ capture }: { capture: CaptureText }) {
+  return capture.read.timePast ? (
+    <Text accessibilityLiveRegion="polite" style={s.past}>
+      That time has passed today, so no reminder is set.
+    </Text>
+  ) : null;
 }
 
 const detailsSummary = (d: Pick<CapturedDetails, "dueDate" | "remindAt" | "recurrence">) =>
@@ -211,7 +274,7 @@ export function DetailsLine({ details, areas, projects }: { details: CapturedDet
       {details.priority ? (
         <View style={s.detail}>
           <PriorityDot priority={details.priority} />
-          <Text style={s.hint}>{label(details.priority)}</Text>
+          <Text style={s.hint}>{priorityLabel(details.priority)}</Text>
         </View>
       ) : null}
       {place ? (
@@ -256,7 +319,6 @@ const s = StyleSheet.create({
   optionIcon: { width: 20, alignItems: "center" },
   optionText: { flex: 1, color: colors.foreground, fontSize: 15, fontWeight: "500" },
   hint: { color: colors.muted, fontSize: 12.5, flexShrink: 1 },
-  empty: { paddingHorizontal: space.sm, minHeight: 20 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   pill: {
     flexDirection: "row",

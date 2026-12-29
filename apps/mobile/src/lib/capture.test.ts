@@ -1,19 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { captureInput, EMPTY_DRAFT, readDraft, typeText, type InboxItem } from "@mogoj/shared";
-import { appendHeard, fillFromDictation, matchNames } from "./capture";
+import { dateLabel, fillFromDictation, highlightParts, matchNames } from "./capture";
 import { mergeInbox, newCaptureOp, unsyncedReminders } from "./outbox";
 
 process.env.TZ = "Asia/Dhaka";
 const CID = "00000000-0000-4000-8000-000000000001";
 const NOW = new Date(2026, 11, 29, 14, 20);
 const typed = (text: string, body = "") => captureInput(readDraft(typeText(EMPTY_DRAFT, text), NOW), "task", body)!;
-
-test("full-page capture: dictation fills an empty box, then continues the text", () => {
-  assert.equal(appendHeard("", " buy milk "), "buy milk");
-  assert.equal(appendHeard("Groceries\nbuy milk  ", "and eggs"), "Groceries\nbuy milk and eggs");
-  assert.equal(appendHeard("keep", "   "), "keep");
-});
 
 // Dictation (web useDictation + append): fills the title first, then the description.
 test("dictation fills an empty title first", () => {
@@ -84,4 +78,32 @@ test("menu matches: anywhere in the name, names that start with it first, capped
   assert.deepEqual(matchNames(items, "CL", 4).map((i) => i.name), ["Clients", "Client work", "New clients"]);
   assert.deepEqual(matchNames(items, "", 2).map((i) => i.name), ["Clients", "Client work"]);
   assert.deepEqual(matchNames(items, "zzz", 4), []);
+});
+
+const parts = (text: string) => highlightParts(text, readDraft(typeText(EMPTY_DRAFT, text), NOW).tokens).map((p) => [p.text, p.kind]);
+
+test("highlights: a date and the time next to it are one highlight, and no text is lost", () => {
+  assert.deepEqual(parts("Test today at 4pm"), [["Test ", undefined], ["today at 4pm", "date"]]);
+  assert.deepEqual(parts("today call mum 4pm !high ok"), [
+    ["today", "date"],
+    [" call mum ", undefined],
+    ["4pm", "date"],
+    [" ", undefined],
+    ["!high", "priority"],
+    [" ok", undefined],
+  ]);
+  assert.deepEqual(parts("Read 1984"), [["Read 1984", undefined]]);
+  assert.deepEqual(parts(""), []);
+});
+
+test("date label: today and tomorrow by name, the time when the reminder is that day", () => {
+  const at = (day: string, remindAt: string | null = null, recurrence: { freq: "weekly"; interval: number; basis: "due" } | null = null) =>
+    dateLabel({ dueDate: `${day}T12:00:00.000Z`, remindAt, recurrence }, NOW)?.replace("\u202f", " ");
+  assert.equal(at("2026-12-29", "2026-12-29T10:00:00.000Z"), "Today, 4:00 PM");
+  assert.equal(at("2026-12-30"), "Tomorrow");
+  assert.equal(at("2027-01-03"), "Sun, Jan 3");
+  assert.equal(at("2026-12-30", "2026-12-29T03:00:00.000Z"), "Tomorrow");
+  assert.equal(at("2026-12-30", null, { freq: "weekly", interval: 1, basis: "due" }), "Tomorrow · Weekly");
+  assert.equal(dateLabel({ dueDate: null, remindAt: "2026-12-30T08:00:00.000Z", recurrence: null }, NOW)?.replace("\u202f", " "), "Tomorrow, 2:00 PM");
+  assert.equal(dateLabel(null, NOW), null);
 });

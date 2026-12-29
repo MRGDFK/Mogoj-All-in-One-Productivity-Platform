@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider } from "../lib/session";
 import { OutboxProvider } from "../lib/outboxContext";
 import { colors } from "../lib/theme";
-import { QuickCaptureProvider } from "../components/QuickCapture";
 import { SidePanelProvider } from "../components/SidePanel";
 import { setupNotifications } from "../lib/notifications";
 
@@ -18,20 +17,19 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <OutboxProvider>
-          <QuickCaptureProvider>
-            <SidePanelProvider>
-              <StatusBar style="light" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                  animation: "fade",
-                }}
-              >
-                <Stack.Screen name="capture" options={{ animation: "slide_from_bottom", gestureEnabled: true }} />
-              </Stack>
-            </SidePanelProvider>
-          </QuickCaptureProvider>
+          <SidePanelProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+                animation: "fade",
+              }}
+            >
+              {/* Draws its own backdrop and entrance over the screen it was opened from */}
+              <Stack.Screen name="capture" options={{ presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }} />
+            </Stack>
+          </SidePanelProvider>
         </OutboxProvider>
       </SessionProvider>
     </QueryClientProvider>
