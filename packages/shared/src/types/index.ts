@@ -164,6 +164,12 @@ export interface InboxItem {
   promotedToTaskId: string | null;
   promotedToProjectId: string | null;
   promotedToResourceId: string | null;
+  areaId: string | null;
+  projectId: string | null;
+  priority: Priority | null;
+  dueDate: string | null;
+  remindAt: string | null;
+  recurrence: Recurrence | null;
   clientId: string | null;
   attachments: string[];
   createdAt: string;

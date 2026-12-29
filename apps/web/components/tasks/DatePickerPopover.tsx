@@ -95,7 +95,13 @@ export function DatePickerPopover({
           )}
         </PopoverTrigger>
       )}
-      <PopoverContent className="w-[320px] rounded-2xl p-3">
+      <PopoverContent
+        className="max-h-(--radix-popover-content-available-height) w-[320px] overflow-y-auto rounded-2xl p-3"
+        collisionPadding={8}
+        // A dialog's scroll lock would swallow these for a popover outside its box
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+      >
         {open && (
           <PickerBody
             initial={value}

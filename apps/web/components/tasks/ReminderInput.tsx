@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
+import { askToNotify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -28,7 +29,7 @@ export function ReminderInput({
   function commit(next: string) {
     const iso = next ? new Date(next).toISOString() : null;
     if (iso === (value ? new Date(value).toISOString() : null)) return;
-    if (iso && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+    if (iso) askToNotify();
     onChange(iso);
   }
 

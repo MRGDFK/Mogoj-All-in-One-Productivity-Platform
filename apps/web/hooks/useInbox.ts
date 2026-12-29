@@ -8,6 +8,7 @@ import type {
   ProcessInboxItemInput,
 } from "@mogoj/shared";
 import { api } from "@/lib/api";
+import { claimReminder } from "@/lib/notify";
 import { QUERY_KEYS } from "@/lib/queryCache";
 
 const INBOX_KEY = QUERY_KEYS.inbox;
@@ -26,6 +27,7 @@ export function useInboxItems(query: InboxQuery = {}) {
 // Polls lightly so the sidebar badge stays fresh even if the inbox is
 // processed from another tab/device.
 export function useUnprocessedInboxCount() {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: [...INBOX_KEY, "unprocessed-count"],
     queryFn: async () => {
@@ -33,6 +35,8 @@ export function useUnprocessedInboxCount() {
         params: { status: "captured" },
       });
       if (!data.success) throw new Error(data.message);
+      // The same list WebReminders plans from, so its reminders stay fresh without a second poll
+      queryClient.setQueryData([...INBOX_KEY, { status: "captured" }], data.data);
       return data.data.length;
     },
     refetchInterval: 60 * 1000,
@@ -90,7 +94,9 @@ export function useProcessInboxItem(id: string) {
       if (!data.success) throw new Error(data.message);
       return data.data;
     },
-    onSuccess: () => {
+    onSuccess: (item) => {
+      // The task owns the reminder now: keep another tab's stale timer from firing the inbox one too
+      if (item.remindAt) claimReminder(`at:${item.id}:${item.remindAt}`);
       queryClient.invalidateQueries({ queryKey: INBOX_KEY });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.projects });
