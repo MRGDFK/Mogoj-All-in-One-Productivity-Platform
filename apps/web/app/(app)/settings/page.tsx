@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuthContext } from "@/providers/AuthProvider";
-import { useUpdateProfile, useLogout } from "@/hooks/useAuth";
+import { useDeleteAccount, useUpdateProfile, useLogout } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 import { Avatar } from "@/components/shared/Avatar";
+import { Modal } from "@/components/shared/Modal";
 import { useRouter } from "next/navigation";
 import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useNotificationPrefs } from "@/hooks/useNotificationPrefs";
@@ -96,6 +97,64 @@ export default function SettingsPage() {
           Log out
         </Button>
       </div>
+
+      <DeleteAccountSetting email={user.email} />
+    </div>
+  );
+}
+
+function DeleteAccountSetting({ email }: { email: string }) {
+  const remove = useDeleteAccount();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    // Full load: drops everything this tab still holds about the account.
+    remove.mutate({ email: typed.trim() }, { onSuccess: () => window.location.assign("/") });
+  }
+
+  return (
+    <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
+      <div>
+        <h2 className="text-sm font-medium">Delete account</h2>
+        <p className="text-xs text-muted-foreground">Removes your account and everything in it, for good.</p>
+      </div>
+      <Button variant="outline" size="sm" className="shrink-0 text-destructive" onClick={() => setOpen(true)}>
+        Delete account
+      </Button>
+      <Modal
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          setTyped("");
+          remove.reset();
+        }}
+        title="Delete your account?"
+        description="Your tasks, projects, areas, resources, journal and uploaded files are deleted right away. This can't be undone."
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="delete-email">
+              Type <span className="break-all text-foreground">{email}</span> to confirm
+            </Label>
+            <Input id="delete-email" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </div>
+          {remove.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(remove.error)}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={typed.trim().toLowerCase() !== email.toLowerCase() || remove.isPending || remove.isSuccess}
+            >
+              {remove.isPending || remove.isSuccess ? "Deleting…" : "Delete my account"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

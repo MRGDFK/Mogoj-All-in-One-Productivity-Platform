@@ -15,7 +15,7 @@ async function userFromToken(purpose: "reset" | "verify", token: string): Promis
   const id = emailTokenUserId(token);
   const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
   if (!user || !emailTokenMatches(purpose, token, user)) {
-    throw ApiError.badRequest("This link has expired or was already used. Ask for a new one.");
+    throw ApiError.badRequest("This link has expired or was already used.");
   }
   return user;
 }
@@ -59,7 +59,7 @@ export async function resetPassword(token: string, password: string): Promise<vo
         emailVerifiedAt: user.emailVerifiedAt ?? new Date(), // the link reached them, so the address is theirs
       },
     });
-    if (count === 0) throw ApiError.badRequest("This link has expired or was already used. Ask for a new one.");
+    if (count === 0) throw ApiError.badRequest("This link has expired or was already used.");
     await tx.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
   });
 }

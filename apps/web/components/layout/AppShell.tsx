@@ -7,6 +7,7 @@ import { ResourceDetailSheet } from "@/components/resources/ResourceDetailSheet"
 import { QuickCaptureDialog } from "@/components/layout/QuickCaptureDialog";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { GlobalCreateDialogs } from "@/components/layout/createActions";
+import { VerifyEmailBanner } from "@/components/layout/VerifyEmailBanner";
 import { WebReminders } from "@/components/layout/WebReminders";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
 
@@ -18,7 +19,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
         <Header />
-        <main className="flex-1 overflow-y-auto px-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-2 lg:pb-6">{children}</main>
+        <main className="flex-1 overflow-y-auto px-1 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-3 sm:px-2 lg:pb-6">
+          <VerifyEmailBanner />
+          {children}
+        </main>
       </div>
       <TaskDetailPanel />
       <ProjectDetailSheet />

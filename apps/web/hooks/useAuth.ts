@@ -2,10 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ApiResponse,
   AuthUser,
+  DeleteAccountInput,
+  ForgotPasswordInput,
   GoogleLoginInput,
   LoginInput,
   RegisterInput,
+  ResetPasswordInput,
   UpdateProfileInput,
+  VerifyEmailInput,
 } from "@mogoj/shared";
 import { api, fetchMe } from "@/lib/api";
 
@@ -88,4 +92,24 @@ export function useUpdateProfile() {
       queryClient.setQueryData(ME_QUERY_KEY, user);
     },
   });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: (input: ForgotPasswordInput) => api.post("/auth/forgot-password", input) });
+}
+
+export function useResetPassword() {
+  return useMutation({ mutationFn: (input: ResetPasswordInput) => api.post("/auth/reset-password", input) });
+}
+
+export function useVerifyEmail() {
+  return useMutation({ mutationFn: (input: VerifyEmailInput) => api.post("/auth/verify-email", input) });
+}
+
+export function useResendVerification() {
+  return useMutation({ mutationFn: () => api.post("/auth/resend-verification") });
+}
+
+export function useDeleteAccount() {
+  return useMutation({ mutationFn: (input: DeleteAccountInput) => api.delete("/auth/account", { data: input }) });
 }

@@ -1,5 +1,5 @@
 import { Alert, Image, ScrollView, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,13 +7,14 @@ import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
 import { attentionItems, type AttentionItem } from "../lib/outbox";
 import { API_URL } from "../lib/config";
+import { ApiRequestError } from "../lib/apiClient";
 import { colors, motion, space } from "../lib/theme";
 import { Button, Card, PressableCard, Screen, styles, useBottomInset } from "../components/ui";
 import { OfflineMarker } from "../components/TabBar";
 import { NotificationSettings } from "../components/NotificationSettings";
 
 export default function Settings() {
-  const { user, signOut } = useSession();
+  const { user, api, signOut } = useSession();
   const outbox = useOutbox();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -38,6 +39,15 @@ export default function Settings() {
         { text: "Sign out", style: "destructive", onPress: () => void doSignOut() },
       ],
     );
+  }
+
+  async function resendConfirmation() {
+    try {
+      await api.request("POST", "/auth/resend-verification");
+      Alert.alert("Email sent", `Open the link we sent to ${user?.email}.`);
+    } catch (err) {
+      Alert.alert("Couldn't send the email", err instanceof ApiRequestError ? err.message : "Try again later.");
+    }
   }
 
   function resolve(item: AttentionItem) {
@@ -91,6 +101,16 @@ export default function Settings() {
           </Card>
         </Animated.View>
 
+        {/* undefined on a profile saved before this existed: only null means "not confirmed" */}
+        {user?.emailVerifiedAt === null ? (
+          <PressableCard onPress={() => void resendConfirmation()} style={{ gap: space.xs }} accessibilityRole="button">
+            <Text style={styles.text}>Confirm your email</Text>
+            <Text style={styles.muted}>
+              Needed to reset your password if you forget it. Tap to send the link again.
+            </Text>
+          </PressableCard>
+        ) : null}
+
         <Animated.View entering={FadeInDown.duration(motion.slow).easing(motion.ease).delay(40)}>
           <Card style={{ gap: space.xs }}>
             <Text style={styles.section}>Sync</Text>
@@ -138,7 +158,8 @@ export default function Settings() {
           </Card>
         </Animated.View>
 
-        <Button label="Sign out" tone="danger" onPress={confirmSignOut} />
+        <Button label="Sign out" onPress={confirmSignOut} />
+        <Button label="Delete account" tone="danger" onPress={() => router.push("/delete-account" as Href)} />
       </ScrollView>
     </Screen>
   );

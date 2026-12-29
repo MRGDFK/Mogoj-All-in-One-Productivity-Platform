@@ -1,10 +1,11 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSession } from "../lib/session";
 import { ApiRequestError } from "../lib/apiClient";
+import { WEB_URL } from "../lib/config";
 import { colors, radius, space, surfaces } from "../lib/theme";
 import { Button, Card, styles } from "../components/ui";
 import { MogojMark } from "../components/MogojMark";
@@ -24,6 +25,14 @@ const loginStyles = StyleSheet.create({
     boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), 0 12px 32px rgba(0,0,0,0.5), 0 0 40px -10px rgba(124,156,255,0.6)",
   },
 });
+
+function WebLink({ label, path }: { label: string; path: string }) {
+  return (
+    <Pressable accessibilityRole="link" hitSlop={12} onPress={() => void Linking.openURL(`${WEB_URL}${path}`)}>
+      <Text style={{ color: colors.brand, fontSize: 14, fontWeight: "600" }}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function Login() {
   const { status, signIn, signInWithGoogle } = useSession();
@@ -117,6 +126,10 @@ export default function Login() {
           </View>
           <Button label="Continue with Google" tone="plain" icon={<GoogleMark />} onPress={google} disabled={busy} />
         </Card>
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: space.xl, marginTop: space.lg }}>
+          <WebLink label="Create account" path="/register" />
+          <WebLink label="Forgot password?" path="/forgot-password" />
+        </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

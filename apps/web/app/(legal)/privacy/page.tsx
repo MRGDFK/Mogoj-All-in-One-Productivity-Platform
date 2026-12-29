@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className="text-xs">Last updated: December 3, 2026</p>
+      <p className="text-xs">Last updated: December 30, 2026</p>
 
       <p>
         Mogoj is a personal productivity app for organising projects, areas, resources and tasks. This page explains what
@@ -45,13 +45,15 @@ export default function PrivacyPage() {
       <h2>Where it is stored</h2>
       <p>
         The app is hosted on Vercel and your data is stored in a PostgreSQL database run by our hosting providers. Files
-        you upload are stored with Cloudflare R2. These providers process data only on our behalf.
+        you upload are stored with Cloudflare R2. Account emails (confirming your
+        address, resetting your password) are sent through Resend. These providers process data only on our behalf.
       </p>
 
       <h2>Keeping and deleting your data</h2>
       <p>
-        We keep your data for as long as you have an account. To delete your account and everything in it, or to get a
-        copy of your data, email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address on your account. If you
+        We keep your data for as long as you have an account. You can delete your account and everything in it, including
+        uploaded files, under Settings → Delete account on the web or in the phone app. To get a copy of your data, or if
+        you can&apos;t sign in to delete it, email <a href={`mailto:${CONTACT}`}>{CONTACT}</a> from the address on your account. If you
         signed in with Google, you can also remove Mogoj&apos;s access at{" "}
         <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
       </p>
