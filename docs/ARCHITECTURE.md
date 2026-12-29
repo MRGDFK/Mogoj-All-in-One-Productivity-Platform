@@ -154,7 +154,7 @@ erDiagram
 ### Reminders and repeats
 - One date field everywhere (`DatePickerPopover`): day, reminder (on the day, a day early, or any custom time) and repeat. Its value is `{ dueDate, remindAt, recurrence }`; `remindAt` is an exact instant.
 - `planReminders` (shared) decides what to show: a morning digest, one reminder per task on its due day, and every exact reminder. The first two follow the notification settings; exact reminders always fire.
-- **Delivery is on the device; the server sends nothing.** Web: `WebReminders` runs timers while a tab is open, and shares shown ids through localStorage so several tabs don't repeat one. Phone: local notifications are rescheduled whenever tasks, inbox or settings sync, and then fire with the app closed.
+- **Delivery is on the device; the server sends nothing.** Web: `WebReminders` runs timers while a tab is open, and shares shown ids through localStorage so several tabs don't repeat one. Phone: local notifications are rescheduled whenever tasks, inbox or settings sync, and then fire with the app closed. A phone capture's own reminder is scheduled at once (`remindOfCapture`), offline and from the floating box too; the next sync replaces it.
 - Unprocessed inbox items take part through `inboxReminders`. Once processed, the reminder belongs to the task.
 - Completing a repeating task creates the next one with its reminder shifted (`spawnNextOccurrence`). The date picker moves a reminder along with the day; calendar and timeline drags currently don't.
 
@@ -257,7 +257,7 @@ flowchart LR
 
 **Reading the text.** `parseCapture` (`packages/shared/src/capture.ts`) is a pure function: text, now, picked entities and dismissed ranges in; tokens with positions, a clean title, a local day and a local time out. The rules are in `capture.test.ts`. `captureDateValue` turns the result into the date picker's value.
 
-**One shared state.** `apps/web/lib/captureDraft.ts` holds the text, the picked projects and areas (by id, so names can contain spaces), the ranges the user turned back into plain text, and the date set in the picker. Typed text wins over the stored date, and changing a control removes the matching text, so the latest change always counts. `components/capture/CaptureField.tsx` draws the highlights on a mirror layer behind a real `<input>` or `<textarea>`: anything that affects text layout must go in `textClassName`, or the two layers drift apart.
+**One shared state.** `packages/shared/src/captureDraft.ts` holds the text, the picked projects and areas (by id, so names can contain spaces), the ranges the user turned back into plain text, and the date set in the picker. Typed text wins over the stored date, and changing a control removes the matching text, so the latest change always counts. `components/capture/CaptureField.tsx` draws the highlights on a mirror layer behind a real `<input>` or `<textarea>`: anything that affects text layout must go in `textClassName`, or the two layers drift apart. The phone uses the same state through `apps/mobile/src/components/CaptureText.tsx` in all three of its capture boxes, and shows chips under the text instead of highlights.
 
 **Creating.** `POST /inbox` checks that the area and project belong to the user and that the project is in the area; a project alone sets its area. A repeated `clientId` returns the first item.
 

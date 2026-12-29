@@ -9,6 +9,7 @@ import { useOutbox } from "../lib/outboxContext";
 import { withOfflineCache } from "../lib/cache";
 import { buildProcessInput, type InboxRow } from "../lib/outbox";
 import { colors, space } from "../lib/theme";
+import { DetailsLine } from "./CaptureText";
 import { Button, Chip, styles as ui } from "./ui";
 import { Sheet } from "./Sheet";
 
@@ -47,8 +48,8 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
     if (!row) return;
     setItem(row);
     setTarget("task");
-    setAreaId("");
-    setProjectId("");
+    setAreaId(row.details.areaId ?? "");
+    setProjectId(row.details.projectId ?? "");
     setError(null);
   }, [row]);
 
@@ -59,7 +60,7 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
 
   function submit() {
     if (!item) return;
-    const built = buildProcessInput(target, areaId, projectId);
+    const built = buildProcessInput(target, areaId, projectId, item.details);
     if ("error" in built) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return setError(built.error);
@@ -78,6 +79,9 @@ export function ProcessSheet({ row, onClose }: { row: InboxRow | null; onClose: 
       <Text style={s.title} numberOfLines={3}>
         {item?.title}
       </Text>
+      {item && target === "task" ? (
+        <DetailsLine details={{ ...item.details, areaId: null, projectId: null }} areas={[]} projects={[]} />
+      ) : null}
 
       <View style={s.row}>
         {TARGETS.map((t) => (

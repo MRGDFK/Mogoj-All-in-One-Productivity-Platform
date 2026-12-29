@@ -4,12 +4,12 @@ import NetInfo from "@react-native-community/netinfo";
 import Storage from "expo-sqlite/kv-store";
 import * as Crypto from "expo-crypto";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InboxItem, ProcessInboxItemInput, Task } from "@mogoj/shared";
+import type { CreateInboxItemInput, InboxItem, ProcessInboxItemInput, Task } from "@mogoj/shared";
 import { useSession } from "./session";
 import { ApiRequestError } from "./apiClient";
 import { clearOfflineCache, withOfflineCache } from "./cache";
 import { LOCAL_OWNER_KEY, localDataAction } from "./localOwner";
-import type { Capture } from "./capture";
+import { remindOfCapture } from "./notifications";
 import {
   applyRebases,
   CREATE_PATH,
@@ -33,7 +33,8 @@ interface Outbox {
   queue: Op[];
   /** Device has a network connection (NetInfo); false shows the offline marker. */
   online: boolean;
-  capture(capture: Capture): void;
+  /** `askToNotify`: may show the notification prompt when the capture has a reminder. */
+  capture(item: CreateInboxItemInput, askToNotify: boolean): void;
   process(ref: ItemRef, title: string, input: ProcessInboxItemInput): void;
   /** Queue a new task/project/resource from a create form (input from buildCreate). */
   create(entity: Entity, input: Record<string, unknown>): void;
@@ -186,21 +187,26 @@ export function OutboxProvider({ children }: { children: ReactNode }) {
       if (s.isConnected) void flush();
     });
     const app = AppState.addEventListener("change", (s) => {
-      if (s === "active") void flush();
+      if (s !== "active") return;
+      void flush();
+      // Pick up what was added meanwhile on the web or in the floating capture box, reminders included.
+      void queryClient.invalidateQueries({ queryKey: ["inbox"] });
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     });
     return () => {
       net();
       app.remove();
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [status, flush]);
+  }, [status, flush, queryClient]);
 
   const value: Outbox = {
     queue,
     online,
-    capture({ title, type, body }) {
-      const op = newCaptureOp(title, Crypto.randomUUID(), Date.now(), { type, ...(body && { body }) });
+    capture(item, askToNotify) {
+      const op = newCaptureOp(item, Crypto.randomUUID(), Date.now());
       update((q) => [...q, op]);
+      void remindOfCapture(op.input, askToNotify);
       void flush();
     },
     process(ref, title, input) {

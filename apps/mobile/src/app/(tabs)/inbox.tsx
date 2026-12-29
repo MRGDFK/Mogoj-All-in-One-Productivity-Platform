@@ -4,10 +4,10 @@ import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-re
 import { Ionicons } from "@expo/vector-icons";
 import type { InboxType } from "@mogoj/shared";
 import { useInboxRows, useOutbox } from "../../lib/outboxContext";
-import { buildCapture } from "../../lib/capture";
 import type { InboxRow } from "../../lib/outbox";
 import { colors, motion, radius, space } from "../../lib/theme";
 import { Card, EmptyState, PressableCard, Screen, styles, useBottomInset } from "../../components/ui";
+import { CaptureAssist, DetailsLine, useCaptureText } from "../../components/CaptureText";
 import { ProcessSheet } from "../../components/ProcessSheet";
 import { OfflineMarker } from "../../components/TabBar";
 
@@ -21,18 +21,18 @@ const TYPE_ICON: Record<InboxType, keyof typeof Ionicons.glyphMap> = {
 export default function Inbox() {
   const outbox = useOutbox();
   const bottom = useBottomInset();
-  const [text, setText] = useState("");
+  const capture = useCaptureText();
   const [refreshing, setRefreshing] = useState(false);
   const [processing, setProcessing] = useState<InboxRow | null>(null);
 
   const { query: inbox, rows } = useInboxRows();
-  const canAdd = text.trim().length > 0;
+  const canAdd = capture.read.title.length > 0;
 
   function submit() {
-    const capture = buildCapture(text, "task");
-    if (!capture) return;
-    outbox.capture(capture);
-    setText("");
+    const item = capture.input("task");
+    if (!item) return;
+    outbox.capture(item, true);
+    capture.reset();
   }
 
   async function refresh() {
@@ -57,8 +57,7 @@ export default function Inbox() {
       <Card style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: 6, paddingLeft: space.md, borderRadius: radius.lg }}>
         <TextInput
           style={{ flex: 1, color: colors.foreground, fontSize: 16, minHeight: 44 }}
-          value={text}
-          onChangeText={setText}
+          {...capture.field}
           placeholder="Capture anything…"
           placeholderTextColor={colors.muted}
           maxLength={300}
@@ -86,6 +85,11 @@ export default function Inbox() {
           <Ionicons name="arrow-up" size={22} color={canAdd ? colors.background : colors.muted} />
         </Pressable>
       </Card>
+      {capture.text ? (
+        <View style={{ marginTop: space.sm }}>
+          <CaptureAssist capture={capture} />
+        </View>
+      ) : null}
 
       <Animated.FlatList
         style={{ marginTop: space.lg, marginHorizontal: -space.lg }}
@@ -117,6 +121,7 @@ export default function Inbox() {
                 <Text style={styles.text} numberOfLines={2}>
                   {row.title}
                 </Text>
+                <DetailsLine details={row.details} areas={capture.areas} projects={capture.projects} />
                 {row.sync === "pending" ? (
                   <View style={rowStyles.meta}>
                     <Ionicons name="cloud-upload-outline" size={13} color={colors.muted} />

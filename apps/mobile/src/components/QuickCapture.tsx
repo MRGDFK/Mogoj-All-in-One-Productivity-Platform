@@ -9,9 +9,10 @@ import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import type { InboxType } from "@mogoj/shared";
 import { useOutbox } from "../lib/outboxContext";
-import { buildCapture, fillFromDictation } from "../lib/capture";
+import { fillFromDictation } from "../lib/capture";
 import { useDictation } from "../lib/dictation";
 import type { Entity } from "../lib/outbox";
+import { CaptureAssist, useCaptureText } from "./CaptureText";
 import { CreateSheet } from "./CreateSheet";
 import { colors, motion, radius, space, surfaces } from "../lib/theme";
 
@@ -120,14 +121,15 @@ export function QuickCaptureDialog({
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const descRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [mounted, setMounted] = useState(visible);
-  const [title, setTitle] = useState("");
+  const capture = useCaptureText();
+  const title = capture.text;
   const [description, setDescription] = useState("");
   const [type, setType] = useState<InboxType>("task");
   const [micError, setMicError] = useState<string | null>(null);
   const dictation = useDictation(
     (heard) => {
       const next = fillFromDictation({ title, description }, heard);
-      setTitle(next.title);
+      capture.setText(next.title);
       setDescription(next.description);
     },
     setMicError,
@@ -152,21 +154,22 @@ export function QuickCaptureDialog({
   }));
 
   function reset() {
-    setTitle("");
+    capture.reset();
     setDescription("");
     setType("task");
   }
 
   function save() {
-    const capture = buildCapture(`${title}\n${description}`, type);
-    if (!capture) return;
-    outbox.capture(capture);
+    const item = capture.input(type, description);
+    if (!item) return;
+    // The floating capture screen closes right away, so it can't wait for a permission prompt
+    outbox.capture(item, Boolean(onCreate));
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     reset();
     onClose();
   }
 
-  const canSave = title.trim().length > 0;
+  const canSave = capture.read.title.length > 0;
 
   return (
     <Modal
@@ -193,8 +196,7 @@ export function QuickCaptureDialog({
         <TextInput
           ref={titleRef}
           autoFocus
-          value={title}
-          onChangeText={setTitle}
+          {...capture.field}
           placeholder={dictation.listening && !title ? "Listening…" : "What would you like to capture?"}
           placeholderTextColor={colors.muted}
           maxLength={300}
@@ -204,6 +206,7 @@ export function QuickCaptureDialog({
           accessibilityLabel="What would you like to capture?"
           style={styles.title}
         />
+        <CaptureAssist capture={capture} />
         <TextInput
           ref={descRef}
           value={description}

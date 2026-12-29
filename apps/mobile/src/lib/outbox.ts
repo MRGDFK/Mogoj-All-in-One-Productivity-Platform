@@ -9,8 +9,10 @@ import {
   createTaskSchema,
   processInboxItemSchema,
   updateTaskSchema,
+  type CreateInboxItemInput,
   type InboxItem,
   type InboxType,
+  type Priority,
   type ProcessInboxItemInput,
   type Recurrence,
   type Task,
@@ -30,10 +32,20 @@ interface OpBase {
   failed?: boolean;
 }
 
+/** What Quick Capture read from the text, as JSON (dates are ISO strings). */
+export interface CapturedDetails {
+  areaId?: string | null;
+  projectId?: string | null;
+  priority?: Priority | null;
+  dueDate?: string | null;
+  remindAt?: string | null;
+  recurrence?: Recurrence | null;
+}
+
 export interface CaptureOp extends OpBase {
   /** Same as input.clientId: one op per capture. */
   kind: "capture";
-  input: { title: string; clientId: string; type?: InboxType; body?: TipTapDocument };
+  input: { title: string; clientId: string; type?: InboxType; body?: TipTapDocument } & CapturedDetails;
 }
 
 /** Which inbox item: the server id, or the clientId of a capture that may not have synced yet. */
@@ -229,13 +241,11 @@ export function applyTaskEdits(tasks: Task[], queue: Op[]): TaskRow[] {
   });
 }
 
-export function newCaptureOp(
-  title: string,
-  clientId: string,
-  now: number,
-  extra: { type?: InboxType; body?: TipTapDocument } = {},
-): CaptureOp {
-  const input = { title: title.trim(), clientId, ...extra };
+export function newCaptureOp(item: Partial<CreateInboxItemInput> & { title: string }, clientId: string, now: number): CaptureOp {
+  // As JSON right away: the queue is stored as text, and the phone has no attachments.
+  const input = JSON.parse(
+    JSON.stringify({ ...item, title: item.title.trim(), clientId, attachments: undefined }),
+  ) as CaptureOp["input"];
   createInboxItemSchema.parse(input); // same rules as the API: 1–300 chars, UUID clientId
   return { id: clientId, kind: "capture", input, createdAt: now, attempts: 0, nextAttemptAt: now };
 }
@@ -252,12 +262,17 @@ export function buildProcessInput(
   target: Target,
   areaId: string,
   projectId: string,
+  captured: CapturedDetails = {},
 ): { input: ProcessInboxItemInput } | { error: string } {
   if (target === "discard") return { input: { target } };
   if (target === "project") {
     return areaId ? { input: { target, areaId } } : { error: "Choose an area for the new project" };
   }
   if (projectId) return { input: { target, projectId } };
+  // Left out, the server keeps the captured place; null says the user removed it.
+  if (target === "task" && (captured.areaId || captured.projectId)) {
+    return { input: { target, areaId: areaId || null, projectId: null } };
+  }
   if (areaId) return { input: { target, areaId } };
   return { input: { target } };
 }
@@ -384,6 +399,7 @@ export interface InboxRow {
   sync: "synced" | "pending" | "failed";
   error?: string;
   item?: InboxItem;
+  details: CapturedDetails;
   /** How to process this row. */
   ref: ItemRef;
   /** The queued op behind this row's state (capture, or a failed process), for retry/discard. */
@@ -392,6 +408,23 @@ export interface InboxRow {
 
 const refersTo = (op: ProcessOp, ref: ItemRef) =>
   Boolean((op.ref.itemId && op.ref.itemId === ref.itemId) || (op.ref.clientId && op.ref.clientId === ref.clientId));
+
+const detailsOf = ({ areaId, projectId, priority, dueDate, remindAt, recurrence }: CapturedDetails): CapturedDetails => ({
+  areaId,
+  projectId,
+  priority,
+  dueDate,
+  remindAt,
+  recurrence,
+});
+
+/** Reminders on captures the server doesn't have yet, in the shape inboxReminders reads. */
+export function unsyncedReminders(server: InboxItem[], queue: Op[]) {
+  const known = new Set(server.map((i) => i.clientId));
+  return queue
+    .filter((o): o is CaptureOp => o.kind === "capture" && Boolean(o.input.remindAt) && !known.has(o.input.clientId))
+    .map(({ input }) => ({ id: input.clientId, title: input.title, status: "captured", remindAt: input.remindAt }));
+}
 
 /**
  * Unsynced captures (newest first) above the server list. A capture leaves the
@@ -411,6 +444,7 @@ export function mergeInbox(server: InboxItem[], queue: Op[]): InboxRow[] {
       type: op.input.type ?? "task",
       sync: op.failed ? "failed" : "pending",
       ...(op.error && { error: op.error }),
+      details: detailsOf(op.input),
       ref: { clientId: op.input.clientId },
       opId: op.id,
     }));
@@ -420,6 +454,7 @@ export function mergeInbox(server: InboxItem[], queue: Op[]): InboxRow[] {
     type: item.type ?? "task",
     sync: "synced",
     item,
+    details: detailsOf(item),
     ref: item.clientId ? { itemId: item.id, clientId: item.clientId } : { itemId: item.id },
   }));
 

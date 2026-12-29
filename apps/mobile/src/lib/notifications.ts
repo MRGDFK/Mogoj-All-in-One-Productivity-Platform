@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { planReminders, type NotificationPrefs, type ReminderTask } from "@mogoj/shared";
+import { inboxReminders, planReminders, readNotificationPrefs, type NotificationPrefs, type PlannedReminder, type ReminderTask } from "@mogoj/shared";
 
 type Notifications = typeof import("expo-notifications");
 
@@ -62,11 +62,28 @@ async function schedule(tasks: ReminderTask[], prefs: NotificationPrefs) {
   if (!N) return;
   await N.cancelAllScheduledNotificationsAsync();
   // The plan itself honours the switch (a task's own reminder fires even when it's off).
+  await scheduleAll(N, planReminders(tasks, prefs, new Date()));
+}
+
+/**
+ * Schedules a fresh capture's own reminder right away, offline and from the floating capture box too.
+ * The next sync replaces it with the server item's.
+ */
+export async function remindOfCapture(item: { clientId: string; title: string; remindAt?: string | null }, ask: boolean) {
+  const N = load();
+  if (!N || !item.remindAt) return;
+  const plan = planReminders(inboxReminders([{ ...item, id: item.clientId, status: "captured" }]), readNotificationPrefs({}), new Date());
+  if (ask) await requestNotificationPermission().catch(() => false);
+  queue = queue.then(() => scheduleAll(N, plan)).catch(() => {});
+  return queue;
+}
+
+async function scheduleAll(N: Notifications, plan: PlannedReminder[]) {
   if (!(await N.getPermissionsAsync()).granted) return;
   if (Platform.OS === "android") {
     await N.setNotificationChannelAsync(CHANNEL, { name: "Reminders", importance: N.AndroidImportance.HIGH });
   }
-  for (const r of planReminders(tasks, prefs, new Date())) {
+  for (const r of plan) {
     await N.scheduleNotificationAsync({
       identifier: r.id,
       content: { title: r.title, body: r.body, data: { url: r.kind === "due" ? "/tasks" : "/home" } },

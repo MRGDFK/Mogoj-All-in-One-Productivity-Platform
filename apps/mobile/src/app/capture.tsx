@@ -8,12 +8,13 @@ import * as Haptics from "expo-haptics";
 import type { InboxType } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { useOutbox } from "../lib/outboxContext";
-import { appendHeard, buildCapture } from "../lib/capture";
+import { appendHeard } from "../lib/capture";
 import { useDictation } from "../lib/dictation";
 import type { Entity } from "../lib/outbox";
 import { colors, radius, space } from "../lib/theme";
 import { Button, Card, PressableCard, styles } from "../components/ui";
 import { TypePicker } from "../components/QuickCapture";
+import { CaptureAssist, useCaptureText } from "../components/CaptureText";
 import { CreateSheet } from "../components/CreateSheet";
 
 const CREATE: { entity: Entity; label: string; hint: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -31,24 +32,25 @@ export default function Capture() {
   const outbox = useOutbox();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState("");
+  const capture = useCaptureText();
+  const { text } = capture;
   const [type, setType] = useState<InboxType>("task");
   const [creating, setCreating] = useState<Entity | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
-  const dictation = useDictation((heard) => setText((t) => appendHeard(t, heard)), setMicError);
+  const dictation = useDictation((heard) => capture.setText(appendHeard(text, heard)), setMicError);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
   function save() {
-    const capture = buildCapture(text, type);
-    if (!capture) return;
-    outbox.capture(capture);
+    const item = capture.input(type);
+    if (!item) return;
+    outbox.capture(item, true);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     close();
   }
 
   if (status === "signedOut") return <Redirect href="/login" />;
-  const canSave = text.trim().length > 0;
+  const canSave = capture.read.title.length > 0;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.md }]}>
@@ -73,8 +75,7 @@ export default function Capture() {
           <View style={s.well}>
             <TextInput
               autoFocus
-              value={text}
-              onChangeText={setText}
+              {...capture.field}
               multiline
               placeholder={dictation.listening && !text ? "Listening…" : "A thought, task or link. The first line becomes the title."}
               placeholderTextColor={colors.muted}
@@ -98,6 +99,7 @@ export default function Capture() {
             ) : null}
           </View>
           {micError ? <Text style={styles.error}>{micError}</Text> : null}
+          <CaptureAssist capture={capture} />
           <View style={{ gap: space.sm }}>
             <Text style={styles.section}>Save as</Text>
             <TypePicker value={type} onChange={setType} />

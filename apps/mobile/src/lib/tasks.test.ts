@@ -68,7 +68,7 @@ test("rebasing only touches edits of the same task based on the same version", a
 });
 
 test("applyRebases moves edits queued during a flush onto the version we just wrote", () => {
-  const queued: Op[] = [edit(3, { title: "renamed" }), edit(4, { title: "x" }, task("t2")), newCaptureOp("idea", eid(9), NOW)];
+  const queued: Op[] = [edit(3, { title: "renamed" }), edit(4, { title: "x" }, task("t2")), newCaptureOp({ title: "idea" }, eid(9), NOW)];
   const out = applyRebases(queued, [{ taskId: "t1", from: V0, to: V1 }]);
   assert.equal(out[0]!.kind === "taskPatch" && out[0]!.baseUpdatedAt, V1);
   assert.equal(out[1]!.kind === "taskPatch" && out[1]!.baseUpdatedAt, V0);

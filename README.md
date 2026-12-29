@@ -42,7 +42,7 @@ Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kb
 | `@` | A menu of your projects |
 | `#` | A menu of your areas |
 
-Did it read something you meant literally? Click the highlight and it's plain text again. Quick Capture's language is on the web app; the Android app's capture box takes plain text.
+Did it read something you meant literally? Click the highlight on the web, or tap × on its chip in the Android app, and it's plain text again.
 
 ## See your work the way you think
 
