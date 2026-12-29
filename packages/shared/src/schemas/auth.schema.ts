@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { newPasswordSchema } from "../password";
 import { PREFERENCES_MAX_CHARS } from "./document.schema";
 
 export const registerSchema = z.object({
   name: z.string().min(1).max(100),
   email: z.string().email().toLowerCase(),
-  password: z.string().min(8).max(72),
+  password: newPasswordSchema,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
@@ -33,7 +34,7 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 /** `token` comes from the emailed link. */
 export const resetPasswordSchema = z.object({
   token: z.string().min(1).max(2000),
-  password: registerSchema.shape.password,
+  password: newPasswordSchema,
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 

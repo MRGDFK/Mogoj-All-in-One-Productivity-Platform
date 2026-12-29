@@ -11,6 +11,8 @@ export * from "./areaSections";
 export * from "./journal";
 export * from "./errorReport";
 export * from "./support";
+export * from "./authMotion";
+export * from "./password";
 
 export * from "./schemas/common.schema";
 export * from "./schemas/document.schema";

@@ -4,13 +4,14 @@ const visibleText = (page: Page, text: string) => page.getByText(text).filter({ 
 
 test("a new user signs up, adds a task, still has it after a reload, and can log out, come back and delete the account", async ({ page }) => {
   const email = `e2e-${Date.now()}@example.test`;
-  const password = "correct-horse-battery";
+  const password = "Correct-horse-battery";
   const task = `Buy milk ${Date.now()}`;
 
   await page.goto("/register");
   await page.getByLabel("Name").fill("Eve Tester");
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByLabel("Type it again").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   // Leaving before this is saved would bring the tour back on the next page.
   const tourSaved = page.waitForResponse((r) => r.url().endsWith("/auth/profile") && r.ok());

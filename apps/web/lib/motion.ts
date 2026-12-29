@@ -15,3 +15,9 @@ export function staggerIn(i: number) {
     transition: { duration: 0.32, ease: EASE_SOFT, delay: i * STAGGER },
   };
 }
+
+/** Magnetic buttons: quick to follow the pointer, settles without wobbling. */
+export const SPRING_MAGNET = { stiffness: 300, damping: 26, mass: 0.7 } as const;
+
+/** The auth screens' backdrop: heavier than the buttons, so it trails the pointer. */
+export const SPRING_STAGE = { stiffness: 60, damping: 18, mass: 1 } as const;

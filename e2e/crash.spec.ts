@@ -8,7 +8,7 @@ test("a crashed page offers another try, keeps the sidebar, and reports the cras
     return route.fulfill({ json: {} });
   });
   const email = `crash-${Date.now()}@example.test`;
-  const signUp = await page.request.post("/api/v1/auth/register", { data: { name: "Crash", email, password: "correct-horse-battery" } });
+  const signUp = await page.request.post("/api/v1/auth/register", { data: { name: "Crash", email, password: "Correct-horse-battery" } });
   const userId = ((await signUp.json()) as { data: { id: string } }).data.id;
 
   // An entry without its day, so drawing it throws. Nothing else in the app reads it.

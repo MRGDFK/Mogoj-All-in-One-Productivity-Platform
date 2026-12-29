@@ -228,6 +228,7 @@ Every service query filters by `userId`, which is the tenancy boundary.
 - **Unconfirmed email** (`emailVerifiedAt` is null) shows a banner and locks nothing.
 - **Deleting an account** needs the typed email, removes the rows by cascade and the uploaded files from R2 (`auth/userFiles.ts`).
 - **CSRF**: double-submit cookie `mogoj_csrf_token`; the web client echoes it as `X-CSRF-Token` on mutating requests.
+- **New passwords** (sign-up, reset) need 8+ characters with a capital, a small and a special character: `newPasswordSchema` in `packages/shared/src/password.ts`, enforced by the API and ticked off live on the web (`components/auth/NewPasswordFields.tsx`), where the password is typed twice (the second copy is never sent). The strength bar there (`passwordStrength`) is only advice and never blocks a password. Login does not check the rules, so older passwords, including the seeded demo one, keep working.
 - **Silent refresh**: `apps/web/lib/api.ts` catches a 401, calls `/auth/refresh` once (concurrent 401s share one refresh promise), then retries the original request.
 - **Production**: the web app proxies `/api/v1`, so cookies are first-party: `SameSite=Lax; Secure`.
 - **Lost refresh responses and races**: each refresh token rotates into a token derived from it (`successorToken`, HMAC with `JWT_REFRESH_SECRET`), so a client that never received the response, or two clients racing (app and widget, two tabs), get the same replacement again. Once the replacement has itself been rotated, presenting the old token is treated as theft and revokes all the user's sessions (`auth/refreshPolicy.ts`). Trade-off: a stolen old token works until its replacement is used.
@@ -306,6 +307,7 @@ The browser asks the API for a presigned `PUT` URL (`POST /resources/upload-url`
 - One curve (`--ease-soft`) and three durations (`--dur-fast/base/slow`); `prefers-reduced-motion` disables animation globally.
 - `motion` library for things CSS can't do: sliding nav pill (`layoutId`), page transition, list exit animations, number tweens.
 - Kanban drag: lift, no-overshoot drop, column highlight in its own hue.
+- Signed-out screens (`components/auth/AuthStage.tsx`): the mark sits behind the panel in four loose pieces that lean and light up towards the pointer or focused field, and close into the whole mark as the form passes its schema (`useStageProgress`). Login and sign-up buttons are magnetic (`components/auth/Magnetic.tsx`). The phone's login has the same scene (`AuthBackdrop.tsx`, `<Button magnetic>`), following the finger. The maths is shared (`packages/shared/src/authMotion.ts`); reduced motion keeps the light and drops the movement.
 
 ## 8. API reference
 

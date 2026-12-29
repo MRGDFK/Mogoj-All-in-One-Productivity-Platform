@@ -3,14 +3,15 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { loginSchema } from "@mogoj/shared";
+import { formCompleteness, loginSchema } from "@mogoj/shared";
 import { useLogin } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 import { safeRedirectPath } from "@/lib/safeRedirect";
-import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
+import { useStageProgress } from "@/components/auth/AuthStage";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { MagneticButton } from "@/components/auth/Magnetic";
 
 export default function LoginPage() {
   return (
@@ -27,6 +28,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useStageProgress(formCompleteness(loginSchema, { email, password }));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +50,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="glass rounded-2xl p-5 shadow-sm">
+    <div className="glass spotlight rounded-2xl p-5 shadow-sm">
       <h1 className="text-lg font-semibold">Log in</h1>
       <p className="mt-1 text-xs text-muted-foreground">Welcome back to your PARA workspace</p>
 
@@ -83,9 +85,9 @@ function LoginForm() {
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <Button type="submit" className="w-full" disabled={login.isPending}>
+        <MagneticButton type="submit" disabled={login.isPending}>
           {login.isPending ? "Logging in…" : "Log in"}
-        </Button>
+        </MagneticButton>
       </form>
 
       <GoogleSignIn redirectTo={searchParams.get("from") ?? "/"} />

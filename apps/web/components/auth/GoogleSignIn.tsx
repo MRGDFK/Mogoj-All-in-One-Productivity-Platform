@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { Magnetic } from "@/components/auth/Magnetic";
 import { useGoogleLogin } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 import { safeRedirectPath } from "@/lib/safeRedirect";
@@ -65,7 +66,9 @@ export function GoogleSignIn({ redirectTo = "/" }: { redirectTo?: string }) {
         <span className="h-px flex-1 bg-white/10" />
       </div>
       {/* Google's iframe is light-scheme; matching it keeps the iframe transparent instead of a white box. */}
-      <div ref={slot} className="flex min-h-10 justify-center [color-scheme:light]" aria-busy={login.isPending} />
+      <Magnetic>
+        <div ref={slot} className="flex min-h-10 justify-center [color-scheme:light]" aria-busy={login.isPending} />
+      </Magnetic>
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );

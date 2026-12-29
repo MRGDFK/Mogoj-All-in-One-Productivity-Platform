@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { registerSchema } from "@mogoj/shared";
+import { formCompleteness, passwordsMatch, registerSchema } from "@mogoj/shared";
 import { useRegister } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
-import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
+import { useStageProgress } from "@/components/auth/AuthStage";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { MagneticButton } from "@/components/auth/Magnetic";
+import { NewPasswordFields } from "@/components/auth/NewPasswordFields";
 
 export default function RegisterPage() {
   const register = useRegister();
@@ -16,7 +18,11 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const matches = passwordsMatch(password, again);
+  // Three fields in the schema, plus the second password
+  useStageProgress((formCompleteness(registerSchema, { name, email, password }) * 3 + (matches ? 1 : 0)) / 4);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,6 +31,10 @@ export default function RegisterPage() {
     const parsed = registerSchema.safeParse({ name, email, password });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid input");
+      return;
+    }
+    if (!matches) {
+      setError("The two passwords don't match");
       return;
     }
 
@@ -38,7 +48,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="glass rounded-2xl p-5 shadow-sm">
+    <div className="glass spotlight rounded-2xl p-5 shadow-sm">
       <h1 className="text-lg font-semibold">Create your account</h1>
       <p className="mt-1 text-xs text-muted-foreground">
         Set up your PARA workspace in a few seconds.
@@ -60,24 +70,20 @@ export default function RegisterPage() {
             required
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <p className="text-xs text-muted-foreground">At least 8 characters</p>
-        </div>
+        <NewPasswordFields
+          label="Password"
+          password={password}
+          onPassword={(v) => { setPassword(v); setError(null); }}
+          again={again}
+          onAgain={(v) => { setAgain(v); setError(null); }}
+          known={[name, email]}
+        />
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <Button type="submit" className="w-full" disabled={register.isPending}>
+        <MagneticButton type="submit" disabled={register.isPending}>
           {register.isPending ? "Creating account…" : "Create account"}
-        </Button>
+        </MagneticButton>
       </form>
 
       <GoogleSignIn />

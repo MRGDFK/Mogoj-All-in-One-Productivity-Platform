@@ -1,5 +1,6 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import bcrypt from "bcryptjs";
 import { close, mail, mailbox, prisma, send, signUp } from "./testApi.js";
 
 const created: string[] = [];
@@ -20,7 +21,7 @@ function linkToken(email: string, page: string): string {
   return token;
 }
 const login = (email: string, password: string) => send("POST", "/auth/login", { email, password });
-const NEW_PASSWORD = "a-brand-new-password";
+const NEW_PASSWORD = "A-brand-new-password";
 
 test("forgot password: the emailed link sets a new password and ends every session", async () => {
   const user = await newUser();
@@ -35,11 +36,29 @@ test("forgot password: the emailed link sets a new password and ends every sessi
   assert.equal((await send("POST", "/auth/refresh", { refreshToken: user.refreshToken })).status, 401);
 });
 
+test("a new password has to pass the rules on sign-up and reset, and a refused reset leaves the link usable", async () => {
+  const user = await newUser();
+  await send("POST", "/auth/forgot-password", { email: user.email });
+  const token = linkToken(user.email, "reset-password");
+  for (const weak of ["Short-1", "no-capital-letter", "NO-SMALL-LETTER", "NoSpecialCharacter1"]) {
+    const email = `weak-${crypto.randomUUID()}@example.test`;
+    assert.equal((await send("POST", "/auth/register", { name: "Weak", email, password: weak })).status, 400, `sign-up took "${weak}"`);
+    assert.equal((await send("POST", "/auth/reset-password", { token, password: weak })).status, 400, `reset took "${weak}"`);
+  }
+  assert.equal((await send("POST", "/auth/reset-password", { token, password: NEW_PASSWORD })).status, 200);
+});
+
+test("a password from before the rules still logs in", async () => {
+  const user = await newUser();
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash("password123", 4) } });
+  assert.equal((await login(user.email, "password123")).status, 200);
+});
+
 test("a reset link works once, even when two requests race", async () => {
   const user = await newUser();
   await send("POST", "/auth/forgot-password", { email: user.email });
   const token = linkToken(user.email, "reset-password");
-  const race = await Promise.all(["first-password", "second-password"].map((password) => send("POST", "/auth/reset-password", { token, password })));
+  const race = await Promise.all(["First-password", "Second-password"].map((password) => send("POST", "/auth/reset-password", { token, password })));
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 400]);
   assert.equal((await send("POST", "/auth/reset-password", { token, password: NEW_PASSWORD })).status, 400);
 });

@@ -1,12 +1,26 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
+import { useSharedValue, withSpring } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { formCompleteness, loginSchema } from "@mogoj/shared";
 import { useSession } from "../lib/session";
 import { ApiRequestError } from "../lib/apiClient";
 import { WEB_URL } from "../lib/config";
 import { colors, radius, space, surfaces } from "../lib/theme";
+import { AuthBackdrop } from "../components/AuthBackdrop";
 import { Button, Card, styles } from "../components/ui";
 import { MogojMark } from "../components/MogojMark";
 import { GoogleMark } from "../components/GoogleMark";
@@ -41,6 +55,14 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const { width, height } = useWindowDimensions();
+  const touch = useSharedValue({ x: 0, y: 0 });
+  const lookAt = (x: number, y: number) => (touch.value = withSpring({ x, y }, { stiffness: 60, damping: 18, mass: 1 }));
+  // Touch events only watch: scrolling, typing and the buttons keep working as they did.
+  const onTouch = (e: GestureResponderEvent) => {
+    lookAt((e.nativeEvent.pageX / width) * 2 - 1, (e.nativeEvent.pageY / height) * 2 - 1);
+  };
+  const onLift = () => lookAt(0, 0);
 
   if (status === "signedIn") return <Redirect href="/home" />;
 
@@ -69,8 +91,15 @@ export default function Login() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      onTouchStart={onTouch}
+      onTouchMove={onTouch}
+      onTouchEnd={onLift}
+      onTouchCancel={onLift}
+    >
       <LinearGradient colors={[colors.backgroundTop, colors.background]} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
+      <AuthBackdrop touch={touch} progress={formCompleteness(loginSchema, { email: email.trim(), password })} />
       {/* Edge-to-edge Android no longer resizes for the keyboard, so pad on both platforms. */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
@@ -118,13 +147,13 @@ export default function Login() {
             />
           </View>
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button label={busy ? "Signing in…" : "Sign in"} onPress={submit} disabled={busy || !email || !password} />
+          <Button label={busy ? "Signing in…" : "Sign in"} onPress={submit} disabled={busy || !email || !password} magnetic />
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
             <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
             <Text style={styles.muted}>or</Text>
             <View style={{ flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.1)" }} />
           </View>
-          <Button label="Continue with Google" tone="plain" icon={<GoogleMark />} onPress={google} disabled={busy} />
+          <Button label="Continue with Google" tone="plain" icon={<GoogleMark />} onPress={google} disabled={busy} magnetic />
         </Card>
         <View style={{ flexDirection: "row", justifyContent: "center", gap: space.xl, marginTop: space.lg }}>
           <WebLink label="Create account" path="/register" />

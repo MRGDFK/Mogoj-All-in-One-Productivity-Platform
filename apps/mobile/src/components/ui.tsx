@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -8,12 +8,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
+import { magnetOffset, type Box } from "@mogoj/shared";
 import { colors, FONT, motion, radius, space, surfaces, TOUCH, type as scale } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { usePanel } from "./SidePanel";
@@ -48,6 +49,9 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+/** Same feel as the web's SPRING_MAGNET: quick to follow, settles without wobbling. */
+const MAGNET_SPRING = { stiffness: 300, damping: 26, mass: 0.7 } as const;
+
 /**
  * Glass card that answers touch the way the web's cursor spotlight answers hover: a soft blue glow
  * blooms where the finger lands, the surface brightens and settles back with a slight scale.
@@ -103,18 +107,59 @@ export function Button({
   disabled,
   tone = "brand",
   icon,
+  magnetic = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   tone?: "brand" | "plain" | "danger";
   icon?: ReactNode;
+  /** Leans towards the finger while it is held, like the web's MagneticButton does for the mouse. */
+  magnetic?: boolean;
 }) {
   const scale = useSharedValue(1);
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const lean = useSharedValue({ x: 0, y: 0 });
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ translateX: lean.value.x }, { translateY: lean.value.y }, { scale: scale.value }],
+  }));
+  const labelAnim = useAnimatedStyle(() => ({ transform: [{ translateX: lean.value.x * 0.4 }, { translateY: lean.value.y * 0.4 }] }));
+  const reduced = useReducedMotion();
+  const ref = useRef<ComponentRef<typeof Pressable>>(null);
+  // Where the button sits on screen, measured once per touch, because it moves while it leans.
+  const box = useRef<Box | null>(null);
+  const held = useRef(false);
+
+  const follow = (e: GestureResponderEvent) => {
+    if (box.current) lean.value = withSpring(magnetOffset({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, box.current), MAGNET_SPRING);
+  };
+  const release = () => {
+    held.current = false;
+    box.current = null;
+    lean.value = withSpring({ x: 0, y: 0 }, MAGNET_SPRING);
+  };
+  const magnet =
+    magnetic && !reduced
+      ? {
+          onTouchStart: (e: GestureResponderEvent) => {
+            if (disabled) return;
+            held.current = true;
+            const { pageX, pageY } = e.nativeEvent;
+            ref.current?.measure((_x, _y, width, height, left, top) => {
+              if (!held.current) return; // a quick tap can end before the answer comes back
+              box.current = { left, top, width, height };
+              lean.value = withSpring(magnetOffset({ x: pageX, y: pageY }, box.current), MAGNET_SPRING);
+            });
+          },
+          onTouchMove: follow,
+          onTouchEnd: release,
+          onTouchCancel: release,
+        }
+      : null;
 
   return (
     <AnimatedPressable
+      ref={ref}
+      {...magnet}
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
@@ -130,7 +175,16 @@ export function Button({
       ]}
     >
       {icon}
-      <Text style={[styles.buttonText, tone === "brand" && styles.buttonTextBrand, tone === "danger" && { color: colors.destructive }]}>{label}</Text>
+      <Animated.Text
+        style={[
+          styles.buttonText,
+          tone === "brand" && styles.buttonTextBrand,
+          tone === "danger" && { color: colors.destructive },
+          labelAnim,
+        ]}
+      >
+        {label}
+      </Animated.Text>
     </AnimatedPressable>
   );
 }

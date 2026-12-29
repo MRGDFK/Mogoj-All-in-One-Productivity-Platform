@@ -6,7 +6,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 async function openBoard(page: Page) {
   const send = (method: "POST" | "PATCH", path: string, data: object, csrf = "") =>
     page.request.fetch(`/api/v1${path}`, { method, data, headers: { "X-CSRF-Token": csrf } });
-  const res = await send("POST", "/auth/register", { name: "Touch", email: `touch-${Date.now()}@example.test`, password: "correct-horse-battery" });
+  const res = await send("POST", "/auth/register", { name: "Touch", email: `touch-${Date.now()}@example.test`, password: "Correct-horse-battery" });
   expect(res.ok()).toBe(true);
   const csrf = (await page.context().cookies()).find((c) => c.name === "mogoj_csrf_token")!.value;
   await send("PATCH", "/auth/profile", { preferences: {} }, csrf); // no welcome tour

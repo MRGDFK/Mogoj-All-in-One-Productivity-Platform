@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useForgotPassword } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
-import { Button } from "@/components/shared/Button";
+import { MagneticButton } from "@/components/auth/Magnetic";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
 
@@ -13,7 +13,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
 
   return (
-    <div className="glass rounded-2xl p-5 shadow-sm">
+    <div className="glass spotlight rounded-2xl p-5 shadow-sm">
       <h1 className="text-lg font-semibold">Reset your password</h1>
       {forgot.isSuccess ? (
         <p role="status" className="mt-2 text-sm text-muted-foreground">
@@ -35,9 +35,9 @@ export default function ForgotPasswordPage() {
               <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             {forgot.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(forgot.error)}</p>}
-            <Button type="submit" className="w-full" disabled={forgot.isPending}>
+            <MagneticButton type="submit" disabled={forgot.isPending}>
               {forgot.isPending ? "Sending…" : "Send reset link"}
-            </Button>
+            </MagneticButton>
           </form>
         </>
       )}

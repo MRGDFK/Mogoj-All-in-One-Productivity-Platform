@@ -53,7 +53,7 @@ export async function send(method: Method, path: string, body?: unknown, headers
 
 export async function signUp(label: string) {
   const email = `${label}-${crypto.randomUUID()}@example.test`;
-  const password = "correct-horse-battery";
+  const password = "Correct-horse-battery";
   const res = await send("POST", "/auth/register", { name: label, email, password });
   assert.equal(res.status, 201, res.text);
   const as = (method: Method, path: string, body?: unknown) =>
