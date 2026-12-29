@@ -1,6 +1,6 @@
 # Mogoj — Architecture
 
-> Status: describes the codebase as of 2026-11-24 (after the "frosted graphite" redesign, the HQ upgrade, quick capture, and the Project Activity / Timeline / Calendar work). Open work is tracked in `docs/REMAINING_WORK_PLAN.md`.
+> Status: describes the codebase as of 2026-12-29. Open work is tracked in `docs/REMAINING_WORK_PLAN.md`.
 > Audience: anyone changing Mogoj, including future you. For setup commands see `README.md`; for agent rules see `CLAUDE.md`.
 
 ## 1. What Mogoj is
@@ -28,14 +28,17 @@ flowchart LR
   end
   DB[(PostgreSQL 16)]
   R2[(Cloudflare R2<br/>file uploads)]
+  Phone["Android app (apps/mobile)<br/>Expo · offline outbox · local notifications"]
   Shared["@mogoj/shared<br/>Zod schemas + TS types"]
 
   Web -- "HTTPS JSON /api/v1<br/>httpOnly JWT cookies + CSRF header" --> API
+  Phone -- "HTTPS JSON /api/v1<br/>Bearer tokens" --> API
   API -- Prisma --> DB
   Web -- "PUT file to presigned URL" --> R2
   API -- "presign (S3 API)" --> R2
   Shared -. imported from source .-> Web
   Shared -. imported from source .-> API
+  Shared -. imported from source .-> Phone
 ```
 
 | Piece | Tech | Notes |
@@ -43,10 +46,11 @@ flowchart LR
 | Monorepo | pnpm workspaces + Turborepo | `pnpm dev` / `make dev` runs web + api together |
 | Web | Next.js 15 App Router (webpack), React 19, Tailwind v4 | Client-rendered app shell; data via TanStack Query |
 | API | Express (ESM), Prisma 6, Zod | Thin controllers, services own queries |
-| Contract | `packages/shared` | Zod schemas + enums + types, consumed from source (no build step) |
+| Mobile | Expo SDK 58, Expo Router | Android first; Bearer auth, offline outbox, widgets |
+| Contract | `packages/shared` | Zod schemas + enums + types, plus pure logic used on more than one platform (reminders, recurrence, Quick Capture language), consumed from source (no build step) |
 | Database | PostgreSQL 16 (Docker, host port **5433**) | Port 5433 avoids clashing with a local Homebrew Postgres on 5432 |
 | Files | Cloudflare R2 (S3-compatible) | Only used for resource uploads |
-| Deploy target | Vercel (web) ↔ Railway (api + Postgres) | Cross-origin cookies in production |
+| Deploy target | Two Vercel projects (web, api) + Neon Postgres | The web app proxies `/api/v1`, so cookies are first-party. See `docs/DEPLOYMENT.md` |
 
 ## 3. Repository layout
 
@@ -62,7 +66,8 @@ apps/
       utils/                    # ApiError, sendSuccess, asyncHandler, tokens, cookie options
   web/
     app/(auth)/                 # login, register
-    app/(app)/                  # authenticated shell: HQ, inbox, tasks, projects, areas, resources, archive, settings
+    app/(marketing), (legal)/   # welcome page; privacy, terms
+    app/(app)/                  # authenticated shell: HQ, my-day, logbook, inbox, tasks, projects, areas, resources, archive, settings
     app/(app)/template.tsx      # page-transition wrapper (fade + rise)
     components/<domain>/        # feature components
     components/shared/          # primitives: Button, Modal, Sheet, Select, Badge, EditableTitle, …
@@ -70,14 +75,14 @@ apps/
     lib/                        # api client, utils, colors, entityName, priorityBreath, tiptap, deadline,
                                 #   shortcut, calendarGrid, timeline, kanbanColors, areaMetrics, quickAddTarget (pure logic + tests)
     store/useUIStore.ts         # ephemeral UI state (Zustand)
-  mobile/                       # Expo SDK 58 app (Expo Router), Android first, runs in Expo Go
-    src/app/                    # routes: login, (tabs)/{inbox,tasks,projects,more}; custom floating tab bar with the + (Quick Capture)
+  mobile/                       # Expo SDK 58 app (Expo Router), Android first
+    src/app/                    # routes: login, (tabs)/{home,inbox,tasks,projects}, my-day, areas, resources, archive, search, settings, capture
     src/lib/                    # apiClient, session (SecureStore), outbox (offline queue: capture/process/task edits, tested),
                                 #   capture, deadline, projects, cache, theme (web glass recipes + --ease-soft/--dur-* motion)
     src/components/             # ui (glass Card/PressableCard touch spotlight/Chip/Button/Screen), Sheet (spring + drag-to-close),
                                 #   TabBar, QuickCapture, ProcessSheet, TaskSheet, TaskItem
 packages/
-  shared/src/{schemas,types,constants}
+  shared/src/{schemas,types,constants} + reminders, recurrence, capture (Quick Capture language), journal, areaSections
 docs/ARCHITECTURE.md            # this file
 Makefile                        # `make dev`: start Postgres, stream web + api logs
 ```
@@ -100,22 +105,27 @@ erDiagram
   Note }o--|| Project : "on (optional)"
   Note }o--|| Area : "on (optional)"
   Note }o--|| Resource : "on (optional)"
+  InboxItem }o--o| Area : "captured for"
+  InboxItem }o--o| Project : "captured for"
   InboxItem |o--o| Task : "promoted to"
   InboxItem |o--o| Project : "promoted to"
   InboxItem |o--o| Resource : "promoted to"
   User ||--o{ ActivityLog : generates
+  User ||--o{ JournalEntry : writes
+  User ||--o{ AuthAccount : "signs in with"
   User ||--o{ RefreshToken : sessions
 ```
 
 | Entity | Key fields | Rules |
 |---|---|---|
-| **Area** | name (≤100), color, icon, status `active·archived`, order | A long-running responsibility. Cannot be deleted while it has projects (`onDelete: Restrict`). |
+| **Area** | name (≤100), color, icon, section (optional group such as "Work"), status `active·archived`, order | A long-running responsibility. Cannot be deleted while it has projects (`onDelete: Restrict`). |
 | **Project** | name (≤150), areaId, status `active·on_hold·completed·archived`, priority, start/end dates, color, icon | Always belongs to an area. List responses add `totalTasks` / `completedTasks`. |
-| **Task** | title, status `todo·in_progress·in_review·done`, priority `low·medium·high·critical`, dueDate, tags (JSON), isRecurring, order | Belongs to a project **or** directly to an area (enforced in service/Zod). Subtasks nest **one level** only. |
+| **Task** | title, status `todo·in_progress·in_review·done`, priority `low·medium·high·critical`, dueDate, startDate, remindAt, recurrence (JSON rule), tags (JSON), order | Belongs to a project, directly to an area, or to neither (a quick task). With a project, its area is always the project's. Subtasks nest **one level** only. |
 | **WorkLog** | taskId, body | Append-only progress notes on a task. |
 | **Resource** | title, type `note·pdf·link·image`, status `open·closed`, content (TipTap JSON), url, icon | Many-to-many with projects, areas, tasks and tags. |
 | **Note** | title, content (TipTap JSON) | Optionally attached to a project, area or resource. |
-| **InboxItem** | title, body, type `task·project·note·idea`, status `captured·processed`, attachments | Records what it was promoted into. |
+| **InboxItem** | title, body, type `task·project·note·idea`, status `captured·processed`, attachments; optional areaId, projectId, priority, dueDate, remindAt, recurrence in the same format as Task | The optional details come from Quick Capture and carry over when the item becomes a task. Records what it was promoted into. |
+| **JournalEntry** | day (`YYYY-MM-DD`), highlight, content (TipTap JSON) | One per user and day; the client decides which day it is. |
 | **ActivityLog** | entityType, entityId, action `created·updated·deleted·archived·moved·completed·promoted` | Written by services on mutations; feeds the activity feed and the dashboard chart. |
 | **Tag** | name, color | Used by resources. (Tasks store tags as an embedded JSON array — see §10.) |
 
@@ -124,16 +134,29 @@ erDiagram
 ## 5. Features
 
 ### Capture & process (Inbox)
-- Quick capture box; unprocessed count shown in the sidebar (mono count) and HQ summary.
-- **Process modal** turns an item into a Task, Project or Resource in one step (`POST /inbox/:id/process`), marks it processed, links it to what it became and writes a `promoted` activity entry.
-- Processed items animate out of the list.
+- **Quick Capture** (`QuickCaptureDialog`, mounted in `AppShell`): opened from any page by a user-defined shortcut (default ⌘⇧K, stored in `preferences.quickCaptureShortcut`; ⌘K is reserved) or a + menu. It always saves to the Inbox. On desktop it is a textarea: the first line is the title, the rest the body; ⌘↵ saves, ⇧⌘↵ saves and stays open. Phones get a compact card docked at the top.
+- **Quick Capture language**: dates, times, `!priority`, `@project` and `#area` typed in the title are highlighted and become details. See §6.5.
+- The Inbox page has its own plain capture box. The unprocessed count shows in the sidebar and on HQ.
+- **Process modal**: turns an item into a Task, Project or Resource, or discards it. It is prefilled with everything captured.
 
 ### HQ dashboard (`/`)
-- Header: today's date + live summary ("4 due today · 2 overdue · 7 in inbox") and a Quick capture button showing the current shortcut.
-- Stat tiles with count-up animation, each a link that opens `/tasks` or `/projects` pre-filtered: due today, overdue, active projects, completed this week (with change vs last week).
+- Header: today's date, live summary, area-section filter and a Quick capture button showing the current shortcut.
+- Reminders that rang and weren't dealt with (`RangReminders`: done, snooze an hour, dismiss).
+- Stat tiles, each a link that opens `/tasks` or `/projects` pre-filtered: due today, overdue, active projects, completed this week.
 - **Project Activity** chart (`ThroughputChart.tsx`, exports `ProjectActivityCard`): smooth created vs completed curves (recharts), legend, hover tooltip that snaps to the nearest bucket, and a `2W · 8W · 6M · All` range toggle. Data comes from `GET /dashboard/throughput` (computed from `ActivityLog`, helpers in `modules/dashboard/throughput.ts`). Animation is off under `prefers-reduced-motion`.
-- Today list (tick to complete, add task) with an "Up next" section (next 3 days) when fewer than 3 tasks are due, active projects with progress bars and an add-task action, recent resources and recent activity. Project and resource rows open slide-overs.
+- Today list, a workspace card with Tasks / Projects / Resources / Areas tabs, and recent activity.
 - **Calendar widget** (`HQCalendarWidget`): mini month grid with a dot under each date that has tasks due (rose when overdue or critical), a selected-day preview of up to 3 tasks, and **Expand** into the full month calendar (`TaskCalendarModal`).
+
+### My Day and Logbook (`/my-day`, `/logbook`)
+- My Day: greeting with clock and weather (Open-Meteo), today's tasks, active projects, and today's journal with autosave.
+- Logbook: past entries by day, with a streak heatmap. `PUT /journal/day/:day` upserts one entry per day.
+
+### Reminders and repeats
+- One date field everywhere (`DatePickerPopover`): day, reminder (on the day, a day early, or any custom time) and repeat. Its value is `{ dueDate, remindAt, recurrence }`; `remindAt` is an exact instant.
+- `planReminders` (shared) decides what to show: a morning digest, one reminder per task on its due day, and every exact reminder. The first two follow the notification settings; exact reminders always fire.
+- **Delivery is on the device; the server sends nothing.** Web: `WebReminders` runs timers while a tab is open, and shares shown ids through localStorage so several tabs don't repeat one. Phone: local notifications are rescheduled whenever tasks, inbox or settings sync, and then fire with the app closed.
+- Unprocessed inbox items take part through `inboxReminders`. Once processed, the reminder belongs to the task.
+- Completing a repeating task creates the next one with its reminder shifted (`spawnNextOccurrence`). The date picker moves a reminder along with the day; calendar and timeline drags currently don't.
 
 ### Tasks (`/tasks`)
 - Five always-mounted views: **Kanban**, list, cards, **Timeline** and **Calendar** (switching never unmounts — see `AnimatedViewSwitch`, which takes N panels and marks inactive ones `inert`).
@@ -163,12 +186,11 @@ erDiagram
 
 ### Cross-cutting
 - **⌘K command palette**: jump to any page or search tasks, projects, areas and resources. Task results open the detail drawer.
-- **Quick capture** (`QuickCaptureDialog`, mounted in `AppShell`): a popup opened from anywhere by a user-defined shortcut (default ⌘⇧K, set in Settings and stored in `preferences.quickCaptureShortcut`; ⌘K is reserved). Choose destination (Inbox or Today), area, priority and due date; Enter captures and closes, Shift+Enter keeps it open. Logic in `lib/shortcut.ts`.
 - **Kanban priority strip**: every card carries a colored strip above it (Low / Medium / High priority / Critical).
 - **Critical "breathing"**: critical tags breathe everywhere they appear (strip, labels, priority dropdowns): their red tint deepens and text brightens while a red glow swells around them, on one 2.4s timeline. They stop once done/completed/archived. Rule: `lib/priorityBreath.ts`; styles: `.breathe-critical` in `app/globals.css`.
 - **Icon picker**: Lucide icons, emoji or uploaded image; 24 dark-safe colors plus a custom color.
 - **Failure feedback**: optimistic Kanban moves revert and show an error toast when the API rejects them.
-- Settings: profile (name, avatar) and the quick-capture shortcut recorder (rejects the reserved ⌘K, with Reset).
+- Settings: profile, notifications, welcome tour, and the quick-capture shortcut recorder (rejects the reserved ⌘K, with Reset).
 - **Kanban column colors**: any column can be recolored; stored in `preferences.kanbanColors`.
 
 ## 6. How it operates
@@ -231,9 +253,15 @@ flowchart LR
 - Moves are **optimistic**: the UI updates immediately and `onMove` gets a `revert` callback if the API call fails.
 - The `DragOverlay` is portaled to `<body>` because glass panels use `backdrop-filter` (and the page transition uses `transform`), either of which would otherwise offset the fixed-position drag ghost.
 
-### 6.5 Inbox processing
+### 6.5 Quick Capture and inbox processing
 
-`processInboxItem` in `inbox.service.ts` branches on the chosen target, creates the Task / Project / Resource, sets `status: processed`, `processedAt` and the matching `promotedTo*Id`, and writes a `promoted` activity entry. The unique `promotedTo*Id` columns guarantee an item is promoted at most once per target type.
+**Reading the text.** `parseCapture` (`packages/shared/src/capture.ts`) is a pure function: text, now, picked entities and dismissed ranges in; tokens with positions, a clean title, a local day and a local time out. The rules are in `capture.test.ts`. `captureDateValue` turns the result into the date picker's value.
+
+**One shared state.** `apps/web/lib/captureDraft.ts` holds the text, the picked projects and areas (by id, so names can contain spaces), the ranges the user turned back into plain text, and the date set in the picker. Typed text wins over the stored date, and changing a control removes the matching text, so the latest change always counts. `components/capture/CaptureField.tsx` draws the highlights on a mirror layer behind a real `<input>` or `<textarea>`: anything that affects text layout must go in `textClassName`, or the two layers drift apart.
+
+**Creating.** `POST /inbox` checks that the area and project belong to the user and that the project is in the area; a project alone sets its area. A repeated `clientId` returns the first item.
+
+**Processing.** `processInboxItem` creates the Task / Project / Resource, sets `status: processed`, `processedAt` and the matching `promotedTo*Id` in one transaction, and logs a `promoted` activity. Retrying with the same target returns the existing result; another target is a 409. For tasks, `carryOver.ts` decides each detail: a value that was sent wins, `null` clears it, and one that was left out keeps what was captured, so older clients carry everything over without knowing about it.
 
 ### 6.6 Dashboard aggregation
 
@@ -272,24 +300,25 @@ The browser asks the API for a presigned `PUT` URL (`POST /resources/upload-url`
 
 ## 8. API reference
 
-All routes are under `/api/v1`, require auth except `register` / `login` / `refresh`, and return `{ success, message, data }`.
+All routes are under `/api/v1`, require auth except `register` / `login` / `google` / `refresh`, and return `{ success, message, data }`.
 
 | Domain | Endpoints |
 |---|---|
-| auth | `POST /register` · `POST /login` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` |
+| auth | `POST /register` · `POST /login` · `POST /google` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` |
 | areas | `GET /` · `POST /` · `GET /:id` · `GET /:id/dashboard` · `PATCH /:id` · `DELETE /:id` |
 | projects | `GET /` · `POST /` · `GET /:id` · `GET /:id/kanban` · `PATCH /:id` · `DELETE /:id` |
 | tasks | `GET /` (optional `updatedSince`) · `POST /` · `GET /:id` · `PATCH /:id` (optional `ifUpdatedAt`: 409 if the task changed since that version; `dueDate`/`startDate: null` clears) · `DELETE /:id` · `GET /:id/subtasks` · `POST /:id/subtasks` · `POST /:id/worklogs` |
 | resources | `GET /` · `POST /` · `POST /upload-url` · `GET /:id` · `PATCH /:id` · `DELETE /:id` |
 | notes | `GET /` · `POST /` · `GET /:id` · `PATCH /:id` · `DELETE /:id` |
-| inbox | `GET /` · `POST /` · `PATCH /:id` · `DELETE /:id` · `POST /:id/process` |
+| journal | `GET /` · `GET /day/:day` · `PUT /day/:day` · `DELETE /:id` |
+| inbox | `GET /` · `POST /` (optional `areaId`, `projectId`, `priority`, `dueDate`, `remindAt`, `recurrence`) · `PATCH /:id` · `DELETE /:id` · `POST /:id/process` |
 | dashboard | `GET /` · `GET /throughput?range=2w\|8w\|6m\|all` |
 | search | `GET /?q=` |
 
 ## 9. Configuration, running and verification
 
 **Environment**
-- `apps/api/.env`: `DATABASE_URL` (port 5433), `PORT=4000`, `NODE_ENV`, `WEB_ORIGIN=http://localhost:3000`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CSRF_SECRET`, and five `R2_*` values (validated at startup by `src/config/env.ts`).
+- `apps/api/.env`: `DATABASE_URL` (port 5433), `PORT=4000`, `NODE_ENV`, `WEB_ORIGIN=http://localhost:3000`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CSRF_SECRET`, `DIRECT_URL` (used by Prisma migrations; same as `DATABASE_URL` locally, and commands fail when it is blank), and optionally `ALLOW_REGISTRATION`, `GOOGLE_CLIENT_IDS` and five `R2_*` values (validated at startup by `src/config/env.ts`).
 - `apps/web/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1`.
 - `apps/mobile/.env.local` (optional): `EXPO_PUBLIC_API_URL=http://<Mac LAN IP>:4000/api/v1`. Unset means production.
 
@@ -301,48 +330,18 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `refr
 
 **Verification**
 - `pnpm typecheck` and `pnpm lint` (zero warnings allowed) across all workspaces.
-- Unit tests (136 today) use Node's built-in runner; no framework is installed. They cover pure logic only: `apps/web/lib/*.test.ts` (colors, entity names, priority breathing, kanban colors, area metrics, shortcuts, calendar grid, timeline math, …) and api helpers in `apps/api/src/modules/**/*.test.ts` and `apps/api/src/utils/*.test.ts` (throughput, bearer/CSRF client detection, inbox retry rules, task query parsing).
+- Unit tests (673 on 2026-12-29) use Node's built-in runner; no framework is installed. They cover pure logic in `apps/web/lib`, `apps/api/src/{modules,utils}`, `apps/mobile/src/lib` and `packages/shared/src`.
   ```bash
-  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts "$R"/apps/mobile/src/lib/*.test.ts
+  R="$PWD"; pnpm --filter @mogoj/api exec tsx --test "$R"/apps/web/lib/*.test.ts "$R"/apps/api/src/modules/*/*.test.ts "$R"/apps/api/src/utils/*.test.ts "$R"/apps/mobile/src/lib/*.test.ts "$R"/packages/shared/src/*.test.ts
   ```
-  Web lib files under test use relative imports because `@/` doesn't resolve under Node. There are no component, API integration or E2E tests (roadmap P0-3). Evidence reports for past work are in `.claude/tdd/`.
+  Web lib files under test use relative imports because `@/` doesn't resolve under Node. There are no component, API integration or E2E tests, so check UI changes in the browser.
 - Don't run `next build` while `make dev` is running: both write `apps/web/.next`, and the build breaks the dev server's chunks.
 
-## 10. Known limitations and improvement roadmap
+## 10. Known limitations
 
-Grouped by priority. Each item notes what exists today, so it can be checked against the code.
+Open work and known limits are in `docs/REMAINING_WORK_PLAN.md`. The ones that shape the design today:
 
-### P0: safety and correctness
-| # | Today | Improvement |
-|---|---|---|
-| 1 | **No rate limiting** on any route, including `POST /auth/login`. | Add `express-rate-limit` (strict on auth routes, looser globally) and progressive delay on failed logins. |
-| 2 | **No password reset or email verification** (auth exposes only register / login / logout / refresh / me / profile). | Add reset-token flow (hashed, short-lived, single-use, like refresh tokens) plus a transactional email provider. |
-| 3 | **No CI, framework or integration tests.** 85 `node:test` unit tests cover pure logic only; no component, API integration or E2E tests. | Add Vitest for web + shared, API integration tests against a throwaway Postgres (services + routes), Playwright for the critical flows (login, inbox process, Kanban drag), and a GitHub Actions pipeline running typecheck, lint and tests. |
-| 4 | **Logging is `console` only**; no request IDs or error tracking. | Structured logger (pino) with request IDs, plus an error tracker (e.g. Sentry) on web and api. |
-
-### P1: scale and data consistency
-| # | Today | Improvement |
-|---|---|---|
-| 5 | **List endpoints don't paginate** (tasks, projects, resources, notes, inbox return everything; only search and dashboard use `take`). | Cursor pagination using the existing `order` / `createdAt` indexes; infinite scroll on list views. |
-| 6 | **Tags are modelled twice**: a `Tag` table for resources, an embedded JSON array on tasks. | Use one `Tag` model with relations to tasks and resources so tags can be renamed, recolored and filtered everywhere. |
-| 7 | **`isRecurring` is stored but nothing acts on it**: no recurrence rule, no next-instance generation. | Add a recurrence rule (RRULE-style) and create the next instance when a recurring task completes. |
-| 8 | **Search is substring `ILIKE` on titles/names only**; doesn't look inside resource or note content. | Postgres full-text search (`tsvector` + GIN index) over titles and TipTap plain text, with ranking. |
-| 9 | **Dashboard weeks and throughput buckets use server local time**; users have no timezone. `User.preferences` (JSON) exists but is unused for this. | Store the user's timezone in `preferences` and bucket "today" / weeks in it. |
-| 10 | **Work logs are append-only** (`POST /:id/worklogs` only). | Edit/delete endpoints, plus optional time-spent per log to enable time reporting. |
-
-### P2: product
-| # | Today | Improvement |
-|---|---|---|
-| 11 | **Desktop only** (open; planned in `REMAINING_WORK_PLAN.md` B9): sidebar is fixed at 256px; `sidebarOpen` / `toggleSidebar` exist in `useUIStore` but nothing uses them. | Collapsible sidebar and a mobile drawer, Kanban horizontal snap on small screens, then a PWA with offline capture. |
-| 12 | **Capture only inside the app.** The global quick-capture popup is **done** (user-defined shortcut, default ⌘⇧K). | Remaining: share-sheet / email-to-inbox, browser extension for links. |
-| 13 | **No reminders or notifications.** | Due-date reminders (email/push) for today and overdue, plus a weekly review digest. That last one fits PARA's weekly-review habit. |
-| 14 | **Done in UI:** HQ calendar widget, full month calendar and Tasks Calendar view exist. They query `GET /tasks` by due range, not a `/dashboard` range. | Optional: a dashboard-side range and per-day counts once user timezones land (#9). |
-| 15 | **Archive covers areas and projects only.** | Archive and restore resources too, with "archived on" dates and bulk restore. |
-| 16 | **Dark theme only.** | Light theme from the same token set (surfaces and text roles invert; priority hues re-tuned). |
-
-### P3: engineering polish
-| # | Today | Improvement |
-|---|---|---|
-| 17 | `motion` is imported in full rather than through its lazy-loading API. | Switch to `LazyMotion` + `m` components with `domMax`. |
-| 18 | Glass blur cost unmeasured on low-end hardware. | Lighthouse / performance traces on the Kanban page; fall back to solid surfaces via `@supports not (backdrop-filter: blur())` or a reduced-transparency setting. |
-| 19 | Next.js 15.5 shows as outdated in the dev overlay. | Plan an upgrade once tests exist to catch regressions. |
+- Reminders are planned on each device; nothing is pushed from the server.
+- List endpoints return everything (no pagination).
+- "Today" is the viewer's local day, but weekly dashboard buckets use the server's time.
+- Tags are a table for resources and JSON on tasks.

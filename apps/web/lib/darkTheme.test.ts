@@ -1,5 +1,5 @@
 // Run: pnpm --filter @mogoj/api exec tsx --test "<abs path to this file>"
-// Source-level guards for dark-theme regressions found in docs/UI_UX_AUDIT.md.
+// Source-level guards for dark-theme regressions found in the November 2026 UI audit.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
