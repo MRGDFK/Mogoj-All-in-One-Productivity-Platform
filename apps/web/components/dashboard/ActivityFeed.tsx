@@ -21,14 +21,14 @@ export function ActivityFeed({ activity, className }: { activity: ActivityLogEnt
   return (
     <ul className={cn("grid gap-x-6 gap-y-2", className)}>
       {activity.map((entry) => (
-        <li key={entry.id} className="flex items-start gap-2 text-sm">
-          <div className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
-          <div className="min-w-0">
-            <p className="text-foreground">
+        <li key={entry.id} className="flex items-start gap-3 text-sm">
+          <div className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
+          <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
+            <p className="min-w-0 truncate text-foreground">
               <span className="font-medium capitalize">{entry.entityType}</span>{" "}
               {ACTION_VERB[entry.action]}
             </p>
-            <p className="text-xs text-muted-foreground">{formatRelativeTime(entry.createdAt)}</p>
+            <p className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(entry.createdAt)}</p>
           </div>
         </li>
       ))}

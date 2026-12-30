@@ -8,7 +8,8 @@ const URGENCY: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low
 const isDone = (r: TaskRow) => r.task.status === "done";
 const dueKey = (r: TaskRow) => (r.task.dueDate ? dayKey(r.task.dueDate) : null);
 const byUrgency = (a: TaskRow, b: TaskRow) => URGENCY[a.task.priority] - URGENCY[b.task.priority];
-const byDue = (a: TaskRow, b: TaskRow) => (dueKey(a) ?? "9").localeCompare(dueKey(b) ?? "9") || byUrgency(a, b);
+/** The order you would work them: soonest due first, then the most urgent. */
+export const byDue = (a: TaskRow, b: TaskRow) => (dueKey(a) ?? "9").localeCompare(dueKey(b) ?? "9") || byUrgency(a, b);
 const DAYS_SHOWN = 7;
 
 /** What HQ lists for `day`, plus what is late and what comes in the six days after today. */
@@ -67,6 +68,14 @@ export function movePatch(task: Pick<Task, "dueDate" | "remindAt">, key: string 
 export function summaryLine({ overdue, today, inbox }: { overdue: number; today: number; inbox: number }): string {
   const parts = [overdue && `${overdue} overdue`, today && `${today} due today`, inbox && `${inbox} in inbox`].filter(Boolean);
   return parts.join(" · ") || "Nothing due today";
+}
+
+/** The Tasks screen's line, as on the web: "7 open · 2 overdue · 2 critical". */
+export function tasksSummary(rows: TaskRow[], today: string): string {
+  const open = rows.filter((r) => !isDone(r));
+  const overdue = open.filter((r) => r.task.dueDate && dueKey(r)! < today).length;
+  const critical = open.filter((r) => r.task.priority === "critical").length;
+  return [`${open.length} open`, overdue && `${overdue} overdue`, critical && `${critical} critical`].filter(Boolean).join(" · ");
 }
 
 export type GroupBy = "date" | "project" | "priority" | "status";

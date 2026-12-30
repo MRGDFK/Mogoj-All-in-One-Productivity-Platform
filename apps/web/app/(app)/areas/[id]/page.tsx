@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Trash2, Pencil, Plus } from "lucide-react";
+import { Archive, Pencil } from "lucide-react";
 import { createTaskSchema, sectionNames } from "@mogoj/shared";
 import { useArea, useAreas, useDeleteArea, useUpdateArea } from "@/hooks/useAreas";
 import { useCreateTask } from "@/hooks/useTasks";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { EditableTitle } from "@/components/shared/EditableTitle";
 import { NAME_MAX } from "@/lib/entityName";
 import { Button } from "@/components/shared/Button";
+import { DeleteButton } from "@/components/shared/DeleteButton";
 import { Loader } from "@/components/shared/Loader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Modal } from "@/components/shared/Modal";
@@ -66,7 +67,7 @@ export default function AreaDetailPage({ params }: { params: Promise<{ id: strin
           <IconPicker
             icon={area.icon}
             color={area.color}
-            triggerSize={44}
+            triggerSize={36}
             onChange={(next) => updateArea.mutate(next)}
           />
         }
@@ -80,30 +81,17 @@ export default function AreaDetailPage({ params }: { params: Promise<{ id: strin
               <Archive className="h-4 w-4" />
               Archive
             </Button>
-            <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
+            <DeleteButton label="Delete area" onClick={() => setConfirmOpen(true)} />
           </>
         }
       />
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" onClick={() => setNewProjectOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add project
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setNewTaskOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add task
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setNewResourceOpen(true)}>
-          <Plus className="h-4 w-4" />
-          Add resource
-        </Button>
-      </div>
-
-      <AreaDashboard areaId={id} />
+      <AreaDashboard
+        areaId={id}
+        onAddProject={() => setNewProjectOpen(true)}
+        onAddTask={() => setNewTaskOpen(true)}
+        onAddResource={() => setNewResourceOpen(true)}
+      />
 
       <ConfirmDialog
         open={confirmOpen}
@@ -238,7 +226,7 @@ function NewAreaTaskModal({
           <Label htmlFor="area-task-title">Title</Label>
           <Input id="area-task-title" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-sm text-danger-text">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel

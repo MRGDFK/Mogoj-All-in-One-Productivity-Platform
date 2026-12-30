@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 // Shared by the header and every row so the columns always line up
 // Phones: a wrapping two-line row (name + actions, then meta); the table columns start at sm
 export const PROJECT_ROW_GRID =
-  "flex flex-wrap items-center gap-x-3 gap-y-2 sm:grid sm:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_6.5rem_7rem_minmax(8rem,1.2fr)_7rem_4rem] sm:gap-3";
+  "flex flex-wrap items-center gap-x-3 gap-y-2 sm:grid sm:grid-cols-[minmax(0,2.4fr)_6.5rem_6.5rem_minmax(7rem,1.2fr)_6.5rem_4rem] sm:gap-4";
 
 const STATUS_VARIANT = {
   active: "primary",
@@ -41,24 +41,18 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
       }}
       className={cn(
         PROJECT_ROW_GRID,
-        "list-row spotlight group cursor-pointer rounded-lg px-3 py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "list-row spotlight group min-h-11 cursor-pointer rounded-lg px-3 py-1 max-sm:py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring",
       )}
       style={{ "--row-accent": `var(--prio-${project.priority})` } as React.CSSProperties}
     >
       <span className="row-edge" aria-hidden />
 
-      <div className="row-nudge flex min-w-0 items-center gap-2.5 max-sm:order-1 max-sm:w-[calc(100%-5.5rem)]">
-        <EntityIcon icon={project.icon} color={project.color} size={16} fallback={FolderKanban} />
-        <span className="truncate text-sm font-medium">{project.name}</span>
-      </div>
-
-      <div className="min-w-0 max-sm:order-3">
-        {project.area?.name && (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <EntityIcon icon={project.area.icon} color={project.area.color} size={12} />
-            <span className="truncate">{project.area.name}</span>
-          </span>
-        )}
+      <div className="row-nudge flex min-w-0 items-center gap-3 max-sm:order-1 max-sm:w-[calc(100%-5.5rem)]">
+        <EntityIcon icon={project.icon} color={project.color} size={17} fallback={FolderKanban} />
+        <span className="min-w-0">
+          <span className="block truncate text-base leading-snug">{project.name}</span>
+          {project.area?.name && <span className="block truncate text-xs text-muted-foreground">{project.area.name}</span>}
+        </span>
       </div>
 
       <div className="max-sm:order-3">
@@ -74,13 +68,13 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
       <div className="flex items-center gap-2.5 max-sm:order-3 max-sm:w-32">
         {totalTasks > 0 ? (
           <>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-emerald-500/80 transition-[background-color,box-shadow] duration-(--dur-base) group-hover:bg-emerald-400 group-hover:shadow-[0_0_8px_rgb(52_211_153/0.6)]"
+                className="h-full rounded-full bg-brand transition-shadow duration-(--dur-base) group-hover:shadow-[0_0_8px_rgb(124_156_255/0.6)]"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <span className="w-16 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <span className="w-13 shrink-0 text-xs tabular-nums text-muted-foreground">
               <span className="group-hover:hidden">{progressPct}%</span>
               <span className="hidden group-hover:inline">
                 {completedTasks} of {totalTasks}
@@ -93,7 +87,7 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
       </div>
 
       <div className={cn("max-sm:order-3", !project.endDate && "max-sm:hidden")}>
-        {project.endDate ? <DeadlineBadge dueDate={project.endDate} /> : <span className="text-xs text-muted-foreground">—</span>}
+        {project.endDate ? <DeadlineBadge dueDate={project.endDate} /> : <span className="text-xs text-muted-foreground">No date</span>}
       </div>
 
       <div className="row-actions flex items-center justify-end gap-0.5 max-sm:order-2 max-sm:ml-auto">
@@ -103,7 +97,7 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
             <button
               type="button"
               onClick={(e) => e.stopPropagation()}
-              className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="More actions"
             >
               <MoreHorizontal className="h-4 w-4" />
@@ -111,7 +105,7 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem onClick={open}>Open</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onDelete(project)} className="text-destructive">
+            <DropdownMenuItem onClick={() => onDelete(project)} className="text-danger-text focus:text-danger-text">
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>

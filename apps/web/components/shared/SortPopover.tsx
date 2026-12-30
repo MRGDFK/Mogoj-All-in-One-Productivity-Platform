@@ -27,13 +27,13 @@ export function SortPopover({ fieldOptions, value, onChange }: SortPopoverProps)
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Sort">
-          <ArrowUpDown className="h-4 w-4" />
+        <Button variant="outline" size="icon" aria-label="Sort" className="spotlight">
+          <ArrowUpDown strokeWidth={1.75} />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="flex w-auto gap-2">
+      <PopoverContent align="end" collisionPadding={16} className="flex w-auto gap-2">
         <Select value={value.field} onValueChange={(field) => onChange({ ...value, field })}>
-          <SelectTrigger aria-label="Sort by" className="w-36">
+          <SelectTrigger aria-label="Sort by" className="w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

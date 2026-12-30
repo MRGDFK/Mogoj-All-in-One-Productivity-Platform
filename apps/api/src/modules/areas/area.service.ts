@@ -105,6 +105,7 @@ export async function getAreaDashboard(userId: string, id: string) {
         projects: { select: { id: true, name: true, color: true, icon: true } },
         areas: { select: { id: true, name: true, color: true, icon: true } },
         tasks: { select: { id: true, title: true, status: true } },
+        tags: { select: { id: true, name: true, color: true } },
       },
     }),
   ]);

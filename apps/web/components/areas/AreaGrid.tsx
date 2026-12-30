@@ -7,7 +7,7 @@ import { AreaCard } from "@/components/areas/AreaCard";
 
 export function AreaGrid({ areas }: { areas: Area[] }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
       {areas.map((area, i) => (
         <m.div key={area.id} {...staggerIn(i)}>
           <AreaCard area={area} />

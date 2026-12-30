@@ -58,8 +58,8 @@ export function QuickAddInput({ status, onAdd, disabled, disabledLabel }: QuickA
           placeholder="Task title"
           autoFocus
           className={cn(
-            "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm shadow-sm",
-            "placeholder:text-muted-foreground focus:border-blue-500/30 focus:outline-none focus:ring-2 focus:ring-blue-500/20",
+            "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm",
+            "placeholder:text-muted-foreground focus:border-ring/60 focus:outline-none focus:ring-2 focus:ring-ring/40",
           )}
         />
       </div>
@@ -75,12 +75,12 @@ export function QuickAddInput({ status, onAdd, disabled, disabledLabel }: QuickA
       }}
       disabled={disabled}
       className={cn(
-        "mt-1 flex w-full items-center gap-1.5 rounded-md border border-transparent py-1.5 px-2 text-xs text-muted-foreground",
-        "transition-colors hover:border-dashed hover:border-border hover:bg-background/80 hover:text-foreground",
+        "mt-1 flex min-h-10 w-full items-center gap-2 rounded-xl border border-transparent px-3 py-2 text-left text-sm text-muted-foreground",
+        "transition-colors hover:border-dashed hover:border-border hover:bg-white/[0.03] hover:text-foreground",
         "disabled:cursor-not-allowed disabled:opacity-50",
       )}
     >
-      <Plus className="h-3.5 w-3.5" />
+      <Plus className="h-4 w-4 shrink-0" />
       {disabled && disabledLabel ? disabledLabel : "Add task"}
     </button>
   );

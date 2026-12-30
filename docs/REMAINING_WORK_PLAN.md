@@ -18,12 +18,10 @@ Checked against the code on 2026-12-29. This replaces the November UI/UX audit a
 
 | Item | Where |
 |---|---|
+| Light theme | not started |
 | No work-log UI; the API can only append | `POST /tasks/:id/worklogs` |
-| Kanban's Done column is cut off at 1440px | fixed `w-72` in `KanbanColumn.tsx` |
-| "Active Projects … represented" counts the wrong thing | `TaskMetricStrip.tsx` |
 | Areas and projects created without a colour get a black icon on the dark theme | `#000000` default in `area.schema.ts`, `project.schema.ts` |
-| Processed inbox items don't link to what they became | `InboxItemCard.tsx` |
-| Delete is a solid red button in the main row | area, project and resource pages |
+| Processed inbox items don't link to what they became | `InboxItemRow.tsx` |
 | No "Saving / Saved" status in the resource editor | `ResourceEditor.tsx` (the journal has one) |
 | Resources can't be searched or filtered on their page, or archived 🗄 | `resources/page.tsx`, `archive/page.tsx` |
 | No "Archived" banner on an archived project or area | detail pages |

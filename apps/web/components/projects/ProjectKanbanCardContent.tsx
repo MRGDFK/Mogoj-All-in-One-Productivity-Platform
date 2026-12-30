@@ -15,22 +15,22 @@ export function ProjectKanbanCardContent({ project }: { project: Project }) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-1.5">
-        <EntityIcon icon={project.icon} color={project.color} size={14} fallback={FolderKanban} />
+      <div className="flex items-center gap-2">
+        <EntityIcon icon={project.icon} color={project.color} size={16} fallback={FolderKanban} />
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             openProjectDetail(project.id);
           }}
-          className="line-clamp-2 cursor-pointer pr-6 text-left text-sm font-medium leading-snug hover:underline"
+          className="line-clamp-2 cursor-pointer pr-7 text-left text-sm font-medium leading-snug hover:underline"
         >
           {project.name}
         </button>
       </div>
       {project.area?.name && (
-        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-          <EntityIcon icon={project.area.icon} color={project.area.color} size={11} />
+        <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+          <EntityIcon icon={project.area.icon} color={project.area.color} size={14} />
           {project.area.name}
         </p>
       )}
@@ -46,7 +46,7 @@ export function ProjectKanbanCardContent({ project }: { project: Project }) {
       )}
 
       {(totalTasks > 0 || project.endDate) && (
-        <div className="flex items-center gap-3 border-t border-border pt-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-3 border-t border-border pt-2 text-xs font-medium tabular-nums text-muted-foreground">
           {totalTasks > 0 && (
             <span className="inline-flex items-center gap-1" title="Tasks done">
               <ListChecks className="h-3.5 w-3.5" />
@@ -54,7 +54,7 @@ export function ProjectKanbanCardContent({ project }: { project: Project }) {
             </span>
           )}
           {project.endDate && (
-            <span className={cn("ml-auto inline-flex items-center gap-1", overdue && "text-red-400")}>
+            <span className={cn("ml-auto inline-flex items-center gap-1", overdue && "text-danger-text")}>
               <CalendarClock className="h-3.5 w-3.5" />
               {formatDate(project.endDate, "MMM d")}
             </span>

@@ -21,7 +21,7 @@ export function RecentResources({ resources }: { resources: Resource[] }) {
   }
 
   return (
-    <ul className="-mx-2">
+    <ul className="-mx-3">
       {resources.map((resource) => {
         const Icon = TYPE_ICON[resource.type];
         const home = resource.projects[0]?.name ?? resource.areas[0]?.name;
@@ -30,11 +30,11 @@ export function RecentResources({ resources }: { resources: Resource[] }) {
             <button
               type="button"
               onClick={() => openResourceDetail(resource.id)}
-              className="list-row spotlight flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="list-row spotlight flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <Icon className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
               <span className="row-nudge min-w-0 flex-1">
-                <span className="block truncate text-sm">{resource.title}</span>
+                <span className="block truncate text-base font-medium">{resource.title}</span>
                 {home && <span className="block truncate text-xs text-muted-foreground">{home}</span>}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(resource.createdAt)}</span>

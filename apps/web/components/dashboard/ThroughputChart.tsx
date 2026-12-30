@@ -9,12 +9,12 @@ import { cn, formatDate } from "@/lib/utils";
 
 const CREATED = "#7c9cff";
 const COMPLETED = "#34d399";
-const AXIS = { fontSize: 11, fill: "#8b8f99", fontFamily: "var(--font-geist-mono)" };
-const RANGES: { value: ThroughputRange; label: string }[] = [
-  { value: "2w", label: "2W" },
-  { value: "8w", label: "8W" },
-  { value: "6m", label: "6M" },
-  { value: "all", label: "All" },
+const AXIS = { fontSize: 13, fill: "#a3a8b4" };
+const RANGES: { value: ThroughputRange; label: string; title: string }[] = [
+  { value: "2w", label: "2W", title: "Last 2 weeks" },
+  { value: "8w", label: "8W", title: "Last 8 weeks" },
+  { value: "6m", label: "6M", title: "Last 6 months" },
+  { value: "all", label: "All", title: "All time" },
 ];
 
 type Row = { periodStart: string; created: number; completed: number; tick: string; label: string };
@@ -42,7 +42,7 @@ function ActivityTooltip({ active, payload }: TooltipProps<number, string>) {
         <p key={s.name} className="flex items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />
           <span className="flex-1 text-muted-foreground">{s.name}</span>
-          <span className="font-mono tabular-nums text-foreground">{s.value}</span>
+          <span className="font-medium tabular-nums text-foreground">{s.value}</span>
         </p>
       ))}
     </div>
@@ -58,24 +58,36 @@ function LegendDot({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** HQ "Project Activity" card: smooth created vs completed curves with hover scrubbing. */
+/** HQ activity card: smooth created vs completed curves with hover scrubbing. */
 /** framed={false} drops the outer panel so the chart can sit inside another card (My Day tabs). */
-export function ProjectActivityCard({ className, framed = true }: { className?: string; framed?: boolean }) {
+export function ProjectActivityCard({
+  className,
+  framed = true,
+  note,
+}: {
+  className?: string;
+  framed?: boolean;
+  /** Added after the range under the title, e.g. how this week is going. */
+  note?: string;
+}) {
   const [range, setRange] = useState<ThroughputRange>("8w");
   const { data, isFetching } = useThroughput(range);
   const reduceMotion = useReducedMotion();
   const rows = toRows(data);
 
   return (
-    <section className={cn(framed && "glass rounded-2xl p-4", className)}>
-      <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-2">
-        <div>
-          <h2 className="text-sm font-medium">Project Activity</h2>
-          <p className="text-xs text-muted-foreground">Tasks completed vs. created over time</p>
+    <section className={cn(framed && "glass rounded-xl p-4", className)}>
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-60">
+          <h2 className="text-base font-semibold tracking-tight">Project activity</h2>
+          <p className="text-xs text-muted-foreground">
+            {RANGES.find((r) => r.value === range)!.title}
+            {note && <>. {note}</>}
+          </p>
         </div>
-        <div className="ml-auto flex items-center gap-4 text-xs text-muted-foreground">
-          <LegendDot color={CREATED} label="Tasks Created" />
-          <LegendDot color={COMPLETED} label="Tasks Completed" />
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+          <LegendDot color={CREATED} label="Created" />
+          <LegendDot color={COMPLETED} label="Completed" />
           <div className="flex rounded-lg bg-white/[0.04] p-0.5" role="group" aria-label="Chart range">
             {RANGES.map((r) => (
               <button
@@ -83,9 +95,10 @@ export function ProjectActivityCard({ className, framed = true }: { className?: 
                 type="button"
                 onClick={() => setRange(r.value)}
                 aria-pressed={range === r.value}
+                aria-label={r.title}
                 className={cn(
-                  "rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors duration-(--dur-fast)",
-                  range === r.value ? "bg-white/[0.09] text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "h-6.5 min-w-8 max-lg:h-8 rounded-md px-2 text-xs font-medium outline-none transition-colors duration-(--dur-fast) focus-visible:ring-2 focus-visible:ring-ring",
+                  range === r.value ? "bg-brand/[0.16] text-brand-soft" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {r.label}
@@ -95,7 +108,7 @@ export function ProjectActivityCard({ className, framed = true }: { className?: 
         </div>
       </div>
 
-      <div className={cn("h-52 transition-opacity duration-(--dur-base)", isFetching && !data && "opacity-50")}>
+      <div className={cn("h-48 transition-opacity duration-(--dur-base)", isFetching && !data && "opacity-50")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
             <defs>
@@ -130,7 +143,7 @@ export function ProjectActivityCard({ className, framed = true }: { className?: 
                 strokeWidth={2}
                 fill={s.fill}
                 dot={false}
-                activeDot={{ r: 4.5, fill: "#0a0b0e", stroke: s.color, strokeWidth: 2, style: { filter: `drop-shadow(0 0 6px ${s.color})` } }}
+                activeDot={{ r: 4.5, fill: "#0b0c10", stroke: s.color, strokeWidth: 2, style: { filter: `drop-shadow(0 0 6px ${s.color})` } }}
                 isAnimationActive={!reduceMotion}
                 animationDuration={600}
               />

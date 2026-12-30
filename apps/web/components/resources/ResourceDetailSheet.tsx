@@ -28,10 +28,11 @@ import { NoteCard } from "@/components/notes/NoteCard";
 import { NoteDetailSheet } from "@/components/notes/NoteDetailSheet";
 import { NewNoteModal } from "@/components/notes/NewNoteModal";
 import { useResources } from "@/hooks/useResources";
+import { tagColorClass } from "@/lib/tagColors";
 import { RESOURCE_TYPE_ICONS } from "@/lib/resourceIcons";
 import { cn, formatDate } from "@/lib/utils";
 
-const RESOURCE_ICON_COLOR = "#525252";
+const RESOURCE_ICON_COLOR = "#9499a6";
 
 const STATUS_OPTIONS: { label: string; value: ResourceStatus }[] = [
   { label: "Open", value: "open" },
@@ -397,7 +398,7 @@ function ResourceReadView({ resource, onEdit }: { resource: Resource; onEdit: ()
           href={resource.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="spotlight flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-blue-300 outline-none transition-colors duration-(--dur-fast) hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
+          className="spotlight flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-brand outline-none transition-colors duration-(--dur-fast) hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ExternalLink className="h-4 w-4 shrink-0" />
           <span className="truncate">{resource.url.replace(/^https?:\/\//, "")}</span>
@@ -423,7 +424,7 @@ function ResourceReadView({ resource, onEdit }: { resource: Resource; onEdit: ()
             </span>
           ))}
           {resource.tags.map((t) => (
-            <span key={t.id} className={CHIP} style={{ color: t.color }}>
+            <span key={t.id} className={cn("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium", tagColorClass(t.color))}>
               #{t.name}
             </span>
           ))}

@@ -234,7 +234,7 @@ function ProjectDetailForm({
         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
         </div>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {totalTasks > 0 ? `${progressPct}% · ${completedTasks}/${totalTasks} tasks` : "No tasks yet"}
         </span>
       </div>

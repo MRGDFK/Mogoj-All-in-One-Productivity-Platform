@@ -3,7 +3,7 @@ import { Alert, SectionList, View } from "react-native";
 import FolderKanban from "lucide-react-native/icons/folder-kanban";
 import type { PendingCreate } from "../../lib/outbox";
 import { useOutbox } from "../../lib/outboxContext";
-import { groupProjects } from "../../lib/projects";
+import { groupProjects, projectsSummary } from "../../lib/projects";
 import { useProjects, useTasks } from "../../lib/useData";
 import { space } from "../../lib/theme";
 import { useActions } from "../../components/Actions";
@@ -32,6 +32,7 @@ export default function Projects() {
   return (
     <Screen
       title="Projects"
+      subtitle={query.data && projects.length ? projectsSummary(projects, counts) : undefined}
       menu
       right={
         <>

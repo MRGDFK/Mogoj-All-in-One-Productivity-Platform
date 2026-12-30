@@ -19,7 +19,7 @@ export function SectionFilter({
   const options = value && !sections.some((s) => s.toLowerCase() === value.toLowerCase()) ? [...sections, value] : sections;
   return (
     <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? null : v)}>
-      <SelectTrigger aria-label="Filter by section" className="h-9 w-40">
+      <SelectTrigger aria-label="Filter by section" className="spotlight w-40 px-3 max-lg:h-11 max-lg:rounded-xl font-medium">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

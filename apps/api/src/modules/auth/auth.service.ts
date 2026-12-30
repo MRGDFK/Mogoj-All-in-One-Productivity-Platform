@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
-import { NEW_USER_PREFERENCES, type RegisterInput, type LoginInput, type UpdateProfileInput } from "@mogoj/shared";
+import { NEW_USER_PREFERENCES, signupClosedMessage, type RegisterInput, type LoginInput, type UpdateProfileInput } from "@mogoj/shared";
 import { prisma } from "../../config/db.js";
 import { ApiError } from "../../utils/ApiError.js";
 import {
@@ -13,6 +13,7 @@ import { env } from "../../config/env.js";
 import { toJsonInput } from "../../utils/prismaJson.js";
 import { decideRefresh } from "./refreshPolicy.js";
 import { decideGoogleSignIn } from "./googlePolicy.js";
+import { currentSignupStatus } from "./signupGate.js";
 import { verifyGoogleIdToken } from "./googleIdentity.js";
 import { sendVerificationEmail } from "./account.service.js";
 
@@ -96,11 +97,12 @@ export async function googleSignIn(idToken: string) {
     }),
     prisma.user.findUnique({ where: { email: google.email }, select: { id: true } }),
   ]);
+  const signup = currentSignupStatus();
   const decision = decideGoogleSignIn({
     linkedUserId: linked?.userId ?? null,
     emailUserId: emailUser?.id ?? null,
     emailVerified: google.emailVerified,
-    allowRegistration: env.ALLOW_REGISTRATION,
+    allowRegistration: signup.open,
   });
   const account = { provider: "google", providerAccountId: google.sub };
 
@@ -109,7 +111,7 @@ export async function googleSignIn(idToken: string) {
     case "reject":
       throw decision.reason === "unverified"
         ? ApiError.unauthorized("Your Google email isn't verified")
-        : ApiError.forbidden("Registration is disabled");
+        : ApiError.forbidden(signupClosedMessage(signup));
     case "login":
       userId = decision.userId;
       break;

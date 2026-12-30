@@ -24,7 +24,7 @@ test("tagStyle maps the web's tag colour names to the same colours", () => {
 });
 
 test("gray and unknown colours fall back to the muted style", () => {
-  const gray = { bg: "rgba(255,255,255,0.05)", text: "#8b8f99", border: "rgba(255,255,255,0.08)" };
+  const gray = { bg: "rgba(255,255,255,0.05)", text: "#a3a8b4", border: "rgba(255,255,255,0.08)" };
   assert.deepEqual(tagStyle("gray"), gray);
   assert.deepEqual(tagStyle("bg-purple-500 text-white"), gray);
   assert.deepEqual(tagStyle(""), gray);

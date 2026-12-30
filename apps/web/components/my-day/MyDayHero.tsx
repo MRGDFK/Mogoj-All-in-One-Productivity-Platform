@@ -82,12 +82,12 @@ export function MyDayHero() {
   const quote = QUOTES[0]!;
 
   return (
-    <section className="glass relative isolate overflow-hidden rounded-2xl px-5 py-6 sm:px-8 sm:py-7">
+    <section className="glass relative isolate overflow-hidden rounded-xl px-4 py-4 sm:px-6 sm:py-5">
       {/* Rendered after mount only: the server doesn't know the viewer's time or weather */}
       {now && <WeatherBackdrop hour={previewHour ?? now.getHours()} weather={weather} />}
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className={cn("min-w-0", !now && "invisible")}>
-          <h2 className="text-3xl font-medium leading-tight tracking-[-0.02em] text-balance sm:text-[2.5rem]">
+          <h2 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-balance sm:text-[1.75rem]">
             {greetingFor(previewHour ?? (now ?? new Date(0)).getHours())},
             {firstName && (
               <span className="block text-brand">
@@ -98,7 +98,7 @@ export function MyDayHero() {
               </span>
             )}
           </h2>
-          <p className="mt-3 text-sm text-muted-foreground">Focus · Plan · Execute · Succeed</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">Focus · Plan · Execute · Succeed</p>
         </div>
 
         <div className="shrink-0 sm:text-right">
@@ -106,29 +106,29 @@ export function MyDayHero() {
           <p className="flex items-baseline gap-1.5 tabular-nums sm:justify-end">
             <time
               dateTime={now?.toISOString()}
-              className="text-6xl font-extralight leading-none tracking-[-0.03em] sm:text-7xl"
+              className="text-5xl font-extralight leading-none tracking-[-0.03em] sm:text-[3.5rem]"
             >
               {now ? formatDate(now, "hh:mm") : "--:--"}
             </time>
             <span className="text-sm font-medium text-brand">{now ? formatDate(now, "a") : "AM"}</span>
           </p>
-          <p className={cn("mt-2 text-sm text-muted-foreground", !now && "invisible")}>
+          <p className={cn("mt-1.5 text-sm text-muted-foreground", !now && "invisible")}>
             {now ? formatDate(now, "EEEE, MMMM d, yyyy") : "Loading"}
           </p>
           <WeatherLine weather={weather} status={status} locate={locate} />
         </div>
       </div>
 
-      <figure className="mt-6 border-t border-white/[0.08] pt-5">
-        <blockquote className="space-y-2 text-muted-foreground">
+      <figure className="mt-4 border-t border-white/[0.08] pt-3.5">
+        <blockquote className="space-y-1 text-muted-foreground">
           {/* Still reads right-to-left, but sits on the same left edge as the lines below */}
-          <p lang="ar" dir="rtl" className="w-fit max-w-full text-xl leading-[2] text-foreground/75 sm:text-2xl">
+          <p lang="ar" dir="rtl" className="w-fit max-w-full text-lg leading-[1.9] text-foreground/80 sm:text-xl">
             {quote.arabic}
           </p>
-          <p className="max-w-[70ch] text-sm italic leading-relaxed">{quote.meaning}</p>
-          <p className="max-w-[70ch] text-xs italic leading-relaxed text-muted-foreground/80">{quote.transliteration}</p>
+          <p className="max-w-[90ch] text-sm italic leading-relaxed">{quote.meaning}</p>
+          <p className="max-w-[70ch] text-xs italic leading-relaxed">{quote.transliteration}</p>
         </blockquote>
-        <figcaption className="mt-2 text-xs text-muted-foreground/80">— {quote.source}</figcaption>
+        <figcaption className="mt-1.5 text-xs text-muted-foreground">— {quote.source}</figcaption>
       </figure>
     </section>
   );

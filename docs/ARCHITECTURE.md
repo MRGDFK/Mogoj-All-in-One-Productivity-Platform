@@ -136,15 +136,14 @@ erDiagram
 ### Capture & process (Inbox)
 - **Quick Capture** (`QuickCaptureDialog`, mounted in `AppShell`): opened from any page by a user-defined shortcut (default ⌘⇧K, stored in `preferences.quickCaptureShortcut`; ⌘K is reserved) or a + menu. It always saves to the Inbox. On desktop it is a textarea: the first line is the title, the rest the body; ⌘↵ saves, ⇧⌘↵ saves and stays open. Phones get a compact card docked at the top.
 - **Quick Capture language**: dates, times, `!priority`, `@project` and `#area` typed in the title are highlighted and become details. See §6.5.
-- The Inbox page has its own plain capture box. The unprocessed count shows in the sidebar and on HQ.
+- The Inbox page has its own plain capture line, then the items as rows; Process is on every row and Delete shows on hover. The unprocessed count shows in the sidebar and on HQ.
 - **Process modal**: turns an item into a Task, Project or Resource, or discards it. It is prefilled with everything captured.
 
 ### HQ dashboard (`/`)
-- Header: today's date, live summary, area-section filter and a Quick capture button showing the current shortcut.
+- Header: today's date, a summary sentence whose parts link to the pre-filtered Tasks page and the Inbox (`SummaryLine`), area-section filter and a Quick capture button showing the current shortcut.
 - Reminders that rang and weren't dealt with (`RangReminders`: done, snooze an hour, dismiss).
-- Stat tiles, each a link that opens `/tasks` or `/projects` pre-filtered: due today, overdue, active projects, completed this week.
 - **Project Activity** chart (`ThroughputChart.tsx`, exports `ProjectActivityCard`): smooth created vs completed curves (recharts), legend, hover tooltip that snaps to the nearest bucket, and a `2W · 8W · 6M · All` range toggle. Data comes from `GET /dashboard/throughput` (computed from `ActivityLog`, helpers in `modules/dashboard/throughput.ts`). Animation is off under `prefers-reduced-motion`.
-- Today list, a workspace card with Tasks / Projects / Resources / Areas tabs, and recent activity.
+- Today list, a workspace card with Tasks / Projects / Resources / Areas tabs, active projects, and recent activity.
 - **Calendar widget** (`HQCalendarWidget`): mini month grid with a dot under each date that has tasks due (rose when overdue or critical), a selected-day preview of up to 3 tasks, and **Expand** into the full month calendar (`TaskCalendarModal`).
 
 ### My Day and Logbook (`/my-day`, `/logbook`)
@@ -160,17 +159,18 @@ erDiagram
 
 ### Tasks (`/tasks`)
 - Five always-mounted views: **Kanban**, list, cards, **Timeline** and **Calendar** (switching never unmounts — see `AnimatedViewSwitch`, which takes N panels and marks inactive ones `inert`).
-- Filters (also set from HQ links via `?dueDate=` / `?status=`), sort, quick add per column with an explicit destination, subtasks, due-date badges (Today / Tomorrow / Nd overdue). A work-log API exists (`POST /tasks/:id/worklogs`) but no UI yet.
+- Filters (also set from HQ links via `?dueDate=` / `?status=`), sort, quick add per column with an explicit destination, subtasks, due-date badges (Today / Tomorrow / N days late). A work-log API exists (`POST /tasks/:id/worklogs`) but no UI yet.
 - Task detail opens as a cross-page slide-over via `useUIStore.openTaskDetail(id)`; `/tasks?taskId=` deep-links to it.
 - **Calendar view** (`TaskMonthCalendar`, shared with the HQ modal): Monday-start 6-week grid, filter pills (All, areas, Overdue), per-day hover "+" to add a task due that day, task chips with an inline checkbox and project/area tag, click a chip to open the task, drag a chip to another day to reschedule (noon-UTC due date, optimistic).
 - **Timeline view** (`TimelineView`, shared with Projects): grouped by project, bars from start date (or due date − 2 days) to due date, overdue bars rose, done bars green.
 
 ### Timeline (shared component)
-- `components/shared/TimelineView.tsx` with date math in `lib/timeline.ts`. Toolbar: period title, "No date (N)" popover (each undated item gets "Schedule today"), Week / Month / Quarter zoom, `‹ Today ›`, `+ New`.
+- `components/shared/TimelineView.tsx` with date math in `lib/timeline.ts`. Toolbar: period title, "No date (N)" popover (each undated item gets "Schedule today"), Week / Month / Quarter zoom, `‹ Today ›`.
 - Split pane: sticky 220px name column with collapsible groups, and a scrollable day grid with weekend shading and a **Today** line. Bars drag to move and have a right-edge handle to resize (custom pointer handling, 4px threshold so a plain click opens the sheet). Off-screen items get jump buttons. Rescheduling writes `startDate` / `dueDate` (tasks) or `startDate` / `endDate` (projects) optimistically.
 
 ### Projects (`/projects`, `/projects/:id`)
-- Portfolio metrics, Kanban by project status, list, card and **Timeline** views (grouped by area; project bars show a progress fill).
+- Summary sentence, Kanban by project status, list, card and **Timeline** views (grouped by area; project bars show a progress fill).
+- Cards show progress and the next two open tasks, which can be ticked in place.
 - Project page: inline-editable name, icon + color picker, status, priority, dates, its own task board, notes and linked resources.
 
 ### Areas (`/areas`, `/areas/:id`)
@@ -234,7 +234,8 @@ Every service query filters by `userId`, which is the tenancy boundary.
 - **Lost refresh responses and races**: each refresh token rotates into a token derived from it (`successorToken`, HMAC with `JWT_REFRESH_SECRET`), so a client that never received the response, or two clients racing (app and widget, two tabs), get the same replacement again. Once the replacement has itself been rotated, presenting the old token is treated as theft and revokes all the user's sessions (`auth/refreshPolicy.ts`). Trade-off: a stolen old token works until its replacement is used.
 - **Signed out vs unreachable**: clients end a session only on a 401 from the refresh. Offline, timeouts (20 s) and 5xx keep it: web shows "Can't reach Mogoj" with Retry (`(app)/layout.tsx`).
 - **Mobile start**: `lib/restoreSession.ts` opens from the saved profile and lists, then confirms with `/auth/me`. Because that profile can be old, `savePreferences` merges into a fresh server copy.
-- **Google Sign-In**: web (Google Identity Services button) and mobile (`@react-native-google-signin/google-signin`) send a Google ID token to `POST /auth/google`, which verifies it against `GOOGLE_CLIENT_IDS` and issues our own tokens. Identity is the Google `sub`, stored in `AuthAccount`. First sign-in with an email that already has an account links it, drops that account's password and revokes its sessions (registration never verified the email). New accounts follow `ALLOW_REGISTRATION`. Rules in `auth/googlePolicy.ts`.
+- **Signup opening**: `auth/signupGate.ts` decides for email and Google sign-ups alike from `ALLOW_REGISTRATION` and `REGISTRATION_OPENS_AT` (rules in `packages/shared/src/signup.ts`). `/register` asks `GET /auth/signup-status` once and again at the opening, and shows `SignupClosed` until then. The phone opens the web page to sign up, and shows the API's message when Google sign-up is refused.
+- **Google Sign-In**: web (Google Identity Services button) and mobile (`@react-native-google-signin/google-signin`) send a Google ID token to `POST /auth/google`, which verifies it against `GOOGLE_CLIENT_IDS` and issues our own tokens. Identity is the Google `sub`, stored in `AuthAccount`. First sign-in with an email that already has an account links it, drops that account's password and revokes its sessions (registration never verified the email). New accounts follow the signup opening above. Rules in `auth/googlePolicy.ts`.
 
 ### 6.3 Web data layer
 
@@ -292,15 +293,16 @@ The browser asks the API for a presigned `PUT` URL (`POST /resources/upload-url`
 ## 7. Frontend architecture
 
 ### 7.1 Shell and routing
-- Route groups: `(auth)` for login/register, `(app)` for the authenticated shell (`AppShell`: floating glass sidebar + header, scrolling main).
-- `(app)/template.tsx` re-mounts per navigation and plays one short fade-and-rise.
+- Route groups: `(auth)` for login/register, `(app)` for the authenticated shell (`AppShell`: flush sidebar, scrolling main; no app header). The sidebar collapses to icons (⌘\, remembered on the device).
+- `(app)/template.tsx` re-mounts per navigation and plays one short fade.
 - Cross-page detail views (task, project, resource) are slide-overs driven by the UI store, not routes.
 
 ### 7.2 Design system ("frosted graphite", dark only)
 - Tokens in `app/globals.css`: neutral graphite surfaces, three text roles, one accent (`--brand #7c9cff`), priority hues `--prio-*`.
 - Two blurred surfaces only: `glass` (chrome, page panels) and `glass-overlay` (modals, sheets, menus, toasts). Repeated cards use translucent `bg-card` **without** blur for performance.
-- Spacing on a true 4px grid (`--spacing: 4px`, because the root font size is 14px).
-- Type: Geist + Geist Mono (counts, dates, meta) via `next/font`.
+- Spacing on a true 4px grid (`--spacing: 4px`); root font size 16px.
+- Type: Geist + Geist Mono via `next/font`. Scale 13 / 14 / 15 / 17px and up on desktop; below 1024px `text-sm`, `text-base` and `text-lg` step up to 15 / 16 / 18px for touch (the `--fs-*` variables). 13px (`text-xs`) is the smallest size on the web, 12px on the phone.
+- Density: list rows are 40px on desktop with a hairline between them (`row-lines`), header controls 36px (44px below 1024px), panels `rounded-xl p-4`. Lists of anything (tasks, projects, areas, resources, inbox, logbook) are `list-row spotlight` rows in one `glass` panel, titled by `Section`; the page's counts are a `SummaryLine` under the title.
 - Logo mark: four PARA quadrants with Projects lit (`components/layout/MogojMark.tsx`).
 
 ### 7.3 Motion
@@ -311,11 +313,11 @@ The browser asks the API for a presigned `PUT` URL (`POST /resources/upload-url`
 
 ## 8. API reference
 
-All routes are under `/api/v1`, require auth except `register` / `login` / `google` / `refresh` / `forgot-password` / `reset-password` / `verify-email`, and return `{ success, message, data }`.
+All routes are under `/api/v1`, require auth except `register` / `signup-status` / `login` / `google` / `refresh` / `forgot-password` / `reset-password` / `verify-email`, and return `{ success, message, data }`.
 
 | Domain | Endpoints |
 |---|---|
-| auth | `POST /register` · `POST /login` · `POST /google` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` · `POST /forgot-password` · `POST /reset-password` · `POST /verify-email` · `POST /resend-verification` · `DELETE /account` |
+| auth | `GET /signup-status` · `POST /register` · `POST /login` · `POST /google` · `POST /logout` · `POST /refresh` · `GET /me` · `PATCH /profile` · `POST /forgot-password` · `POST /reset-password` · `POST /verify-email` · `POST /resend-verification` · `DELETE /account` |
 | areas | `GET /` · `POST /` · `GET /:id` · `GET /:id/dashboard` · `PATCH /:id` · `DELETE /:id` |
 | projects | `GET /` · `POST /` · `GET /:id` · `GET /:id/kanban` · `PATCH /:id` · `DELETE /:id` |
 | tasks | `GET /` (optional `updatedSince`) · `POST /` · `GET /:id` · `PATCH /:id` (optional `ifUpdatedAt`: 409 if the task changed since that version; `dueDate`/`startDate: null` clears) · `DELETE /:id` · `GET /:id/subtasks` · `POST /:id/subtasks` · `POST /:id/worklogs` |
@@ -329,7 +331,7 @@ All routes are under `/api/v1`, require auth except `register` / `login` / `goog
 ## 9. Configuration, running and verification
 
 **Environment**
-- `apps/api/.env`: `DATABASE_URL` (port 5433), `PORT=4000`, `NODE_ENV`, `WEB_ORIGIN=http://localhost:3000`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CSRF_SECRET`, `DIRECT_URL` (used by Prisma migrations; same as `DATABASE_URL` locally, and commands fail when it is blank), and optionally `ALLOW_REGISTRATION`, `GOOGLE_CLIENT_IDS` and five `R2_*` values (validated at startup by `src/config/env.ts`).
+- `apps/api/.env`: `DATABASE_URL` (port 5433), `PORT=4000`, `NODE_ENV`, `WEB_ORIGIN=http://localhost:3000`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS`, `CSRF_SECRET`, `DIRECT_URL` (used by Prisma migrations; same as `DATABASE_URL` locally, and commands fail when it is blank), and optionally `ALLOW_REGISTRATION`, `REGISTRATION_OPENS_AT`, `GOOGLE_CLIENT_IDS` and five `R2_*` values (validated at startup by `src/config/env.ts`).
 - `apps/web/.env.local`: `NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1`.
 - `apps/mobile/.env.local` (optional): `EXPO_PUBLIC_API_URL=http://<Mac LAN IP>:4000/api/v1`. Unset means production.
 

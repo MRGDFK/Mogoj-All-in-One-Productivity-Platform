@@ -3,7 +3,7 @@
 import { breatheClass } from "@/lib/priorityBreath";
 import { use, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Calendar, Columns3, Flag, Layers, List, Plus, Trash2, TrendingUp } from "lucide-react";
+import { ArrowLeft, Calendar, Columns3, FileText, Flag, Layers, List, ListTodo, Plus, StickyNote, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import type { Priority, ProjectStatus, Task, TaskStatus } from "@mogoj/shared";
 import { useProject, useDeleteProject, useUpdateProject, useProjectKanban } from "@/hooks/useProjects";
@@ -27,7 +27,6 @@ import { FilterPopover, type FilterFieldConfig, type FilterState } from "@/compo
 import { SortPopover, type SortValue } from "@/components/shared/SortPopover";
 import { ViewToggle, type ViewToggleOption } from "@/components/shared/ViewToggle";
 import { AnimatedViewSwitch } from "@/components/shared/AnimatedViewSwitch";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/shared/Tabs";
 import { KanbanBoard } from "@/components/projects/KanbanBoard";
 import { TaskKanbanCardContent } from "@/components/projects/TaskKanbanCardContent";
 import { TASK_COLUMN_VISUALS, TASK_KANBAN_COLUMNS } from "@/components/projects/kanbanColumns";
@@ -39,6 +38,7 @@ import { ProjectResources } from "@/components/projects/ProjectResources";
 import { ProjectNotes } from "@/components/projects/ProjectNotes";
 import { IconPicker } from "@/components/shared/IconPicker";
 import { EntityIcon } from "@/components/shared/EntityIcon";
+import { DeleteButton } from "@/components/shared/DeleteButton";
 import { PropertyRow } from "@/components/shared/PropertyRow";
 import { FolderKanban } from "lucide-react";
 import { PriorityIcon, PRIORITY_LABELS } from "@/components/shared/PriorityIcon";
@@ -67,6 +67,14 @@ const STATUS_OPTIONS = [
 
 type TaskViewMode = "kanban" | "list";
 
+type ProjectTab = "tasks" | "notes" | "resources";
+
+const PROJECT_TABS: ViewToggleOption<ProjectTab>[] = [
+  { value: "tasks", label: "Tasks", icon: ListTodo },
+  { value: "notes", label: "Notes", icon: StickyNote },
+  { value: "resources", label: "Resources", icon: FileText },
+];
+
 const TASK_VIEW_OPTIONS: ViewToggleOption<TaskViewMode>[] = [
   { value: "kanban", label: "Kanban", icon: Columns3 },
   { value: "list", label: "List", icon: List },
@@ -83,7 +91,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const { data: areas } = useAreas({ status: "active" });
   const openTaskDetail = useUIStore((s) => s.openTaskDetail);
 
-  const [activeTab, setActiveTab] = useState("tasks");
+  const [activeTab, setActiveTab] = useState<ProjectTab>("tasks");
   const [taskView, setTaskView] = useState<TaskViewMode>("kanban");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
@@ -185,6 +193,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const totalTasks = project.totalTasks ?? 0;
+  const badges: Partial<Record<ProjectTab, number>> = { tasks: totalTasks, resources: resources?.length };
   const completedTasks = project.completedTasks ?? 0;
   const progressPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
   const startDateValue = project.startDate ? project.startDate.slice(0, 10) : "";
@@ -196,10 +205,10 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       <Button
         variant="ghost"
         size="sm"
-        className="-ml-2 mb-2 h-8 text-xs text-muted-foreground"
+        className="-ml-2 mb-1 px-2 font-medium text-muted-foreground"
         onClick={() => router.back()}
       >
-        <ArrowLeft className="mr-1 h-3.5 w-3.5" />
+        <ArrowLeft />
         Back
       </Button>
 
@@ -217,7 +226,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <IconPicker
             icon={project.icon}
             color={project.color}
-            triggerSize={44}
+            triggerSize={36}
             fallback={FolderKanban}
             onChange={(next) => updateProject.mutate(next)}
           />
@@ -238,16 +247,13 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 <SelectItem value="archived">Archived</SelectItem>
               </SelectContent>
             </Select>
-            <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
+            <DeleteButton label="Delete project" onClick={() => setConfirmOpen(true)} />
           </>
         }
       />
 
       {/* Properties */}
-      <div className="mb-4 glass rounded-2xl">
+      <div className="glass mb-3 grid rounded-xl py-1.5 lg:grid-cols-2">
         <PropertyRow icon={Layers} label="Area">
           <Select value={project.areaId} onValueChange={(v) => updateProject.mutate({ areaId: v })}>
             <SelectTrigger aria-label="Area" className="h-8 w-full max-w-xs border-none bg-transparent px-1 text-sm font-medium shadow-none">
@@ -269,7 +275,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         <PropertyRow icon={Flag} label="Priority">
           <Select value={project.priority} onValueChange={(v) => updateProject.mutate({ priority: v as Priority })}>
             <SelectTrigger aria-label="Priority"
-              className={cn("h-8 w-full max-w-xs px-2 text-sm font-medium", breatheClass(project.priority, project.status))}
+              className={cn("h-8 w-full max-w-xs border-none bg-transparent px-1 text-sm font-medium shadow-none", breatheClass(project.priority, project.status))}
             >
               <SelectValue />
             </SelectTrigger>
@@ -286,7 +292,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           </Select>
         </PropertyRow>
 
-        <PropertyRow icon={Calendar} label="Start Date">
+        <PropertyRow icon={Calendar} label="Start date">
           <input
             type="date"
             aria-label="Start date"
@@ -294,11 +300,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             onChange={(e) =>
               updateProject.mutate({ startDate: e.target.value ? new Date(`${e.target.value}T12:00:00Z`) : null })
             }
-            className="min-w-0 max-w-full border-none bg-transparent p-0 text-sm font-medium outline-none"
+            className="h-8 min-w-0 max-w-full border-none bg-transparent px-1 text-sm font-medium outline-none"
           />
         </PropertyRow>
 
-        <PropertyRow icon={Calendar} label="Due Date">
+        <PropertyRow icon={Calendar} label="Due date">
           <div className="flex items-center gap-2">
             <input
               type="date"
@@ -307,19 +313,19 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               onChange={(e) =>
                 updateProject.mutate({ endDate: e.target.value ? new Date(`${e.target.value}T12:00:00Z`) : null })
               }
-              className="min-w-0 max-w-full border-none bg-transparent p-0 text-sm font-medium outline-none"
+              className="h-8 min-w-0 max-w-full border-none bg-transparent px-1 text-sm font-medium outline-none"
             />
-            {deadline && <span className="text-xs text-muted-foreground">({deadline.label})</span>}
+            {deadline && <span className="text-xs text-muted-foreground">{deadline.label}</span>}
           </div>
         </PropertyRow>
 
         <PropertyRow icon={TrendingUp} label="Progress">
-          <div className="flex max-w-xs flex-col gap-1">
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-emerald-500" style={{ width: `${progressPct}%` }} />
+          <div className="flex h-8 max-w-xs items-center gap-3 px-1">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${progressPct}%` }} />
             </div>
             <span className="text-xs text-muted-foreground">
-              {totalTasks > 0 ? `${progressPct}% · ${completedTasks}/${totalTasks} tasks` : "No tasks"}
+              {totalTasks > 0 ? `${completedTasks} of ${totalTasks} tasks done` : "No tasks"}
             </span>
           </div>
         </PropertyRow>
@@ -330,32 +336,31 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         defaultValue={project.description ?? ""}
         onChange={(e) => handleDescriptionChange(e.target.value)}
         placeholder="Add a description…"
-        rows={2}
-        className="mb-4 -ml-2 resize-none border-transparent bg-transparent p-2 text-sm text-foreground shadow-none transition-colors hover:bg-muted/20 focus-visible:border-border/60 focus-visible:bg-background focus-visible:ring-0"
+        rows={1}
+        className="mb-2 min-h-10 resize-none [field-sizing:content] border-transparent bg-transparent px-3 py-2 text-sm text-foreground shadow-none transition-colors hover:bg-muted/20 focus-visible:border-border/60 focus-visible:bg-background focus-visible:ring-0"
       />
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4 w-full justify-start border-b border-border/60">
-          <TabsTrigger value="tasks" badge={totalTasks}>
-            Tasks
-          </TabsTrigger>
-          <TabsTrigger value="notes">Notes</TabsTrigger>
-          <TabsTrigger value="resources" badge={resources?.length ?? 0}>
-            Resources
-          </TabsTrigger>
-        </TabsList>
+      <div className="mb-3.5">
+        <ViewToggle
+          value={activeTab}
+          onChange={setActiveTab}
+          options={PROJECT_TABS.map((t) => ({ ...t, badge: badges[t.value] }))}
+          phoneLabels="all"
+        />
+      </div>
 
-        {/* Tasks Tab Content */}
-        <TabsContent value="tasks">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      {/* Tasks */}
+      {activeTab === "tasks" && (
+        <div>
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
             <ViewToggle value={taskView} onChange={setTaskView} options={TASK_VIEW_OPTIONS} />
             <div className="flex gap-2">
               <FilterPopover fields={filterFields} value={filters} onChange={setFilters} />
               <SortPopover fieldOptions={SORT_FIELDS} value={sort} onChange={setSort} />
-              <Button size="sm" onClick={() => setNewTaskOpen(true)}>
+              <Button size="lg" onClick={() => setNewTaskOpen(true)}>
                 <Plus className="h-4 w-4" />
-                New Task
+                New task
               </Button>
             </div>
           </div>
@@ -368,7 +373,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                 isLoading={kanbanLoading}
                 statuses={TASK_KANBAN_COLUMNS}
                 visuals={columnVisuals}
-            onColorChange={setColumnColor}
+                onColorChange={setColumnColor}
                 getStatus={(task) => task.status}
                 getPriority={(task) => task.priority}
                 withStatus={(task, status, order) => ({ ...task, status, order })}
@@ -389,25 +394,24 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               />,
             ]}
           </AnimatedViewSwitch>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* Notes Tab Content */}
-        <TabsContent value="notes">
-          <ProjectNotes projectId={id} />
-        </TabsContent>
+      {/* Notes */}
+      {activeTab === "notes" && <ProjectNotes projectId={id} />}
 
-        {/* Resources Tab Content */}
-        <TabsContent value="resources">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-sm font-medium">Resources</h3>
-            <Button size="sm" className="h-8 text-xs" onClick={() => setNewResourceOpen(true)}>
+      {/* Resources */}
+      {activeTab === "resources" && (
+        <div>
+          <div className="mb-3 flex justify-end">
+            <Button variant="outline" size="sm" onClick={() => setNewResourceOpen(true)}>
               <Plus className="h-4 w-4" />
-              Add Resource
+              Add resource
             </Button>
           </div>
           <ProjectResources resources={resources ?? []} />
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
 
       {/* Modals & Dialogs */}
       <ConfirmDialog

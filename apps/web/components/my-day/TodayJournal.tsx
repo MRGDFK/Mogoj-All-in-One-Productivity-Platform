@@ -15,7 +15,7 @@ export function TodayJournal({ className }: { className?: string }) {
   const { data: entry, isLoading, isError } = useJournalEntry(day);
 
   return (
-    <section className={cn("glass rounded-2xl p-4 sm:p-6", className)}>
+    <section className={cn("glass rounded-xl p-4", className)}>
       {!day || isLoading ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Loading journal…</p>
       ) : isError ? (
@@ -34,8 +34,8 @@ function JournalDay({ day, content }: { day: string; content: TipTapDocument | n
   return (
     <>
       <div className="mb-3 flex items-baseline gap-2">
-        <h2 className="text-sm font-medium">Journal</h2>
-        <span className="font-mono text-xs text-muted-foreground">{formatJournalTitle(day)}</span>
+        <h2 className="text-base font-semibold tracking-tight">Journal</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">{formatJournalTitle(day)}</span>
         <SaveStatusLabel status={status} className="ml-auto" />
       </div>
       <ResourceEditor
@@ -47,7 +47,7 @@ function JournalDay({ day, content }: { day: string; content: TipTapDocument | n
       />
       <Link
         href="/logbook"
-        className="group mt-4 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted-foreground outline-none transition-colors duration-(--dur-fast) hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+        className="group -ml-1 mt-3 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-sm text-muted-foreground outline-none transition-colors duration-(--dur-fast) hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
       >
         Open Logbook
         <ArrowRight className="h-3 w-3 transition-transform duration-(--dur-base) ease-soft group-hover:translate-x-0.5" />

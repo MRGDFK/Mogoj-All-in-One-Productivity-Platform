@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Priority, Project, Task } from "@mogoj/shared";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Plus, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { dueDateForDay, localDayKey } from "@/lib/calendarGrid";
 import {
@@ -87,8 +87,6 @@ interface TimelineViewProps {
   onOpen: (id: string) => void;
   onReschedule: (id: string, span: Span) => void;
   onScheduleToday: (id: string) => void;
-  onNew: () => void;
-  newLabel?: string;
 }
 
 const ZOOMS: { value: Zoom; label: string }[] = [
@@ -113,7 +111,7 @@ function periodTitle(zoom: Zoom, start: number, days: number): string {
 type Drag = { id: string; mode: "move" | "resize"; x0: number; span: Span; moved: boolean };
 
 /** Notion-style Gantt: grouped rows on the left, a zoomable day grid with draggable bars on the right. */
-export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onScheduleToday, onNew, newLabel = "New" }: TimelineViewProps) {
+export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onScheduleToday }: TimelineViewProps) {
   const todayKey = localDayKey();
   const [zoom, setZoom] = useState<Zoom>("month");
   const [anchor, setAnchor] = useState(todayKey);
@@ -219,7 +217,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                   <button
                     type="button"
                     onClick={() => onScheduleToday(item.id)}
-                    className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-brand hover:bg-brand/10"
+                    className="shrink-0 rounded px-1.5 py-0.5 text-xs text-brand hover:bg-brand/10"
                   >
                     Schedule today
                   </button>
@@ -261,14 +259,6 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
               <ChevronRight className="h-4 w-4" />
             </NavButton>
           </div>
-          <button
-            type="button"
-            onClick={onNew}
-            className="flex h-7 items-center gap-1 rounded-md bg-brand px-2.5 text-xs font-medium text-slate-950 hover:bg-brand/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {newLabel}
-          </button>
         </div>
       </div>
 
@@ -287,7 +277,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                 <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", collapsed.has(key) && "-rotate-90")} />
                 {key && <EntityIcon icon={g.icon} color={g.color} size={12} />}
                 <span className="min-w-0 flex-1 truncate">{g.label}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">{g.items.length}</span>
+                <span className="font-mono text-xs text-muted-foreground">{g.items.length}</span>
               </button>
               {!collapsed.has(key) &&
                 g.items.map((item) => (
@@ -325,7 +315,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                 className="pointer-events-none absolute inset-y-0 z-10 w-px bg-rose-500"
                 style={{ left: (today - range.start) * dayWidth + dayWidth / 2 }}
               >
-                <span className="absolute left-1/2 top-0.5 -translate-x-1/2 rounded bg-rose-500 px-1 text-[10px] font-medium text-white">
+                <span className="absolute left-1/2 top-0.5 -translate-x-1/2 rounded bg-rose-500 px-1 text-xs font-medium text-white">
                   Today
                 </span>
               </div>
@@ -346,7 +336,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                 return (
                   <span
                     key={d}
-                    className={cn("absolute bottom-1.5 text-center font-mono text-[10px] text-muted-foreground", d === today && "text-rose-400")}
+                    className={cn("absolute bottom-1.5 text-center font-mono text-xs text-muted-foreground", d === today && "text-rose-400")}
                     style={{ left: i * dayWidth, width: zoom === "quarter" ? dayWidth * 7 : dayWidth, textAlign: zoom === "quarter" ? "left" : "center" }}
                   >
                     {date.getUTCDate()}
@@ -383,7 +373,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                             onClick={() => setAnchor(keyFromIndex(span.start))}
                             aria-label={`Jump to ${item.title}`}
                             className={cn(
-                              "absolute top-2 flex h-6 items-center gap-0.5 rounded-md bg-white/[0.06] px-1.5 text-[10px] text-muted-foreground hover:text-foreground",
+                              "absolute top-2 flex h-6 items-center gap-0.5 rounded-md bg-white/[0.06] px-1.5 text-xs text-muted-foreground hover:text-foreground",
                               span.end < range.start ? "left-1" : "right-1",
                             )}
                           >

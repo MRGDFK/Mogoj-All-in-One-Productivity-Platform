@@ -8,8 +8,8 @@ export const FONT = "Geist";
 export const colors = {
   background: "#0a0b0e",
   backgroundTop: "#12141b",
-  foreground: "#ececef",
-  muted: "#8b8f99",
+  foreground: "#f1f2f5",
+  muted: "#a3a8b4",
   card: "rgba(255,255,255,0.035)",
   cardPressed: "rgba(255,255,255,0.07)",
   well: "rgba(0,0,0,0.4)",
@@ -17,13 +17,13 @@ export const colors = {
   hairline: "rgba(255,255,255,0.08)",
   highlight: "rgba(255,255,255,0.09)",
   overlay: "#181b22",
-  /** The one filled button on a screen, as on the web: light on dark. Brand blue marks state, links and today. */
-  primary: "#ececef",
+  /** The one filled button on a screen, as on the web: brand blue with dark text. */
+  primary: "#7c9cff",
   brand: "#7c9cff",
   brandSoft: "rgba(124,156,255,0.15)",
   destructive: "#e5484d",
   /** Red text: the fill red is only 4.4:1 on the background, too faint to read small. */
-  error: "#f2777a",
+  error: "#ff8285",
   prio: {
     low: "#3fb27f",
     medium: "#d9a13b",
@@ -78,7 +78,7 @@ export const type = {
   body: { fontSize: 16, lineHeight: 23 },
   label: { fontSize: 15, lineHeight: 20, fontWeight: "500" },
   meta: { fontSize: 13, lineHeight: 18 },
-  micro: { fontSize: 11, lineHeight: 14, fontWeight: "500" },
+  micro: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
 } satisfies Record<string, TextStyle>;
 
 /** --ease-soft and --dur-fast/base/slow. */

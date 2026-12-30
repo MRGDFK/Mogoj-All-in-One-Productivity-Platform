@@ -6,7 +6,7 @@ import { PriorityIcon, PRIORITY_LABELS, PRIORITY_PILL_CLASSES } from "@/componen
 import { breatheClass } from "@/lib/priorityBreath";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
   {
     variants: {
       variant: {
@@ -34,7 +34,7 @@ export function Badge({ className, variant, ...props }: BadgeProps) {
 
 export function PriorityBadge({ priority, status }: { priority: Priority; status?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", PRIORITY_PILL_CLASSES[priority], breatheClass(priority, status))}>
+    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium", PRIORITY_PILL_CLASSES[priority], breatheClass(priority, status))}>
       <PriorityIcon priority={priority} size={12} />
       {PRIORITY_LABELS[priority]}
     </span>

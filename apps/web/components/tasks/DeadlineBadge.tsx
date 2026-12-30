@@ -1,21 +1,20 @@
-import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDeadlineDisplay } from "@/lib/deadline";
 
 const COLOR_CLASSES = {
-  red: "bg-red-500/10 text-red-300",
-  orange: "bg-orange-500/10 text-orange-300",
-  green: "bg-green-500/10 text-green-300",
-  gray: "bg-muted text-muted-foreground",
+  red: "text-danger-text",
+  orange: "text-amber-300",
+  green: "text-muted-foreground",
+  gray: "text-muted-foreground",
 } as const;
 
-export function DeadlineBadge({ dueDate }: { dueDate: string | null | undefined }) {
+/** "30 days late", "Today", "In 5 days". Colour only when it needs attention. */
+export function DeadlineBadge({ dueDate, className }: { dueDate: string | null | undefined; className?: string }) {
   const display = getDeadlineDisplay(dueDate);
   if (!display) return null;
 
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-[11px] font-medium", COLOR_CLASSES[display.color])}>
-      <Clock className="h-3 w-3" />
+    <span className={cn("inline-flex items-center whitespace-nowrap text-xs font-medium tabular-nums", COLOR_CLASSES[display.color], className)}>
       {display.label}
     </span>
   );

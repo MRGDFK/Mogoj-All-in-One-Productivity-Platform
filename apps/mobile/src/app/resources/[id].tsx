@@ -9,6 +9,7 @@ import { useSession } from "../../lib/session";
 import { withOfflineCache } from "../../lib/cache";
 import { docParagraphs } from "../../lib/para";
 import { buildResourcePatch, resourceDraft, type ResourceDraft } from "../../lib/resourceEdit";
+import { tagStyle } from "../../lib/pills";
 import { colors, radius, space, TOUCH } from "../../lib/theme";
 import { Button, Chip, EmptyState, IconButton, Screen, styles } from "../../components/ui";
 import { OptionRow, placeOf, SectionHeader, SkeletonRows } from "../../components/list";
@@ -192,7 +193,7 @@ export default function ResourceScreen() {
                 ))}
                 {resource.tags.map((t) => (
                   <View key={t.id} style={chip}>
-                    <Text style={[styles.muted, { color: t.color }]} numberOfLines={1}>
+                    <Text style={[styles.muted, { color: tagStyle(t.color).text }]} numberOfLines={1}>
                       #{t.name}
                     </Text>
                   </View>

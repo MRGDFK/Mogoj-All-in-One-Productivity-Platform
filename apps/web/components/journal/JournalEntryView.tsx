@@ -49,7 +49,7 @@ export function useJournalEntryController(day: string, onDeleted: () => void) {
 type Controller = ReturnType<typeof useJournalEntryController>;
 
 const ACTION =
-  "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground outline-none transition-colors duration-(--dur-fast) hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring";
+  "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground outline-none transition-colors duration-(--dur-fast) hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring";
 
 /** Save status, Edit/Done, optional Full screen link and the Delete menu. */
 export function JournalEntryActions({ c, fullScreen = false }: { c: Controller; fullScreen?: boolean }) {
@@ -71,7 +71,7 @@ export function JournalEntryActions({ c, fullScreen = false }: { c: Controller; 
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => c.setConfirmOpen(true)} className="gap-2 text-red-400 focus:text-red-400">
+          <DropdownMenuItem onSelect={() => c.setConfirmOpen(true)} className="gap-2 text-danger-text focus:text-danger-text">
             <Trash2 className="h-4 w-4" />
             Delete entry
           </DropdownMenuItem>

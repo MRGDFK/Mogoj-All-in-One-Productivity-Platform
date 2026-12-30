@@ -118,7 +118,7 @@ describe("table-style lists have a phone layout", () => {
     const grid = /ROW_GRID =\s*"([^"]+)"/.exec(src)?.[1] ?? "";
     assert.match(grid, /sm:grid-cols-\[/);
     assert.doesNotMatch(grid, unprefixedColumns);
-    const header = src.split("\n").find((l) => l.includes("ROW_GRID,") && l.includes("border-b"));
+    const header = src.split("\n").find((l) => l.includes("cn(ROW_GRID,") && !l.includes("list-row"));
     assert.ok(header, "header row not found");
     assert.match(header, /max-sm:hidden/);
   });

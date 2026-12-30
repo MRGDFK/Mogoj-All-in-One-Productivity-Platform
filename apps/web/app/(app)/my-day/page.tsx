@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { m } from "motion/react";
-import { Plus } from "lucide-react";
 import { useDashboard } from "@/hooks/useDashboard";
+import { PanelAction } from "@/components/shared/PanelAction";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Loader } from "@/components/shared/Loader";
 import { Section } from "@/components/dashboard/HQDashboard";
@@ -24,19 +24,12 @@ export default function MyDayPage() {
 
   const blocks = [
     <MyDayHero key="hero" />,
-    <div key="today" className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+    <div key="today" className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-2">
       <Section
         title="Today"
         count={openToday?.length}
         action={
-          <button
-            type="button"
-            onClick={() => setNewTask({ dueDate: formatDate(new Date(), "yyyy-MM-dd") })}
-            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-accent hover:text-foreground"
-          >
-            <Plus className="h-3 w-3" />
-            Add task
-          </button>
+          <PanelAction onClick={() => setNewTask({ dueDate: formatDate(new Date(), "yyyy-MM-dd") })}>Add task</PanelAction>
         }
       >
         {data ? (
@@ -53,10 +46,10 @@ export default function MyDayPage() {
         )}
       </Section>
     </div>,
-    // Journal gets the wide column; streak and activity share one tabbed panel beside it.
+    // Side by side from the same width as Today and Active projects. Journal gets the wide column; streak and activity share one tabbed panel beside it.
     // Container queries, not viewport ones: the sidebar eats ~17rem, so `lg` fired with too little room.
-    <div key="journal" className="grid grid-cols-1 gap-3 @5xl:grid-cols-3">
-      <TodayJournal className="@5xl:col-span-2" />
+    <div key="journal" className="grid grid-cols-1 gap-3.5 @2xl:grid-cols-[minmax(0,1fr)_18rem] @4xl:grid-cols-[minmax(0,1fr)_23rem]">
+      <TodayJournal className="min-w-0" />
       <ActivityTabs />
     </div>,
     <AreaLoadCard key="areas" />,
@@ -65,7 +58,7 @@ export default function MyDayPage() {
   return (
     <div>
       <PageHeader title="My Day" />
-      <div className="@container space-y-3">
+      <div className="@container space-y-3.5">
         {blocks.map((block, i) => (
           // Same one-time entrance as HQ: rows fade and rise with a small stagger
           <m.div

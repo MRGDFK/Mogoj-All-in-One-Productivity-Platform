@@ -201,7 +201,7 @@ function PickerBody({
 
       <div className="grid grid-cols-7 gap-y-1 text-center">
         {WEEKDAYS.map((d) => (
-          <span key={d} aria-hidden className="pb-1 text-[11px] text-muted-foreground">
+          <span key={d} aria-hidden className="pb-1 text-xs text-muted-foreground">
             {d}
           </span>
         ))}

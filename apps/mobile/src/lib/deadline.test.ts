@@ -27,9 +27,9 @@ test("deadlineLabel matches the web labels", () => {
   const at = (key: string) => deadlineLabel(dueDateForDay(key), now);
   assert.deepEqual(at("2026-11-29"), { label: "Today", tone: "today" });
   assert.deepEqual(at("2026-11-30"), { label: "Tomorrow", tone: "soon" });
-  assert.deepEqual(at("2026-12-04"), { label: "In 5d", tone: "soon" });
+  assert.deepEqual(at("2026-12-04"), { label: "In 5 days", tone: "soon" });
   assert.deepEqual(at("2026-11-28"), { label: "Yesterday", tone: "overdue" });
-  assert.deepEqual(at("2026-11-20"), { label: "9d overdue", tone: "overdue" });
+  assert.deepEqual(at("2026-11-20"), { label: "9 days late", tone: "overdue" });
 });
 
 test("deadlineLabel compares against the local day late at night too", () => {

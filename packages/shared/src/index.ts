@@ -13,6 +13,7 @@ export * from "./errorReport";
 export * from "./support";
 export * from "./authMotion";
 export * from "./password";
+export * from "./signup";
 
 export * from "./schemas/common.schema";
 export * from "./schemas/document.schema";

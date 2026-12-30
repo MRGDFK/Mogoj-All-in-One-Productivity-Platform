@@ -15,7 +15,7 @@ import { ProcessSheet } from "../../components/ProcessSheet";
 import { OfflineMarker } from "../../components/TabBar";
 
 const TYPE_ICON: Record<InboxType, IconName> = {
-  task: "circle-check",
+  task: "list-todo",
   idea: "lightbulb",
   note: "file-text",
   project: "folder-kanban",
@@ -49,7 +49,7 @@ export default function Inbox() {
   }
 
   return (
-    <Screen title="Inbox" subtitle={rows.length ? `${rows.length} to sort` : undefined} menu right={<OfflineMarker />}>
+    <Screen title="Inbox" subtitle={rows.length ? `${rows.length} waiting to be sorted` : undefined} menu right={<OfflineMarker />}>
       <Card style={{ flexDirection: "row", alignItems: "center", gap: space.sm, padding: 6, paddingLeft: space.md, borderRadius: radius.lg }}>
         <TextInput
           style={{ flex: 1, color: colors.foreground, fontSize: 16, minHeight: 44 }}

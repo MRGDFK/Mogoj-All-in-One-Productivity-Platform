@@ -85,6 +85,7 @@ export function KanbanBoard<T extends BoardItem, S extends string>({
       onDragEnd={onDragEnd}
       onDragCancel={onDragCancel}
     >
+      <div className="@container">
       <div className="flex gap-4 overflow-x-auto pb-4">
         {columns.map((column) => (
           <KanbanColumn
@@ -99,6 +100,7 @@ export function KanbanBoard<T extends BoardItem, S extends string>({
             onColorChange={onColorChange}
           />
         ))}
+      </div>
       </div>
       {/* Portaled to <body>: glass panels use backdrop-filter, which (like transform)
           would become the containing block for the fixed-position overlay. */}

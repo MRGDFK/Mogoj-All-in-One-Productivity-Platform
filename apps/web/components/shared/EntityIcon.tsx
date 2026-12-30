@@ -14,7 +14,7 @@ interface EntityIconProps {
 }
 
 export function EntityIcon({ icon, color, size = 16, className, background = false, fallback: Fallback = Folder }: EntityIconProps) {
-  const tint = color || "#525252";
+  const tint = color || "#9499a6";
   const isImage = Boolean(icon && isImageIcon(icon));
 
   if (isImage && background) {

@@ -28,7 +28,12 @@ const envSchema = z.object({
   SENTRY_DSN: z.string().url().optional(),
   // Unset: open in dev, closed in production.
   ALLOW_REGISTRATION: z.enum(["true", "false"]).optional(),
+  // Delays signup when ALLOW_REGISTRATION is on. Unset: LAUNCH in production, no delay elsewhere.
+  REGISTRATION_OPENS_AT: z.string().datetime({ offset: true }).optional(),
 });
+
+// The announced launch: midnight on January 1 in Bangladesh.
+const LAUNCH = "2027-01-01T00:00:00+06:00";
 
 const parsed = envSchema.safeParse(process.env);
 
@@ -41,4 +46,5 @@ if (!parsed.success) {
 export const env = {
   ...parsed.data,
   ALLOW_REGISTRATION: (parsed.data.ALLOW_REGISTRATION ?? String(parsed.data.NODE_ENV !== "production")) === "true",
+  REGISTRATION_OPENS_AT: parsed.data.REGISTRATION_OPENS_AT ?? (parsed.data.NODE_ENV === "production" ? LAUNCH : undefined),
 };

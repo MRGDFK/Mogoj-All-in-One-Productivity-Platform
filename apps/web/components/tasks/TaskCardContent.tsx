@@ -1,17 +1,16 @@
 import { memo } from "react";
 import type { Task } from "@mogoj/shared";
 import { CalendarClock, FolderKanban, ListChecks, Paperclip } from "lucide-react";
-import { PriorityIcon, PRIORITY_LABELS, PRIORITY_PILL_CLASSES } from "@/components/shared/PriorityIcon";
+import { PriorityBadge } from "@/components/shared/Badge";
 import { EntityIcon } from "@/components/shared/EntityIcon";
 import { getDeadlineDisplay } from "@/lib/deadline";
 import { docToText } from "@/lib/tiptap";
-import { breatheClass } from "@/lib/priorityBreath";
 import { cn } from "@/lib/utils";
 import { RepeatMark } from "@/components/tasks/RepeatPicker";
 import { ReminderBadge } from "@/components/tasks/ReminderBadge";
 
 const DEADLINE_COLOR: Record<string, string> = {
-  red: "text-red-400",
+  red: "text-danger-text",
   orange: "text-orange-300",
   green: "text-muted-foreground",
   gray: "text-muted-foreground",
@@ -44,7 +43,7 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
             : undefined
         }
         className={cn(
-          "line-clamp-2 pr-6 text-sm font-medium text-foreground",
+          "line-clamp-3 pr-7 text-sm font-medium leading-snug text-foreground",
           onTitleClick && "cursor-pointer hover:underline",
           done && "text-muted-foreground line-through",
         )}
@@ -55,39 +54,33 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
       {excerpt && <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{excerpt}</p>}
 
       {(task.project?.name || task.area?.name) && (
-        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {task.project?.name && (
-            <span className="inline-flex items-center gap-1 truncate rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium">
-              <EntityIcon icon={task.project.icon} color={task.project.color} size={12} fallback={FolderKanban} />
-              {task.project.name}
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
+              <EntityIcon icon={task.project.icon} color={task.project.color} size={14} fallback={FolderKanban} />
+              <span className="truncate">{task.project.name}</span>
             </span>
           )}
           {task.area?.name && (
-            <span className="inline-flex items-center gap-1 truncate rounded-md bg-muted px-1.5 py-0.5 text-[11px]">
-              <EntityIcon icon={task.area.icon} color={task.area.color} size={12} />
-              {task.area.name}
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 text-xs">
+              <EntityIcon icon={task.area.icon} color={task.area.color} size={14} />
+              <span className="truncate">{task.area.name}</span>
             </span>
           )}
         </div>
       )}
 
       {!hidePriority && (
-        <span
-          className={cn(
-            "inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-            PRIORITY_PILL_CLASSES[task.priority],
-            breatheClass(task.priority, task.status),
-          )}
-        >
-          <PriorityIcon priority={task.priority} size={10} />
-          {PRIORITY_LABELS[task.priority]}
+        // Plain labels line up with the title; only the red pill keeps its padding
+        <span className={cn("flex", task.priority !== "critical" && "-ml-2.5")}>
+          <PriorityBadge priority={task.priority} status={task.status} />
         </span>
       )}
 
       <ReminderBadge task={task} className="self-start" />
 
       {(subtasks.length > 0 || resourceCount > 0 || deadline || task.recurrence) && (
-        <div className="flex items-center gap-3 border-t border-border pt-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+        <div className="flex items-center gap-3 border-t border-border pt-2 text-xs font-medium tabular-nums text-muted-foreground">
           {subtasks.length > 0 && (
             <span className="inline-flex items-center gap-1" title="Subtasks done">
               <ListChecks className="h-3.5 w-3.5" />

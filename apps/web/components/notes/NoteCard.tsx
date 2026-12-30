@@ -18,7 +18,7 @@ export function NoteCard({ note, onClick }: { note: Note; onClick: () => void })
       <p className="line-clamp-2 min-h-[2.5em] text-xs text-muted-foreground">
         {preview || "No content yet"}
       </p>
-      <p className="text-[10px] text-muted-foreground">Updated {formatDate(note.updatedAt)}</p>
+      <p className="text-xs text-muted-foreground">Updated {formatDate(note.updatedAt)}</p>
     </button>
   );
 }

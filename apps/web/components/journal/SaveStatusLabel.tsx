@@ -13,7 +13,7 @@ export function SaveStatusLabel({ status, className }: { status: SaveStatus; cla
     <span
       role="status"
       aria-live="polite"
-      className={cn("text-xs text-muted-foreground", status === "error" && "text-red-400", className)}
+      className={cn("text-xs text-muted-foreground", status === "error" && "text-danger-text", className)}
     >
       {LABEL[status]}
     </span>

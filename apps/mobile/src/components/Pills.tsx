@@ -81,5 +81,5 @@ const s = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   text: { fontSize: 12, fontWeight: "600" },
   tag: { height: 22, paddingHorizontal: 7, borderRadius: 6, borderWidth: 1, justifyContent: "center", maxWidth: 160 },
-  tagText: { fontSize: 11, fontWeight: "600" },
+  tagText: { fontSize: 12, fontWeight: "600" },
 });

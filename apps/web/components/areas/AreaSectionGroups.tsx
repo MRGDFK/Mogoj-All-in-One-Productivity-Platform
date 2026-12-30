@@ -8,10 +8,10 @@ import { AreaSectionHeader } from "@/components/areas/AreaSectionHeader";
 export function AreaSectionGroups({ areas, children }: { areas: Area[]; children: (areas: Area[]) => ReactNode }) {
   const groups = groupAreasBySection(areas);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.key ?? "__other"}>
-          {group.label && <AreaSectionHeader label={group.label} className="mb-2 px-1" />}
+          {group.label && <AreaSectionHeader label={group.label} className="mb-1.5 text-sm" />}
           {children(group.areas)}
         </section>
       ))}

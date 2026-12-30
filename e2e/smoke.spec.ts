@@ -19,7 +19,7 @@ test("a new user signs up, adds a task, still has it after a reload, and can log
   await tourSaved;
 
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New Task", exact: true }).first().click();
+  await page.getByRole("button", { name: "New task", exact: true }).first().click();
   await page.getByLabel("Task title").fill(task);
   await page.getByRole("button", { name: "Create task" }).click();
   await expect(visibleText(page, task)).toBeVisible();

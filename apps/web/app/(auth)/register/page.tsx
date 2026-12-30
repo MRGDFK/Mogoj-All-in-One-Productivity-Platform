@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formCompleteness, passwordsMatch, registerSchema } from "@mogoj/shared";
-import { useRegister } from "@/hooks/useAuth";
+import { useRegister, useSignupStatus } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
 import { Input } from "@/components/shared/Input";
 import { Label } from "@/components/shared/Label";
@@ -11,8 +11,29 @@ import { useStageProgress } from "@/components/auth/AuthStage";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { MagneticButton } from "@/components/auth/Magnetic";
 import { NewPasswordFields } from "@/components/auth/NewPasswordFields";
+import { SignupClosed } from "@/components/auth/SignupClosed";
+import { cn } from "@/lib/utils";
 
 export default function RegisterPage() {
+  const { data: signup, isPending } = useSignupStatus();
+
+  return (
+    // Hidden until we know, so nobody starts typing into a form that is about to go away.
+    <div className="glass spotlight rounded-2xl p-5 shadow-sm" aria-busy={isPending}>
+      <div className={cn(isPending && "invisible")}>
+        {signup && !signup.open ? <SignupClosed opensAt={signup.opensAt} /> : <RegisterForm />}
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-primary hover:underline">
+            Log in
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function RegisterForm() {
   const register = useRegister();
 
   const [name, setName] = useState("");
@@ -48,7 +69,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="glass spotlight rounded-2xl p-5 shadow-sm">
+    <>
       <h1 className="text-lg font-semibold">Create your account</h1>
       <p className="mt-1 text-xs text-muted-foreground">
         Set up your PARA workspace in a few seconds.
@@ -87,13 +108,6 @@ export default function RegisterPage() {
       </form>
 
       <GoogleSignIn />
-
-      <p className="mt-4 text-center text-xs text-muted-foreground">
-        Already have an account?{" "}
-        <Link href="/login" className="font-medium text-primary hover:underline">
-          Log in
-        </Link>
-      </p>
-    </div>
+    </>
   );
 }

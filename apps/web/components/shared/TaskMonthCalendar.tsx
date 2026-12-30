@@ -33,8 +33,11 @@ function taskAreaId(task: Task, projectArea: Map<string, string>): string | null
   return task.areaId ?? (task.projectId ? projectArea.get(task.projectId) ?? null : null);
 }
 
-/** Notion-style month grid of tasks by due date: tick, open, drag to reschedule, add per day. */
-export function TaskMonthCalendar({ className }: { className?: string }) {
+/**
+ * Notion-style month grid of tasks by due date: tick, open, drag to reschedule, add per day.
+ * `hideNew`: on the Tasks page, whose header already has "New task".
+ */
+export function TaskMonthCalendar({ className, hideNew }: { className?: string; hideNew?: boolean }) {
   const now = new Date();
   const [{ year, month }, setMonth] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [filter, setFilter] = useState<Filter>("all");
@@ -116,14 +119,16 @@ export function TaskMonthCalendar({ className }: { className?: string }) {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setNewTaskDay(todayKey)}
-          className="ml-auto flex h-7 items-center gap-1 rounded-md bg-brand px-2.5 text-xs font-medium text-slate-950 hover:bg-brand/90"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Task
-        </button>
+        {!hideNew && (
+          <button
+            type="button"
+            onClick={() => setNewTaskDay(todayKey)}
+            className="ml-auto flex h-7 items-center gap-1 rounded-md bg-brand px-2.5 text-xs font-medium text-slate-950 hover:bg-brand/90"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New task
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-7 border-b border-white/10 pb-1.5 text-xs text-muted-foreground">
@@ -215,7 +220,7 @@ function DayCell({
         </button>
         <span
           className={cn(
-            "flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-[11px] tabular-nums",
+            "flex h-5 min-w-5 items-center justify-center rounded-full px-1 font-mono text-xs tabular-nums",
             isToday ? "bg-brand font-medium text-slate-950 shadow-[0_0_10px_rgb(124_156_255/0.5)]" : inMonth ? "text-foreground/80" : "text-muted-foreground/50",
           )}
         >
@@ -279,7 +284,7 @@ function ChipBody({ task, todayKey, lifted }: { task: Task; todayKey: string; li
       </button>
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate", done && "text-muted-foreground line-through")}>{task.title}</span>
-        {tag && <span className="block truncate text-[10px] text-muted-foreground">{tag}</span>}
+        {tag && <span className="block truncate text-xs text-muted-foreground">{tag}</span>}
       </span>
     </div>
   );

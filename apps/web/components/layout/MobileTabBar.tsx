@@ -9,14 +9,14 @@ import { useUIStore } from "@/store/useUIStore";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 
 const TAB =
-  "flex h-12 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-12 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-medium transition-colors duration-(--dur-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function TabLink({ href, label, icon: Icon, active }: { href: string; label: string; icon: LucideIcon; active: boolean }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={cn(TAB, active ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}
+      className={cn(TAB, active ? "bg-brand/[0.14] text-brand-soft" : "text-muted-foreground hover:text-foreground")}
     >
       <Icon className="h-5 w-5" strokeWidth={1.75} />
       {label}
@@ -41,7 +41,7 @@ export function MobileTabBar() {
           typing && "translate-y-[calc(100%+2rem)]",
         )}
       >
-        <TabLink href="/" label="Home" icon={LayoutDashboard} active={tab === "home"} />
+        <TabLink href="/" label="HQ" icon={LayoutDashboard} active={tab === "home"} />
         <TabLink href="/tasks" label="Tasks" icon={ListTodo} active={tab === "tasks"} />
         <div className="flex justify-center">
           <button
@@ -57,7 +57,7 @@ export function MobileTabBar() {
         <button
           type="button"
           onClick={() => openMore(true)}
-          className={cn(TAB, tab === "more" ? "bg-white/[0.1] text-foreground" : "text-muted-foreground hover:text-foreground")}
+          className={cn(TAB, tab === "more" ? "bg-brand/[0.14] text-brand-soft" : "text-muted-foreground hover:text-foreground")}
         >
           <Menu className="h-5 w-5" strokeWidth={1.75} />
           More

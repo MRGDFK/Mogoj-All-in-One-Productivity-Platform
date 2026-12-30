@@ -2,6 +2,7 @@ import { SectionList } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { groupAreasBySection } from "@mogoj/shared";
 import { useAreas } from "../../lib/useData";
+import { areasSummary } from "../../lib/pageSummary";
 import { space } from "../../lib/theme";
 import { useActions } from "../../components/Actions";
 import { EntityIcon } from "../../components/EntityIcon";
@@ -18,7 +19,7 @@ export default function Areas() {
   const refreshControl = useRefresh();
   const { query, areas } = useAreas();
   return (
-    <Screen title="Areas" onBack right={<IconButton icon="plus" label="New area" onPress={() => actions.create("area")} />}>
+    <Screen title="Areas" subtitle={areasSummary(areas) || undefined} onBack right={<IconButton icon="plus" label="New area" onPress={() => actions.create("area")} />}>
       {/* Grouped by section (Life, Work…) like the web; no headings when no area has one */}
       <SectionList
         // With no areas the helper returns one empty group, which would hide the empty message
@@ -44,7 +45,7 @@ export default function Areas() {
           <OptionRow
             icon={<EntityIcon icon={a.icon} color={a.color} size={17} background />}
             label={a.name}
-            hint={`${count(a.projectCount ?? 0, "project")} · ${count(a.openTaskCount ?? 0, "open task")}`}
+            hint={`${count(a.projectCount ?? 0, "project")}, ${count(a.openTaskCount ?? 0, "open task")}`}
             place={placeOf(index, section.data.length)}
             onPress={() => router.push(`/areas/${a.id}` as Href)}
           />

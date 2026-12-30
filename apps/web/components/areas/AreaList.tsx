@@ -12,15 +12,15 @@ const ROW_GRID =
 
 export function AreaList({ areas }: { areas: Area[] }) {
   return (
-    <div className="text-sm">
-      <div className={cn(ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-medium text-muted-foreground max-sm:hidden")}>
+    <div className="glass rounded-xl p-1.5 text-sm sm:p-2">
+      <div className={cn(ROW_GRID, "px-3 pb-1 pt-1.5 text-xs text-muted-foreground max-sm:hidden")}>
         <span>Area</span>
         <span>Projects</span>
         <span>Open tasks</span>
         <span>Progress</span>
         <span className="sr-only">Open</span>
       </div>
-      <div className="mt-1 space-y-px">
+      <div className="row-lines">
         {areas.map((area) => {
           const open = area.openTaskCount ?? 0;
           const done = area.doneTaskCount ?? 0;
@@ -29,30 +29,30 @@ export function AreaList({ areas }: { areas: Area[] }) {
             <Link
               key={area.id}
               href={`/areas/${area.id}`}
-              className={cn(ROW_GRID, "list-row spotlight group rounded-lg px-3 py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring")}
+              className={cn(ROW_GRID, "list-row spotlight group min-h-10 rounded-lg px-3 py-1 max-sm:py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring")}
               style={{ "--row-accent": area.color } as React.CSSProperties}
             >
               <span className="row-edge" aria-hidden />
-              <div className="row-nudge flex min-w-0 items-center gap-2.5 max-sm:w-[calc(100%-3rem)]">
-                <EntityIcon icon={area.icon} color={area.color} size={16} />
-                <span className="truncate font-medium">{area.name}</span>
+              <div className="row-nudge flex min-w-0 items-center gap-3 max-sm:w-[calc(100%-3rem)]">
+                <EntityIcon icon={area.icon} color={area.color} size={17} />
+                <span className="truncate text-base">{area.name}</span>
                 {area.description && (
                   <span className="hidden truncate text-xs text-muted-foreground lg:inline">{area.description}</span>
                 )}
               </div>
-              <span className="font-mono text-xs tabular-nums max-sm:order-3">
+              <span className="text-xs tabular-nums max-sm:order-3">
                 {area.projectCount ?? 0}
-                <span className="font-sans text-muted-foreground sm:hidden"> projects</span>
+                <span className="text-muted-foreground sm:hidden"> {area.projectCount === 1 ? "project" : "projects"}</span>
               </span>
-              <span className="font-mono text-xs tabular-nums max-sm:order-3">
+              <span className="text-xs tabular-nums max-sm:order-3">
                 {open}
-                <span className="font-sans text-muted-foreground sm:hidden"> open</span>
+                <span className="text-muted-foreground sm:hidden"> open</span>
               </span>
               <div className="flex items-center gap-2.5 max-sm:order-3 max-sm:w-32">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                   <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: area.color }} />
                 </div>
-                <span className="w-10 shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                <span className="w-10 shrink-0 text-xs tabular-nums text-muted-foreground">
                   {open + done > 0 ? `${pct}%` : "—"}
                 </span>
               </div>

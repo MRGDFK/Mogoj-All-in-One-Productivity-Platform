@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Folder, Layers } from "lucide-react";
 import { useAreas } from "@/hooks/useAreas";
 import { useTasks } from "@/hooks/useTasks";
@@ -33,29 +34,39 @@ export function AreaLoadCard({ className }: { className?: string }) {
       ) : rows.length === 0 ? (
         <EmptyState icon={Layers} title="No active areas" description="Areas hold the parts of life you keep up with." />
       ) : (
-        <div className="-mx-2">
-          <div className={cn(COLS, "px-2 pb-1.5 text-[11px] text-muted-foreground")}>
+        <div className="-mx-3">
+          <div className={cn(COLS, "border-b border-border px-3 pb-1.5 text-xs text-muted-foreground")}>
             <span>Area</span>
             <span className="text-right">Open</span>
             <span className="text-right">Overdue</span>
             <span className="text-right">Next 7d</span>
             <span />
           </div>
-          <ul>
+          <ul className="row-lines">
             {rows.map(({ area, open, overdue, dueNext7, level }) => (
-              <li key={area.id} className={cn(COLS, "rounded-lg px-2 py-2")}>
-                <span className="flex min-w-0 items-center gap-3">
-                  <EntityIcon icon={area.icon} color={area.color} size={16} fallback={Folder} />
-                  <span className="truncate text-sm font-medium">{area.name}</span>
-                </span>
-                <span className="text-right font-mono text-xs tabular-nums">{open}</span>
-                <span className={cn("text-right font-mono text-xs tabular-nums", overdue > 0 ? "text-red-400" : "text-muted-foreground")}>
+              <li
+                key={area.id}
+                className={cn(COLS, "list-row spotlight min-h-10 rounded-lg px-3 py-1")}
+                style={{ "--row-accent": area.color } as React.CSSProperties}
+              >
+                <span className="row-edge" aria-hidden />
+                <Link
+                  href={`/areas/${area.id}`}
+                  className="min-w-0 rounded-md outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                >
+                  <span className="row-nudge flex items-center gap-3">
+                    <EntityIcon icon={area.icon} color={area.color} size={17} fallback={Folder} />
+                    <span className="truncate text-base">{area.name}</span>
+                  </span>
+                </Link>
+                <span className="text-right text-xs tabular-nums">{open}</span>
+                <span className={cn("text-right text-xs tabular-nums", overdue > 0 ? "font-medium text-danger-text" : "text-muted-foreground")}>
                   {overdue}
                 </span>
-                <span className="text-right font-mono text-xs tabular-nums text-muted-foreground">{dueNext7}</span>
+                <span className="text-right text-xs tabular-nums text-muted-foreground">{dueNext7}</span>
                 <span className="flex justify-end">
                   <span
-                    className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    className="rounded-full px-2 py-0.5 text-xs font-medium"
                     style={{ color: BADGE[level].color, background: `color-mix(in oklab, ${BADGE[level].color} 14%, transparent)` }}
                   >
                     {BADGE[level].label}

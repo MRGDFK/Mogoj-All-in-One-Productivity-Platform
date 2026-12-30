@@ -75,7 +75,7 @@ export function TagPicker({ tags, allTags, onChange }: TagPickerProps) {
         <span
           key={tag.id}
           className={cn(
-            "flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
+            "flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium",
             tagColorClass(tag.color),
           )}
         >
@@ -138,7 +138,7 @@ export function TagPicker({ tags, allTags, onChange }: TagPickerProps) {
                 onClick={() => addTag(tag.name, tag.color)}
                 className="flex w-full items-center rounded-sm px-1.5 py-1 text-left hover:bg-accent"
               >
-                <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", tagColorClass(tag.color))}>
+                <span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", tagColorClass(tag.color))}>
                   {tag.name}
                 </span>
               </button>

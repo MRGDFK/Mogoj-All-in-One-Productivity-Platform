@@ -35,12 +35,16 @@ interface UIState {
   // Sidebar area sections the user folded away, keyed by lower-cased section name. Persisted.
   collapsedSections: Record<string, boolean>;
   toggleSection: (key: string) => void;
+
+  // Desktop sidebar shrunk to an icon strip. Persisted.
+  sidebarCollapsed: boolean;
+  toggleSidebarCollapsed: () => void;
 }
 
 export const useUIStore = create<UIState>()(
   persist(
     (set) => ({
-  // Mobile nav drawer (below lg). The desktop sidebar is always shown.
+  // Mobile nav drawer (below lg). The desktop sidebar has its own `sidebarCollapsed`.
   sidebarOpen: false,
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
@@ -73,12 +77,15 @@ export const useUIStore = create<UIState>()(
   collapsedSections: {},
   toggleSection: (key) =>
     set((state) => ({ collapsedSections: { ...state.collapsedSections, [key]: !state.collapsedSections[key] } })),
+
+  sidebarCollapsed: false,
+  toggleSidebarCollapsed: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
     }),
     {
       name: "mogoj.ui",
-      // Only the collapsed sections survive a reload; dialogs and drawers always start closed.
-      partialize: (state) => ({ collapsedSections: state.collapsedSections }),
-      // Rehydrated on mount (Sidebar) so server and first client render match.
+      // Only the sidebar's shape survives a reload; dialogs and drawers always start closed.
+      partialize: (state) => ({ collapsedSections: state.collapsedSections, sidebarCollapsed: state.sidebarCollapsed }),
+      // Rehydrated by the (app) layout while auth loads, before the sidebar is on screen, so server and first client render match.
       skipHydration: true,
     },
   ),

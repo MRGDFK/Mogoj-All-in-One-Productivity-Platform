@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import type { Task } from "@mogoj/shared";
-import { Inbox, ListTodo } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { useUIStore } from "@/store/useUIStore";
+import { useAreas } from "@/hooks/useAreas";
 import { useUpdateTask } from "@/hooks/useTasks";
-import { EmptyState } from "@/components/shared/EmptyState";
 import { PriorityBadge } from "@/components/shared/Badge";
 import { CompletionIcon } from "@/components/shared/CompletionIcon";
 import { DeadlineBadge } from "@/components/tasks/DeadlineBadge";
 import { cn, isOverdue } from "@/lib/utils";
-
-const PRIORITY_LABEL = { low: "Low", medium: "Medium", high: "High", critical: "Critical" } as const;
+import { titleIfCut } from "@/lib/titleIfCut";
 
 interface TodayTasksProps {
   tasks: Task[];
@@ -28,103 +27,112 @@ export function TodayTasks({ tasks, upcoming, inboxCount }: TodayTasksProps) {
   return (
     <div>
       {tasks.length === 0 ? (
-        <EmptyState icon={ListTodo} title="Nothing due today" description="You're all caught up." />
+        <p className="py-2 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Nothing due today.</span> You&apos;re all caught up.
+        </p>
       ) : (
-        <ul className="-mx-2">
+        <TaskRows>
           {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onOpen={() => openTaskDetail(task.id)} showDeadline={isOverdue(task.dueDate)} />
+            <TaskRow key={task.id} task={task} onOpen={() => openTaskDetail(task.id)} showDeadline={isOverdue(task.dueDate)} showHome />
           ))}
-        </ul>
+        </TaskRows>
       )}
 
-      {hasExtras && (
-        <div className="mt-3 space-y-3 border-t border-border pt-3">
-          {upcoming.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-medium text-muted-foreground">Up next</p>
-              <ul className="-mx-2">
-                {upcoming.slice(0, 3).map((task) => (
-                  <TaskRow key={task.id} task={task} onOpen={() => openTaskDetail(task.id)} showDeadline />
-                ))}
-              </ul>
-            </div>
-          )}
-          {inboxCount > 0 && (
-            <div className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] px-3 py-2 text-sm">
-              <Inbox className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                <span className="font-mono tabular-nums text-foreground">{inboxCount}</span>{" "}
-                {inboxCount === 1 ? "item" : "items"} waiting in Inbox
-              </span>
-              <Link href="/inbox" className="shrink-0 text-xs font-medium text-brand hover:underline">
-                Process
-              </Link>
-            </div>
-          )}
+      {hasExtras && upcoming.length > 0 && (
+        <div className="mt-2.5 border-t border-border pt-2.5">
+          <h3 className="text-sm font-medium text-muted-foreground">Up next</h3>
+          <TaskRows>
+            {upcoming.slice(0, 3).map((task) => (
+              <TaskRow key={task.id} task={task} onOpen={() => openTaskDetail(task.id)} showDeadline showHome />
+            ))}
+          </TaskRows>
         </div>
+      )}
+
+      {hasExtras && inboxCount > 0 && (
+        <Link
+          href="/inbox"
+          className="spotlight group -mx-3 mt-1 flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors duration-(--dur-fast) hover:bg-white/[0.025] focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Inbox className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+          <span className="min-w-0 flex-1">
+            <span className="font-semibold tabular-nums">{inboxCount}</span> {inboxCount === 1 ? "thought" : "thoughts"} to sort in your inbox
+          </span>
+          <span className="shrink-0 text-sm font-medium text-brand group-hover:underline group-hover:underline-offset-4">
+            {inboxCount === 1 ? "Sort it" : "Sort them"}
+          </span>
+        </Link>
       )}
     </div>
   );
 }
 
+/** The rows' hover surface reaches past the text on both sides, so titles line up with the panel heading. */
+export function TaskRows({ children }: { children: React.ReactNode }) {
+  return <ul className="row-lines -mx-3">{children}</ul>;
+}
+
 /**
- * showHome: name where the task lives (project, else area, else "Quick task"). Only pass it
- * for task lists that include `area` (the HQ summary's tasks carry the project only).
+ * showHome: name where the task lives (project, else area, else "Quick task").
  */
 export function TaskRow({
   task,
   onOpen,
   showDeadline,
   showHome = false,
+  nested = false,
 }: {
   task: Task;
   onOpen: () => void;
   showDeadline: boolean;
   showHome?: boolean;
+  /** A subtask, indented under its parent. */
+  nested?: boolean;
 }) {
   const updateTask = useUpdateTask(task.id);
+  // HQ's summary tasks carry the project but not the area, so its name comes from the areas list
+  const { data: areas } = useAreas({ status: "active" });
+  const areaName = task.area?.name ?? areas?.find((a) => a.id === task.areaId)?.name;
   const done = task.status === "done";
-  const home = task.project?.name ?? (showHome ? (task.area?.name ?? "Quick task") : undefined);
+  const late = showDeadline && !done;
+  const home = task.project?.name ?? (showHome ? (areaName ?? "Quick task") : undefined);
 
   return (
     <li
-      className="list-row spotlight flex items-center gap-2.5 rounded-lg px-2 py-1.5"
+      className={cn("list-row spotlight flex min-h-10 items-center gap-3 rounded-lg px-3 py-1 @max-lg:min-h-12 @max-lg:py-1.5", nested && "pl-11")}
       style={{ "--row-accent": `var(--prio-${task.priority})` } as React.CSSProperties}
     >
       <span className="row-edge" aria-hidden />
       <button
         type="button"
         onClick={() => updateTask.mutate({ status: done ? "todo" : "done" })}
-        className="shrink-0 text-muted-foreground transition-colors duration-(--dur-fast) hover:text-brand"
+        className="touch-hit relative shrink-0 rounded-full text-muted-foreground outline-none transition-colors duration-(--dur-fast) hover:text-brand focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={done ? "Mark as not done" : "Mark as done"}
       >
-        <CompletionIcon done={done} className="h-4.5 w-4.5" />
+        <CompletionIcon done={done} className="h-5 w-5 max-lg:h-6 max-lg:w-6" />
       </button>
 
-      <button type="button" onClick={onOpen} className="row-nudge min-w-0 flex-1 text-left" title={task.title}>
-        <p className={cn("truncate text-sm", done && "text-muted-foreground line-through")}>{task.title}</p>
-        {(home || (showDeadline && !done)) && (
-          <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-            {showDeadline && !done && <DeadlineBadge dueDate={task.dueDate} />}
-            {home && <p className="truncate text-xs text-muted-foreground">{home}</p>}
-          </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="row-nudge min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        {...titleIfCut(task.title)}
+      >
+        <p className={cn("line-clamp-2 text-base leading-snug @lg:line-clamp-1", done && "text-muted-foreground line-through")}>{task.title}</p>
+        {/* Narrow: date and home go under the name, the same shape as an Active projects row */}
+        {(home || late) && (
+          <p className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground @lg:hidden">
+            {late && <DeadlineBadge dueDate={task.dueDate} className="shrink-0" />}
+            {home && <span className="truncate">{home}</span>}
+          </p>
         )}
       </button>
 
-      {task.priority === "critical" ? (
-        <span className="shrink-0">
-          <PriorityBadge priority={task.priority} status={task.status} />
-        </span>
-      ) : (
-        // Compact dot keeps the title readable; the full pill is saved for critical
-        <span
-          className="h-2 w-2 shrink-0 rounded-full"
-          style={{ background: `var(--prio-${task.priority})` }}
-          title={`${PRIORITY_LABEL[task.priority]} priority`}
-          aria-label={`${PRIORITY_LABEL[task.priority]} priority`}
-          role="img"
-        />
-      )}
+      {home && <span className="max-w-44 shrink-0 truncate text-xs text-muted-foreground @max-lg:hidden">{home}</span>}
+      {late && <DeadlineBadge dueDate={task.dueDate} className="shrink-0 @max-lg:hidden" />}
+      <span className="flex w-26 shrink-0 @max-lg:w-auto">
+        {!done && <PriorityBadge priority={task.priority} status={task.status} />}
+      </span>
     </li>
   );
 }

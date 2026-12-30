@@ -3,7 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import FolderKanban from "lucide-react-native/icons/folder-kanban";
 import { deadlineLabel } from "../lib/deadline";
 import { shouldBreathe } from "../lib/pills";
-import type { ListedProject } from "../lib/projects";
+import type { ListedProject, ProjectCount } from "../lib/projects";
 import { useNow } from "../lib/useNow";
 import { colors, space, type } from "../lib/theme";
 import { EntityIcon } from "./EntityIcon";
@@ -15,11 +15,12 @@ import { Text } from "./Text";
 type Shown = Pick<ListedProject, "id" | "name" | "icon" | "color" | "status" | "priority" | "endDate"> & { totalTasks?: number; completedTasks?: number };
 
 /** One project in a panel: what it is, how far along, and only what is unusual about it. */
-export function ProjectRow({ project: p, counts, place }: { project: Shown; counts?: { done: number; total: number }; place: RowPlace }) {
+export function ProjectRow({ project: p, counts, place }: { project: Shown; counts?: ProjectCount; place: RowPlace }) {
   const router = useRouter();
   const now = useNow();
   const done = counts?.done ?? 0;
   const total = counts?.total ?? 0;
+  const next = p.status === "completed" ? undefined : counts?.next;
   const ends = p.status === "completed" ? null : deadlineLabel(p.endDate, now);
   const status = p.status === "active" ? null : PROJECT_STATUSES.find((s) => s.value === p.status);
   const breathing = shouldBreathe(p.priority, p.status);
@@ -27,7 +28,7 @@ export function ProjectRow({ project: p, counts, place }: { project: Shown; coun
     <PanelRow place={place}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[p.name, status?.label, total ? `${done} of ${total} tasks done` : "no tasks yet", ends && `ends ${ends.label}`].filter(Boolean).join(", ")}
+        accessibilityLabel={[p.name, status?.label, total ? `${done} of ${total} tasks done` : "no tasks yet", next && `next: ${next}`, ends && `ends ${ends.label}`].filter(Boolean).join(", ")}
         onPress={() => router.push(`/projects/${p.id}` as Href)}
         style={({ pressed }) => [s.row, pressed && { opacity: 0.6 }]}
       >
@@ -42,6 +43,12 @@ export function ProjectRow({ project: p, counts, place }: { project: Shown; coun
             <Text style={s.metaText}>{total ? `${done} of ${total} done` : "No tasks yet"}</Text>
             {ends ? <Text style={[s.metaText, ends.tone === "overdue" && { color: colors.error }]}>Ends {ends.label.toLowerCase()}</Text> : null}
           </View>
+          {next ? (
+            <Text style={type.meta} numberOfLines={1}>
+              <Text style={{ color: colors.muted }}>Next: </Text>
+              <Text style={{ color: colors.foreground }}>{next}</Text>
+            </Text>
+          ) : null}
         </View>
         <ProgressRing value={total ? done / total : 0} />
       </Pressable>

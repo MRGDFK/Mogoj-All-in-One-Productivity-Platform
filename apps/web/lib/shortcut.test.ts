@@ -58,7 +58,9 @@ test("eventToShortcut records a modified key", () => {
   assert.deepEqual(eventToShortcut(ev("Space", { ctrlKey: true }), false), { code: "Space", mod: true, shift: false, alt: false });
 });
 
-test("isReservedShortcut flags the command palette key", () => {
+test("isReservedShortcut flags the command palette and sidebar keys", () => {
+  assert.equal(isReservedShortcut({ code: "Backslash", mod: true, shift: false, alt: false }), true);
+  assert.equal(isReservedShortcut({ code: "Backslash", mod: false, shift: false, alt: true }), false);
   assert.equal(isReservedShortcut({ code: "KeyK", mod: true, shift: false, alt: false }), true);
   assert.equal(isReservedShortcut({ code: "KeyK", mod: true, shift: true, alt: false }), false);
 });

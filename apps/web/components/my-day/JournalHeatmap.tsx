@@ -62,19 +62,19 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
   };
 
   return (
-    <section className={cn("flex flex-col", framed && "glass rounded-2xl p-4", className)}>
+    <section className={cn("flex flex-col", framed && "glass rounded-xl p-4", className)}>
       <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
         <div>
-          <h2 className="text-sm font-medium">Journal streak</h2>
+          <h2 className="text-base font-semibold tracking-tight">Journal streak</h2>
           <p className="text-xs text-muted-foreground">Days you wrote, last {weekCount} weeks</p>
         </div>
         <div className="ml-auto flex items-baseline gap-4 text-xs text-muted-foreground">
           <span>
-            <span className="font-mono text-2xl tabular-nums text-foreground">{streak.current}</span>{" "}
+            <span className="text-xl font-semibold tabular-nums text-foreground">{streak.current}</span>{" "}
             {streak.current === 1 ? "day" : "days"}
           </span>
           <span>
-            Longest <span className="font-mono tabular-nums text-foreground">{streak.longest}</span>
+            Longest <span className="tabular-nums text-foreground">{streak.longest}</span>
           </span>
         </div>
       </div>
@@ -87,14 +87,14 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
               const month = w[0]!.day.slice(5, 7);
               const show = i === 0 || month !== weeks[i - 1]![0]!.day.slice(5, 7);
               return (
-                <span key={w[0]!.day} className="overflow-visible whitespace-nowrap font-mono text-[10px] text-muted-foreground">
+                <span key={w[0]!.day} className="overflow-visible whitespace-nowrap text-xs text-muted-foreground">
                   {show ? MONTHS[Number(month) - 1] : ""}
                 </span>
               );
             })}
           </div>
           <div className="flex gap-1">
-            <div className="grid w-7 grid-rows-7 gap-1 font-mono text-[10px] leading-[0.875rem] text-muted-foreground" aria-hidden>
+            <div className="grid w-7 grid-rows-7 gap-1 text-xs leading-[0.875rem] text-muted-foreground" aria-hidden>
               <span>Mon</span>
               <span />
               <span>Wed</span>
@@ -152,8 +152,8 @@ export function JournalHeatmap({ className, framed = true }: { className?: strin
         </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span className="font-mono tabular-nums">{inRange}</span> logged
+      <div className="mt-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="tabular-nums">{inRange}</span> logged
         <span className="ml-auto">Less</span>
         {[0, 1, 2, 3, 4].map((l) => (
           <span key={l} className={cn("size-2.5 rounded-[2px]", l === 0 && "bg-white/[0.05]")} style={cellStyle(l)} />

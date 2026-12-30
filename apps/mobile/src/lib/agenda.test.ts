@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Task } from "@mogoj/shared";
 import type { TaskRow } from "./outbox";
-import { agenda, dayTitle, groupTasks, matchesFilter, movePatch, postponeKey, summaryLine, weekDays } from "./agenda";
+import { agenda, dayTitle, groupTasks, matchesFilter, movePatch, postponeKey, summaryLine, tasksSummary, weekDays } from "./agenda";
 
 const TODAY = "2026-12-30"; // a Wednesday
 const row = (id: string, due: string | null, extra: Partial<Task> = {}): TaskRow => {
@@ -43,6 +43,12 @@ test("a day is named the way you'd say it", () => {
 test("the summary says only what needs you", () => {
   assert.equal(summaryLine({ overdue: 2, today: 1, inbox: 6 }), "2 overdue · 1 due today · 6 in inbox");
   assert.equal(summaryLine({ overdue: 0, today: 0, inbox: 0 }), "Nothing due today");
+});
+
+test("the Tasks line counts open, overdue and critical work, not finished tasks", () => {
+  const rows = [row("late", "2026-12-01"), row("crit", null, { priority: "critical" }), row("done", "2026-12-01", { status: "done", priority: "critical" })];
+  assert.equal(tasksSummary(rows, TODAY), "2 open · 1 overdue · 1 critical");
+  assert.equal(tasksSummary([row("a", TODAY)], TODAY), "1 open");
 });
 
 test("by date: overdue to no date, empty groups left out, done always last", () => {

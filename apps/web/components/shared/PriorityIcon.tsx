@@ -14,12 +14,12 @@ export const PRIORITY_COLORS: Record<Priority, string> = {
   critical: "text-red-400",
 };
 
-// Pills stay neutral; the PriorityIcon fill carries the level. Only critical gets a toned red.
+// Plain text next to the PriorityIcon, which carries the level. Only critical gets a red pill (and breathes).
 export const PRIORITY_PILL_CLASSES: Record<Priority, string> = {
-  low: "bg-secondary text-muted-foreground",
-  medium: "bg-secondary text-muted-foreground",
-  high: "bg-secondary text-muted-foreground",
-  critical: "bg-red-500/10 text-red-300",
+  low: "text-muted-foreground",
+  medium: "text-muted-foreground",
+  high: "text-muted-foreground",
+  critical: "bg-prio-critical/[0.16] text-danger-text",
 };
 
 const FILL_COLORS: Record<Priority, string> = {

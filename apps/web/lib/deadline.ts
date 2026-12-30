@@ -19,11 +19,11 @@ export function getDeadlineDisplay(dueDate: string | null | undefined): { label:
 
   if (diffDays < 0) {
     const daysOverdue = Math.abs(diffDays);
-    return { label: daysOverdue === 1 ? "Yesterday" : `${daysOverdue}d overdue`, color: "red" };
+    return { label: daysOverdue === 1 ? "Yesterday" : `${daysOverdue} days late`, color: "red" };
   }
   if (diffDays === 0) return { label: "Today", color: "orange" };
   if (diffDays === 1) return { label: "Tomorrow", color: "green" };
-  return { label: `In ${diffDays}d`, color: "green" };
+  return { label: `In ${diffDays} days`, color: "green" };
 }
 
 export function isDueThisWeek(dueDate: string | null | undefined): boolean {

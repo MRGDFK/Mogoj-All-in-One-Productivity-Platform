@@ -10,6 +10,8 @@ import { useUIStore } from "@/store/useUIStore";
 import { getApiErrorMessage } from "@/lib/api";
 import { matchesRelativeDate, RELATIVE_DATE_OPTIONS } from "@/lib/relativeDate";
 import { PRIORITY_ORDER, sortItems } from "@/lib/sort";
+import { SummaryLine } from "@/components/shared/SummaryLine";
+import { isDueThisWeek } from "@/lib/deadline";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/shared/Button";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -20,9 +22,9 @@ import { dueDateForDay, localDayKey } from "@/lib/calendarGrid";
 import { dayIndex } from "@/lib/timeline";
 import { FilterPopover, type FilterFieldConfig, type FilterState } from "@/components/shared/FilterPopover";
 import { SortPopover, type SortValue } from "@/components/shared/SortPopover";
-import { PortfolioMetricStrip } from "@/components/projects/PortfolioMetricStrip";
 import { ProjectGrid } from "@/components/projects/ProjectGrid";
 import { ProjectList } from "@/components/projects/ProjectList";
+import { NewTaskModal } from "@/components/tasks/NewTaskModal";
 import { NewProjectModal } from "@/components/projects/NewProjectModal";
 import { KanbanBoard } from "@/components/projects/KanbanBoard";
 import { ProjectKanbanCardContent } from "@/components/projects/ProjectKanbanCardContent";
@@ -34,7 +36,7 @@ type ViewMode = (typeof VIEW_OPTIONS)[number]["value"];
 const VIEW_OPTIONS = [
   { value: "kanban" as const, label: "Kanban", icon: Columns3 },
   { value: "list" as const, label: "List", icon: List },
-  { value: "card" as const, label: "Card", icon: LayoutGrid },
+  { value: "card" as const, label: "Cards", icon: LayoutGrid },
   { value: "timeline" as const, label: "Timeline", icon: ChartGantt },
 ];
 
@@ -66,6 +68,7 @@ export default function ProjectsPage() {
   const [filters, setFilters] = useState<FilterState>({});
   const [sort, setSort] = useState<SortValue>({ field: "dueDate", direction: "asc" });
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [taskProjectId, setTaskProjectId] = useState<string | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
   const { data: areas } = useAreas();
@@ -138,22 +141,36 @@ export default function ProjectsPage() {
     }
   }
 
+  const active = visibleProjects.filter((p) => p.status === "active").length;
+  const allTasks = visibleProjects.reduce((sum, p) => sum + (p.totalTasks ?? 0), 0);
+  const doneTasks = visibleProjects.reduce((sum, p) => sum + (p.completedTasks ?? 0), 0);
+  const dueSoon = visibleProjects.filter((p) => p.status === "active" && isDueThisWeek(p.endDate)).length;
+  const summary = isLoading ? (
+    "Loading your projects"
+  ) : (
+    <SummaryLine
+      parts={[
+        { strong: active || "None", text: "active" },
+        allTasks > 0 && { strong: `${doneTasks} of ${allTasks}`, text: "tasks done" },
+        active > 0 && { strong: dueSoon || "nothing", text: "due in the next 7 days" },
+      ]}
+    />
+  );
+
   return (
     <div>
       <PageHeader
         title="Projects"
-        description="Goal-oriented work, scoped to an area."
+        description={summary}
         actions={
-          <Button onClick={() => setNewProjectOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New Project
+          <Button size="lg" aria-label="New project" onClick={() => setNewProjectOpen(true)} className="max-sm:w-11 max-sm:px-0 max-sm:[&_svg]:size-5">
+            <Plus />
+            <span className="max-sm:hidden">New project</span>
           </Button>
         }
       />
 
-      <PortfolioMetricStrip projects={visibleProjects} />
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <ViewToggle value={view} onChange={setView} options={VIEW_OPTIONS} />
         <div className="flex gap-2">
           <FilterPopover fields={filterFields} value={filters} onChange={setFilters} />
@@ -185,7 +202,7 @@ export default function ProjectsPage() {
             isLoading={isLoading}
             onDelete={(project) => setProjectToDelete(project)}
           />,
-          <ProjectGrid key="card" projects={visibleProjects} isLoading={isLoading} />,
+          <ProjectGrid key="card" projects={visibleProjects} isLoading={isLoading} onAddTask={setTaskProjectId} />,
           <TimelineView
             key="timeline"
             items={timelineItems}
@@ -199,13 +216,14 @@ export default function ProjectsPage() {
               const today = dueDateForDay(localDayKey());
               updateProjectById.mutate({ id, input: { startDate: today, endDate: today } });
             }}
-            onNew={() => setNewProjectOpen(true)}
-            newLabel="New project"
           />,
         ]}
       </AnimatedViewSwitch>
 
       <NewProjectModal open={newProjectOpen} onOpenChange={setNewProjectOpen} />
+      {taskProjectId && (
+        <NewTaskModal open onOpenChange={(open) => !open && setTaskProjectId(null)} defaultProjectId={taskProjectId} />
+      )}
 
       <ConfirmDialog
         open={projectToDelete !== null}

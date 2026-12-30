@@ -239,7 +239,7 @@ function CaptureScreen({ onClose }: { onClose: () => void }) {
           capture={capture}
           multiline
           className="mt-3 rounded-xl bg-black/40 shadow-[inset_0_1px_2px_rgb(0_0_0/0.4)]"
-          textClassName="rounded-xl border px-3 py-2.5 text-[15px] leading-relaxed"
+          textClassName="rounded-xl border px-3 py-2.5 text-sm leading-relaxed"
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -312,7 +312,7 @@ function CaptureScreen({ onClose }: { onClose: () => void }) {
             Save to Inbox
           </Button>
         </div>
-        <p className="mt-2 text-right text-[11px] text-muted-foreground pointer-coarse:hidden">
+        <p className="mt-2 text-right text-xs text-muted-foreground pointer-coarse:hidden">
           {mod}↵ save · ⇧{mod}↵ save and add another
         </p>
       </form>
@@ -460,7 +460,7 @@ function CompactCaptureContent({ onClose }: { onClose: () => void }) {
           onChange={(e) => setDescription(e.target.value)}
           aria-label="Description"
           placeholder={listening && title ? "Listening…" : "Description"}
-          className="mt-1 max-h-32 w-full resize-none bg-transparent px-2 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground [field-sizing:content]"
+          className="mt-1 max-h-32 w-full resize-none bg-transparent px-2 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground [field-sizing:content]"
         />
 
         <CapturePills capture={capture} className="mt-1 px-2" />

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Compass, FolderKanban, LayoutGrid, List, ListTodo, Plus, Flame } from "lucide-react";
-import { createAreaSchema, sectionNames } from "@mogoj/shared";
+import { Compass, LayoutGrid, List, Plus } from "lucide-react";
+import { createAreaSchema, sectionNames, type Area } from "@mogoj/shared";
 import { useAreas, useCreateArea } from "@/hooks/useAreas";
 import { summarizeAreas } from "@/lib/areaMetrics";
-import { MetricCard } from "@/components/projects/PortfolioMetricStrip";
+import { SummaryLine, type SummaryPart } from "@/components/shared/SummaryLine";
 import { ViewToggle } from "@/components/shared/ViewToggle";
 import { AnimatedViewSwitch } from "@/components/shared/AnimatedViewSwitch";
 import { Loader } from "@/components/shared/Loader";
@@ -26,9 +26,22 @@ import { SectionCombobox } from "@/components/areas/SectionCombobox";
 
 type ViewMode = "card" | "list";
 const VIEW_OPTIONS = [
-  { value: "card" as const, label: "Card", icon: LayoutGrid },
+  { value: "card" as const, label: "Cards", icon: LayoutGrid },
   { value: "list" as const, label: "List", icon: List },
 ];
+
+/** "3 areas, 5 projects, 12 of 30 tasks done, Work is busiest with 9 open" */
+function areaSummary(areas: Area[]): (SummaryPart | false)[] {
+  const m = summarizeAreas(areas);
+  const total = m.openTasks + m.doneTasks;
+  return [
+    { strong: m.areas, text: m.areas === 1 ? "area" : "areas" },
+    { strong: m.projects, text: m.projects === 1 ? "project" : "projects" },
+    total > 0 && { strong: `${m.doneTasks} of ${total}`, text: total === 1 ? "task done" : "tasks done" },
+    // With one area there is nothing to compare
+    m.areas > 1 && m.busiest !== null && { strong: m.busiest.name, text: `is busiest with ${m.busiest.openTasks} open` },
+  ];
+}
 
 export default function AreasPage() {
   const { data: areas, isLoading } = useAreas({ status: "active" });
@@ -75,11 +88,11 @@ export default function AreasPage() {
     <div>
       <PageHeader
         title="Areas"
-        description="Ongoing domains of your life and work."
+        description={areas?.length ? <SummaryLine parts={areaSummary(areas)} /> : "Ongoing domains of your life and work."}
         actions={
-          <Button onClick={() => setOpen(true)}>
+          <Button size="lg" onClick={() => setOpen(true)}>
             <Plus className="h-4 w-4" />
-            New Area
+            New area
           </Button>
         }
       />
@@ -94,8 +107,7 @@ export default function AreasPage() {
         />
       ) : (
         <>
-          <AreaMetrics areas={areas} />
-          <div className="mb-4">
+          <div className="mb-3.5">
             <ViewToggle value={view} onChange={setView} options={VIEW_OPTIONS} />
           </div>
           <AnimatedViewSwitch index={VIEW_OPTIONS.findIndex((o) => o.value === view)}>
@@ -145,7 +157,7 @@ export default function AreasPage() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-sm text-danger-text">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
@@ -156,43 +168,6 @@ export default function AreasPage() {
           </div>
         </form>
       </Modal>
-    </div>
-  );
-}
-
-function AreaMetrics({ areas }: { areas: Parameters<typeof summarizeAreas>[0] }) {
-  const m = summarizeAreas(areas);
-  const total = m.openTasks + m.doneTasks;
-  return (
-    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricCard
-        icon={<Compass className="h-4 w-4 text-indigo-400" />}
-        label="Areas"
-        value={m.areas}
-        sublabel="ongoing responsibilities"
-        accent="bg-indigo-500/10"
-      />
-      <MetricCard
-        icon={<FolderKanban className="h-4 w-4 text-blue-400" />}
-        label="Projects"
-        value={m.projects}
-        sublabel="not archived"
-        accent="bg-blue-500/10"
-      />
-      <MetricCard
-        icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
-        label="Task completion"
-        value={total > 0 ? `${m.doneTasks}/${total}` : "—"}
-        progress={total > 0 ? Math.round((m.doneTasks / total) * 100) : undefined}
-        accent="bg-emerald-500/10"
-      />
-      <MetricCard
-        icon={m.busiest ? <Flame className="h-4 w-4 text-amber-400" /> : <ListTodo className="h-4 w-4 text-amber-400" />}
-        label="Busiest area"
-        value={m.busiest?.name ?? "—"}
-        sublabel={m.busiest ? `${m.busiest.openTasks} open tasks` : "nothing open"}
-        accent="bg-amber-500/10"
-      />
     </div>
   );
 }

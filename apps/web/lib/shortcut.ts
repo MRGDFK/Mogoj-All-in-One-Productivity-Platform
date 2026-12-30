@@ -65,8 +65,12 @@ export function eventToShortcut(e: KeyLike, isMac: boolean): Shortcut | null {
   return s.mod || s.alt ? s : null;
 }
 
-/** Mod+K opens the command palette. */
-export const isReservedShortcut = (s: Shortcut) => s.code === "KeyK" && s.mod && !s.shift && !s.alt;
+/** Collapses and opens the sidebar. */
+export const SIDEBAR_SHORTCUT: Shortcut = { code: "Backslash", mod: true, shift: false, alt: false };
+
+/** Mod+K opens the command palette, Mod+\ the sidebar. */
+export const isReservedShortcut = (s: Shortcut) =>
+  (s.code === "KeyK" || s.code === SIDEBAR_SHORTCUT.code) && s.mod && !s.shift && !s.alt;
 
 export function formatShortcut(s: Shortcut, isMac: boolean): string[] {
   const key = s.code.replace(/^Key|^Digit/, "");

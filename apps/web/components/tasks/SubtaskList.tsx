@@ -85,7 +85,7 @@ function SubtaskRow({ subtask }: { subtask: Task }) {
         {subtask.title}
       </span>
       {subtask.dueDate && (
-        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
           {formatDate(subtask.dueDate, "MMM d")}
         </span>
       )}

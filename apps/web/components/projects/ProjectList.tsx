@@ -27,17 +27,16 @@ export function ProjectList({ projects, isLoading, onDelete }: ProjectListProps)
   }
 
   return (
-    <div className="text-sm">
-      <div className={cn(PROJECT_ROW_GRID, "border-b border-border px-3 pb-2 text-xs font-medium text-muted-foreground max-sm:hidden")}>
+    <div className="glass rounded-xl p-1.5 sm:p-2">
+      <div className={cn(PROJECT_ROW_GRID, "border-b border-border px-3 pb-2 pt-1.5 text-xs font-medium text-muted-foreground max-sm:hidden")}>
         <span>Project</span>
-        <span>Area</span>
         <span>Status</span>
-        <span>Priority</span>
+        <span className="pl-2.5">Priority</span>
         <span>Progress</span>
         <span>Deadline</span>
         <span className="sr-only">Actions</span>
       </div>
-      <div className="mt-1 space-y-px">
+      <div className="row-lines mt-0.5">
         {projects.map((project) => (
           <ProjectRow key={project.id} project={project} onDelete={onDelete} />
         ))}

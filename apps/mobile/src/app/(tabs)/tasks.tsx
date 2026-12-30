@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, ScrollView, SectionList, StyleSheet, View } from "react-native";
 import Storage from "expo-sqlite/kv-store";
 import type { Priority } from "@mogoj/shared";
-import { groupTasks, matchesFilter, type GroupBy } from "../../lib/agenda";
+import { groupTasks, matchesFilter, tasksSummary, type GroupBy } from "../../lib/agenda";
 import { localDayKey } from "../../lib/deadline";
 import { useAreas, useTasks } from "../../lib/useData";
 import { useNow } from "../../lib/useNow";
@@ -59,6 +59,7 @@ export default function Tasks() {
   return (
     <Screen
       title="Tasks"
+      subtitle={query.data && rows.length ? tasksSummary(rows, today) : undefined}
       menu
       right={
         <>

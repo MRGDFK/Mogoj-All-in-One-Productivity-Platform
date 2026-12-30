@@ -47,7 +47,7 @@ export function ResourceEditor({ content, onChange, placeholder = "Start writing
       attributes: {
         class: bare
           ? // Placeholder styling scoped to the journal so empty Resource pages keep their current look
-            `prose prose-invert max-w-none ${editable ? "min-h-40" : ""} text-[15px] leading-7 text-foreground focus:outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]`
+            `prose prose-invert max-w-none ${editable ? "min-h-40" : ""} text-base leading-7 text-foreground focus:outline-none [&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]`
           : "prose prose-sm prose-invert max-w-none min-h-64 text-foreground focus:outline-none",
       },
     },
@@ -65,7 +65,7 @@ export function ResourceEditor({ content, onChange, placeholder = "Start writing
   }
 
   return (
-    <div className="glass rounded-2xl">
+    <div className="glass rounded-xl">
       <Toolbar editor={editor} className="border-b border-border p-2" />
       <div className="p-4">
         <EditorContent editor={editor} />
@@ -121,7 +121,7 @@ function Toolbar({ editor, className }: { editor: Editor; className?: string }) 
             <button
               type="button"
               onClick={() => editor.chain().focus().unsetColor().run()}
-              className="flex h-5 w-5 items-center justify-center rounded-full border border-border text-[9px] text-muted-foreground transition-colors hover:border-foreground/40"
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs text-muted-foreground transition-colors hover:border-foreground/40"
               aria-label="Default color"
             >
               ×
@@ -151,7 +151,7 @@ function Toolbar({ editor, className }: { editor: Editor; className?: string }) 
             <button
               type="button"
               onClick={() => editor.chain().focus().unsetHighlight().run()}
-              className="flex h-5 w-5 items-center justify-center rounded-full border border-border text-[9px] text-muted-foreground transition-colors hover:border-foreground/40"
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-border text-xs text-muted-foreground transition-colors hover:border-foreground/40"
               aria-label="No highlight"
             >
               ×

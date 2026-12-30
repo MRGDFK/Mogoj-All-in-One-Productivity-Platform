@@ -8,9 +8,11 @@ import type {
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
+  SignupStatus,
   UpdateProfileInput,
   VerifyEmailInput,
 } from "@mogoj/shared";
+import { signupRecheckMs } from "@mogoj/shared";
 import { api, fetchMe } from "@/lib/api";
 
 export const ME_QUERY_KEY = ["auth", "me"] as const;
@@ -50,6 +52,19 @@ export function useGoogleLogin() {
     onSuccess: (user) => {
       queryClient.setQueryData(ME_QUERY_KEY, user);
     },
+  });
+}
+
+/** Whether new accounts are accepted. Asks again when signup opens, so a page left open turns into the form. */
+export function useSignupStatus() {
+  return useQuery({
+    queryKey: ["auth", "signup-status"],
+    // No answer in a few seconds: show the form, the API refuses early sign-ups anyway.
+    queryFn: async () => (await api.get<{ data: SignupStatus }>("/auth/signup-status", { timeout: 5000 })).data.data,
+    retry: false,
+    refetchInterval: (query) => signupRecheckMs(query.state.data, new Date()),
+    refetchOnWindowFocus: (query) => query.state.data?.open === false,
+    staleTime: 0,
   });
 }
 

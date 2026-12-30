@@ -35,7 +35,7 @@ function KanbanColumnImpl<T extends { id: string }>({
 
   return (
     <div
-      className="glass flex w-72 shrink-0 flex-col rounded-2xl p-3 transition-shadow duration-(--dur-base) ease-soft"
+      className="glass flex w-68 min-w-0 shrink-0 flex-col rounded-xl p-2 max-lg:w-74 @min-[56rem]:w-auto @min-[56rem]:flex-1 transition-shadow duration-(--dur-base) ease-soft"
       style={{
         // Faint wash + border in the column's hue. Background only: no transform/filter (DragOverlay gotcha)
         backgroundImage: `linear-gradient(180deg, ${visual.color}1f 0%, ${visual.color}0a 45%, transparent 100%)`,
@@ -44,7 +44,7 @@ function KanbanColumnImpl<T extends { id: string }>({
         ...(isOver && { boxShadow: `inset 0 0 0 1px ${visual.color}66, inset 0 1px 0 rgb(255 255 255 / 0.06)` }),
       }}
     >
-      <div className="flex items-center justify-between px-1 pb-3">
+      <div className="flex items-center justify-between px-1.5 pb-1.5 pt-0.5">
         <div className="flex items-center gap-2">
           {onColorChange ? (
             <ColumnColorPicker
@@ -55,16 +55,16 @@ function KanbanColumnImpl<T extends { id: string }>({
           ) : (
             <span className="h-4 w-1 rounded-full" style={{ backgroundColor: visual.color }} />
           )}
-          <h3 className="text-sm font-medium">{visual.label}</h3>
+          <h3 className="text-sm font-semibold tracking-tight">{visual.label}</h3>
         </div>
-        <span className="font-mono text-xs tabular-nums text-muted-foreground">{items.length}</span>
+        <span className="text-xs font-medium tabular-nums text-muted-foreground">{items.length}</span>
       </div>
 
-      <div ref={setNodeRef} className="min-h-[200px] flex-1 space-y-3">
+      <div ref={setNodeRef} className="min-h-[200px] flex-1 space-y-2">
         <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
           {items.length === 0 ? (
             <div
-              className="flex h-20 items-center justify-center rounded-xl border border-dashed text-xs text-muted-foreground transition-colors duration-(--dur-base)"
+              className="flex h-16 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground transition-colors duration-(--dur-base)"
               style={isOver ? { borderColor: `${visual.color}80` } : undefined}
             >
               {emptyLabel}
@@ -93,11 +93,11 @@ function ColumnColorPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="group/hue flex h-5 w-3 cursor-pointer items-center justify-center rounded-full"
+          className="group/hue touch-hit relative flex h-7 w-4 cursor-pointer items-center justify-center rounded-full"
           aria-label={`Change ${label} column color`}
         >
           <span
-            className="h-4 w-1 rounded-full transition-[width,box-shadow] duration-(--dur-fast) ease-soft group-hover/hue:w-2 group-hover/hue:shadow-[0_0_8px_currentColor]"
+            className="h-5 w-1 rounded-full transition-[width,box-shadow] duration-(--dur-fast) ease-soft group-hover/hue:w-2 group-hover/hue:shadow-[0_0_8px_currentColor]"
             style={{ backgroundColor: color, color }}
           />
         </button>
@@ -121,7 +121,7 @@ function ColumnColorPicker({
         <button
           type="button"
           onClick={() => onPick(null)}
-          className="mt-2 flex w-full items-center gap-2 rounded-lg px-0.5 py-1 text-xs text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
+          className="mt-2 flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-sm text-muted-foreground transition-colors duration-(--dur-fast) hover:text-foreground"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Reset to default

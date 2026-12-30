@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { color: colors.background, fontSize: 10, fontWeight: "700" },
+  badgeText: { color: colors.background, fontSize: 11, fontWeight: "700" },
   plusSlot: { flex: 1, alignItems: "center" },
   plus: {
     width: 58,

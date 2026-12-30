@@ -26,9 +26,9 @@ export function deadlineLabel(
 ): { label: string; tone: "overdue" | "today" | "soon" } | null {
   if (!dueDate) return null;
   const diff = dayNumber(dayKey(dueDate)) - dayNumber(localDayKey(now));
-  if (diff < 0) return { label: diff === -1 ? "Yesterday" : `${-diff}d overdue`, tone: "overdue" };
+  if (diff < 0) return { label: diff === -1 ? "Yesterday" : `${-diff} days late`, tone: "overdue" };
   if (diff === 0) return { label: "Today", tone: "today" };
-  return { label: diff === 1 ? "Tomorrow" : `In ${diff}d`, tone: "soon" };
+  return { label: diff === 1 ? "Tomorrow" : `In ${diff} days`, tone: "soon" };
 }
 
 /** When a task's own reminder fires, short enough for a row: "2:25 PM", "Tomorrow 9:00 AM", "Fri 9:00 AM", "20 Dec". Past or none → null. */

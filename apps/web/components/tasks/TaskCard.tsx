@@ -18,22 +18,22 @@ export function TaskCard({ task, onClick, onMenuClick }: TaskCardProps) {
 
   return (
     <div className="surface-card spotlight group relative rounded-xl p-3 transition-[border-color] duration-(--dur-fast) hover:border-white/[0.14]">
-      <div className="absolute right-2 top-2">
+      <div className="absolute right-1.5 top-1.5">
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger aria-label="More actions" className="touch-hit relative rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:text-muted-foreground group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-            <MoreHorizontal className="h-4 w-4" />
+          <DropdownMenu.Trigger aria-label="More actions" className="touch-hit relative rounded-lg p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-muted-foreground group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+            <MoreHorizontal className="h-4.5 w-4.5" />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-32 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+            <DropdownMenu.Content align="end" sideOffset={4} className="glass-overlay z-50 min-w-36 rounded-xl p-1 text-popover-foreground">
               <DropdownMenu.Item
-                className="flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent"
+                className="flex cursor-pointer items-center rounded-lg px-2.5 py-2 text-sm outline-none data-[highlighted]:bg-accent"
                 onSelect={handleOpen}
               >
                 Open
               </DropdownMenu.Item>
               {onMenuClick && (
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm text-destructive outline-none hover:bg-accent"
+                  className="flex cursor-pointer items-center rounded-lg px-2.5 py-2 text-sm text-danger-text outline-none data-[highlighted]:bg-accent"
                   onSelect={onMenuClick}
                 >
                   Delete

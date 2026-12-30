@@ -3,7 +3,7 @@
 @plugin "@tailwindcss/typography";
 
 html {
-  font-size: 14px;
+  font-size: 16px;
   color-scheme: dark;
 }
 
@@ -13,28 +13,37 @@ html {
  * + a 1px top highlight, applied only to chrome and panels via `glass`.
  */
 :root {
-  --background: #0a0b0e;
-  --foreground: #ececef;
+  --background: #0b0c10;
+  --foreground: #f1f2f5;
   --card: rgb(255 255 255 / 0.04);
-  --card-foreground: #ececef;
+  --card-foreground: #f1f2f5;
+  --sidebar: #101217;
   --popover: rgb(22 24 30 / 0.92);
-  --popover-foreground: #ececef;
-  /* Off-white primary button with dark text; the blue accent is used sparingly */
-  --primary: #ececef;
-  --primary-foreground: #0a0b0e;
+  --popover-foreground: #f1f2f5;
+  /* The one main action on a page is the brand blue with dark text; everything else stays neutral */
+  --primary: #7c9cff;
+  --primary-foreground: #0a0e1c;
   --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #ececef;
+  --secondary-foreground: #f1f2f5;
   --muted: rgb(255 255 255 / 0.05);
-  --muted-foreground: #8b8f99;
+  --muted-foreground: #a3a8b4;
   --accent: rgb(255 255 255 / 0.07);
-  --accent-foreground: #ececef;
+  --accent-foreground: #f1f2f5;
   --destructive: #e5484d;
   --destructive-foreground: #ffffff;
   --border: rgb(255 255 255 / 0.08);
   --input: rgb(255 255 255 / 0.1);
   --ring: #7c9cff;
   --brand: #7c9cff;
+  /* Text on a brand-tinted (selected) surface, and red text that stays readable when small */
+  --brand-soft: #c9d6ff;
+  --danger-text: #ff8285;
   --radius: 0.625rem;
+  /* Type sizes. Compact beside a mouse; one step up on phones and tablets (below), where the screen is held. */
+  --fs-xs: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 0.9375rem;
+  --fs-lg: 1.0625rem;
 
   /* Priority hues, tuned for dark surfaces */
   --prio-low: #3fb27f;
@@ -49,13 +58,30 @@ html {
   --dur-slow: 320ms;
 }
 
+@media (width < 64rem) {
+  :root {
+    --fs-sm: 0.9375rem;
+    --fs-base: 1rem;
+    --fs-lg: 1.125rem;
+  }
+}
+
 @theme inline {
-  /* html is 14px, so rem-based spacing would land on 3.5px steps */
   --spacing: 4px;
+  /* Type scale. 13px is the smallest text in the app: don't add text-[11px] and the like. */
+  --text-xs: var(--fs-xs);
+  --text-xs--line-height: 1.4;
+  --text-sm: var(--fs-sm);
+  --text-sm--line-height: 1.45;
+  --text-base: var(--fs-base);
+  --text-base--line-height: 1.5;
+  --text-lg: var(--fs-lg);
+  --text-lg--line-height: 1.4;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-sidebar: var(--sidebar);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -72,6 +98,8 @@ html {
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-danger-text: var(--danger-text);
   --color-prio-low: var(--prio-low);
   --color-prio-medium: var(--prio-medium);
   --color-prio-high: var(--prio-high);
@@ -299,6 +327,10 @@ body::after {
 }
 .list-row:hover {
   background-color: rgb(255 255 255 / 0.025);
+}
+/* A hairline between the rows of a list, starting under the titles (--line-start) */
+.row-lines > :not(:last-child) {
+  background: linear-gradient(var(--border), var(--border)) no-repeat right 12px bottom / calc(100% - var(--line-start, 44px) - 12px) 1px;
 }
 .row-edge {
   position: absolute;

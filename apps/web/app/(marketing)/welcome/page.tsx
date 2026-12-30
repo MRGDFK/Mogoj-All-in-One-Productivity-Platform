@@ -321,7 +321,7 @@ function DayLine() {
               </p>
             </div>
             {stop.current && (
-              <span className="rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-0.5 text-[11px] text-[var(--ring)]">
+              <span className="rounded-full border border-[var(--ring)]/40 bg-[var(--ring)]/10 px-2 py-0.5 text-xs text-[var(--ring)]">
                 Next
               </span>
             )}
@@ -331,7 +331,7 @@ function DayLine() {
       <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/40 px-4 py-3 text-sm text-muted-foreground">
         <Inbox className="h-4 w-4 shrink-0" />
         <span className="flex-1 truncate">Capture a thought…</span>
-        <kbd className="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+        <kbd className="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-foreground">
           ⌘⇧K
         </kbd>
       </div>

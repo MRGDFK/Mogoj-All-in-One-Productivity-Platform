@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { useDeleteAccount, useUpdateProfile, useLogout } from "@/hooks/useAuth";
 import { getApiErrorMessage } from "@/lib/api";
+import { Section } from "@/components/dashboard/HQDashboard";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/shared/Button";
 import { Input } from "@/components/shared/Input";
@@ -54,62 +55,81 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-lg">
+    <div className="max-w-2xl">
       <PageHeader title="Settings" description="Your profile and preferences." />
 
-      <div className="mb-4 flex items-center gap-3">
-        <Avatar name={user.name} src={user.avatar} className="h-14 w-14 text-lg" />
-        <div>
-          <p className="font-medium">{user.name}</p>
-          <p className="text-sm text-muted-foreground">{user.email}</p>
-        </div>
+      <div className="grid gap-3.5">
+        <Section title="Profile">
+          <div className="mb-4 mt-1 flex items-center gap-3">
+            <Avatar name={user.name} src={user.avatar} className="h-11 w-11 text-base" />
+            <div className="min-w-0">
+              <p className="truncate text-base font-medium leading-snug">{user.name}</p>
+              <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+            </div>
+          </div>
+          <form onSubmit={handleSave} className="grid gap-3 @lg:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-name">Name</Label>
+              <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="settings-avatar">Avatar URL</Label>
+              <Input
+                id="settings-avatar"
+                value={avatar}
+                onChange={(e) => setAvatar(e.target.value)}
+                placeholder="https://…"
+              />
+            </div>
+            <Button type="submit" disabled={updateProfile.isPending} className="justify-self-start">
+              Save changes
+            </Button>
+          </form>
+        </Section>
+
+        <NotificationSetting />
+
+        <ShortcutSetting />
+
+        <Section title="Help">
+          <div className="divide-y divide-border">
+            <TourSetting />
+            <SettingRow title="Report a problem" hint="Opens an email to us with your app version filled in.">
+              <Button asChild variant="outline" size="sm">
+                <a href={reportProblemUrl({ app: "web", version: APP_VERSION, userId: user.id })}>Write to us</a>
+              </Button>
+            </SettingRow>
+          </div>
+        </Section>
+
+        <Section title="Account">
+          <div className="divide-y divide-border">
+            <SettingRow title="Log out" hint="Signs you out in this browser.">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => logout.mutate(undefined, { onSuccess: () => router.push("/login") })}
+              >
+                Log out
+              </Button>
+            </SettingRow>
+            <DeleteAccountSetting email={user.email} />
+          </div>
+        </Section>
       </div>
+    </div>
+  );
+}
 
-      <form onSubmit={handleSave} className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="settings-name">Name</Label>
-          <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="settings-avatar">Avatar URL</Label>
-          <Input
-            id="settings-avatar"
-            value={avatar}
-            onChange={(e) => setAvatar(e.target.value)}
-            placeholder="https://…"
-          />
-        </div>
-        <Button type="submit" disabled={updateProfile.isPending}>
-          Save changes
-        </Button>
-      </form>
-
-      <ShortcutSetting />
-
-      <NotificationSetting />
-
-      <TourSetting />
-
-      <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
-        <div>
-          <h2 className="text-sm font-medium">Report a problem</h2>
-          <p className="text-xs text-muted-foreground">Opens an email to us with your app version filled in.</p>
-        </div>
-        <Button asChild variant="outline" size="sm" className="shrink-0">
-          <a href={reportProblemUrl({ app: "web", version: APP_VERSION, userId: user.id })}>Write to us</a>
-        </Button>
+/** A setting on one line: what it is at the left, its control at the right. */
+function SettingRow({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-4 py-2">
+      <div className="min-w-0">
+        <h3 className="text-sm font-medium">{title}</h3>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
-
-      <div className="mt-6 border-t border-border pt-4">
-        <Button
-          variant="outline"
-          onClick={() => logout.mutate(undefined, { onSuccess: () => router.push("/login") })}
-        >
-          Log out
-        </Button>
-      </div>
-
-      <DeleteAccountSetting email={user.email} />
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
   );
 }
@@ -126,12 +146,8 @@ function DeleteAccountSetting({ email }: { email: string }) {
   }
 
   return (
-    <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
-      <div>
-        <h2 className="text-sm font-medium">Delete account</h2>
-        <p className="text-xs text-muted-foreground">Removes your account and everything in it, for good.</p>
-      </div>
-      <Button variant="outline" size="sm" className="shrink-0 text-destructive" onClick={() => setOpen(true)}>
+    <SettingRow title="Delete account" hint="Removes your account and everything in it, for good.">
+      <Button variant="outline" size="sm" className="text-danger-text" onClick={() => setOpen(true)}>
         Delete account
       </Button>
       <Modal
@@ -151,7 +167,7 @@ function DeleteAccountSetting({ email }: { email: string }) {
             </Label>
             <Input id="delete-email" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </div>
-          {remove.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(remove.error)}</p>}
+          {remove.isError && <p role="alert" className="text-sm text-danger-text">{getApiErrorMessage(remove.error)}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
@@ -166,22 +182,18 @@ function DeleteAccountSetting({ email }: { email: string }) {
           </div>
         </form>
       </Modal>
-    </div>
+    </SettingRow>
   );
 }
 
 function TourSetting() {
   const { replay } = useOnboardingTour();
   return (
-    <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-4">
-      <div>
-        <h2 className="text-sm font-medium">Welcome tour</h2>
-        <p className="text-xs text-muted-foreground">A one-minute refresher on PARA and capturing.</p>
-      </div>
+    <SettingRow title="Welcome tour" hint="A one-minute refresher on PARA and capturing.">
       <Button variant="outline" size="sm" onClick={replay}>
         Replay tour
       </Button>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -201,20 +213,14 @@ function ShortcutSetting() {
     if (e.key === "Escape") return setRecording(false);
     const next = eventToShortcut(e.nativeEvent, isMac);
     if (!next) return;
-    if (isReservedShortcut(next)) return setError(`${isMac ? "⌘K" : "Ctrl+K"} already opens the command palette.`);
+    if (isReservedShortcut(next)) return setError(`${formatShortcut(next, isMac).join(isMac ? "" : "+")} already ${next.code === "KeyK" ? "opens search" : "opens and closes the sidebar"}.`);
     setShortcut(next);
     setRecording(false);
   }
 
   return (
-    <div className="mt-6 space-y-2 border-t border-border pt-4">
-      <h2 className="text-sm font-medium">Keyboard shortcuts</h2>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm">Quick capture</p>
-          <p className="text-xs text-muted-foreground">Opens the capture popup from any page.</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+    <Section title="Keyboard shortcuts">
+      <SettingRow title="Quick capture" hint="Opens the capture popup from any page.">
           <button
             type="button"
             onClick={() => {
@@ -231,7 +237,7 @@ function ShortcutSetting() {
             {recording
               ? "Press keys…"
               : formatShortcut(shortcut, isMac).map((k) => (
-                  <kbd key={k} className="rounded border border-white/10 bg-white/[0.04] px-1.5 font-mono text-[11px]">
+                  <kbd key={k} className="rounded border border-white/10 bg-white/[0.04] px-1.5 font-sans text-xs">
                     {k}
                   </kbd>
                 ))}
@@ -241,15 +247,14 @@ function ShortcutSetting() {
               Reset
             </Button>
           )}
-        </div>
-      </div>
+      </SettingRow>
       {recording && (
         <p className="text-xs text-muted-foreground">
           Hold {isMac ? "⌘ or ⌥" : "Ctrl or Alt"} (plus ⇧ if you like) and press a key. Esc cancels.
         </p>
       )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
+      {error && <p className="text-xs text-danger-text">{error}</p>}
+    </Section>
   );
 }
 
@@ -273,20 +278,14 @@ function NotificationSetting() {
   }
 
   return (
-    <div className="mt-6 space-y-3 border-t border-border pt-4">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h2 className="text-sm font-medium">Notifications</h2>
-          <p className="text-xs text-muted-foreground">
-            A morning summary and a reminder on each task&apos;s due day. In the browser they show while Mogoj is open; the phone app
-            notifies even when it&apos;s closed.
-          </p>
-        </div>
-        <Toggle label="Notifications" checked={prefs.enabled} onChange={toggle} />
-      </div>
+    <Section title="Notifications" action={<Toggle label="Notifications" checked={prefs.enabled} onChange={toggle} />}>
+      <p className="max-w-[60ch] text-sm text-muted-foreground">
+        A morning summary and a reminder on each task&apos;s due day. In the browser they show while Mogoj is open; the phone app
+        notifies even when it&apos;s closed.
+      </p>
 
       {prefs.enabled && (
-        <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <div className="mt-2 divide-y divide-border border-t border-border">
           <TimedOption
             label="Morning summary"
             hint="What's due today and what's overdue."
@@ -303,7 +302,7 @@ function NotificationSetting() {
             onChange={(dueReminders) => set({ dueReminders })}
             onTime={(reminderTime) => set({ reminderTime })}
           />
-          <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex items-center justify-between gap-3 pt-2.5">
             <p className="text-xs text-muted-foreground">
               {permission === "granted"
                 ? "Browser notifications allowed."
@@ -326,7 +325,7 @@ function NotificationSetting() {
           </div>
         </div>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -346,12 +345,7 @@ function TimedOption({
   onTime: (v: string) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-sm">{label}</p>
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
+    <SettingRow title={label} hint={hint}>
         <input
           type="time"
           aria-label={`${label} time`}
@@ -361,8 +355,7 @@ function TimedOption({
           className="h-8 rounded-lg border border-white/10 bg-black/40 px-2 text-xs disabled:opacity-40"
         />
         <Toggle label={label} checked={checked} onChange={onChange} />
-      </div>
-    </div>
+    </SettingRow>
   );
 }
 

@@ -14,6 +14,7 @@ Two Vercel projects from this monorepo, plus a Neon Postgres database. Names onl
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CSRF_SECRET` | Each at least 32 chars. Changing `JWT_REFRESH_SECRET` keeps sessions, but a refresh whose response was lost just before the change must sign in again |
 | `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_DAYS` | Optional. Defaults `15m` and `30` (sliding: each refresh renews it). Leave unset or set 30 |
 | `ALLOW_REGISTRATION` | `false` closes `POST /auth/register` (defaults to closed in production) and Google sign-up for new emails |
+| `REGISTRATION_OPENS_AT` | Optional: keeps signup closed until this moment (ISO with offset) when `ALLOW_REGISTRATION` is `true`. Defaults to `2027-01-01T00:00:00+06:00` in production. Opens by itself, no redeploy. Check with `GET /api/v1/auth/signup-status`: `opensAt` is a date while it waits, `null` with `open: false` when `ALLOW_REGISTRATION` is off |
 | `GOOGLE_CLIENT_IDS` | Optional: Google OAuth client IDs (comma-separated). Defaults to Mogoj's Web client in `config/env.ts` |
 | `RESEND_API_KEY` | Password reset and confirmation emails ([resend.com](https://resend.com), with `mogoj.app` verified as a sending domain). Without it, those requests return 503 in production |
 | `EMAIL_FROM` | Optional. Defaults to `Mogoj <no-reply@mogoj.app>` |

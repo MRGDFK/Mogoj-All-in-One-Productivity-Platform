@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Calendar, CalendarDays, ChartGantt, CircleDot, Columns3, Flag, FolderKanban, Layers, LayoutGrid, List, ListTodo, Plus } from "lucide-react";
+import { Calendar, CalendarDays, ChartGantt, CircleDot, Columns3, Compass, Flag, FolderKanban, Layers, LayoutGrid, List, ListTodo, Plus } from "lucide-react";
 import { sectionNames, type Priority, type Task, type TaskQuery, type TaskStatus } from "@mogoj/shared";
 import { useTasks, useCreateTask, useMoveTask, useDeleteTask, useUpdateTaskById } from "@/hooks/useTasks";
 import { useAreas } from "@/hooks/useAreas";
@@ -14,6 +14,7 @@ import { SectionFilter } from "@/components/areas/SectionFilter";
 import { getApiErrorMessage } from "@/lib/api";
 import { matchesRelativeDate, RELATIVE_DATE_OPTIONS } from "@/lib/relativeDate";
 import { PRIORITY_ORDER, sortItems } from "@/lib/sort";
+import { SummaryLine } from "@/components/shared/SummaryLine";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shared/Select";
 import { encodeQuickAddTarget, parseQuickAddTarget, QUICK_ADD_STORAGE_KEY, resolveStoredTarget } from "@/lib/quickAddTarget";
@@ -23,6 +24,7 @@ import { ViewToggle } from "@/components/shared/ViewToggle";
 import { AnimatedViewSwitch } from "@/components/shared/AnimatedViewSwitch";
 import { TaskMonthCalendar } from "@/components/shared/TaskMonthCalendar";
 import { TimelineView, spanToDates, taskToTimelineItem } from "@/components/shared/TimelineView";
+import { taskCounts } from "@/lib/taskGroups";
 import { dayKey, localDayKey } from "@/lib/calendarGrid";
 import { movedTo } from "@/lib/reschedule";
 import { dayIndex } from "@/lib/timeline";
@@ -30,7 +32,6 @@ import { FilterPopover, type FilterFieldConfig, type FilterState } from "@/compo
 import { SortPopover, type SortValue } from "@/components/shared/SortPopover";
 import { TaskList } from "@/components/tasks/TaskList";
 import { TaskGrid } from "@/components/tasks/TaskGrid";
-import { TaskMetricStrip } from "@/components/tasks/TaskMetricStrip";
 import { QuickAddInput } from "@/components/tasks/QuickAddInput";
 import { NewTaskModal } from "@/components/tasks/NewTaskModal";
 import { KanbanBoard } from "@/components/projects/KanbanBoard";
@@ -43,7 +44,7 @@ type ViewMode = (typeof VIEW_OPTIONS)[number]["value"];
 const VIEW_OPTIONS = [
   { value: "kanban" as const, label: "Kanban", icon: Columns3 },
   { value: "list" as const, label: "List", icon: List },
-  { value: "card" as const, label: "Card", icon: LayoutGrid },
+  { value: "card" as const, label: "Cards", icon: LayoutGrid },
   { value: "timeline" as const, label: "Timeline", icon: ChartGantt },
   { value: "calendar" as const, label: "Calendar", icon: CalendarDays },
 ];
@@ -191,6 +192,15 @@ export default function TasksPage({
     [areas, projects],
   );
 
+  const sections = useMemo(() => sectionNames(areas ?? []), [areas]);
+  const sectionField: FilterFieldConfig = {
+    key: "section",
+    label: "Section",
+    icon: Compass,
+    placeholder: "All sections",
+    valueOptions: sections.map((s) => ({ label: s, value: s })),
+  };
+
   const visibleTasks = useMemo(() => {
     const filtered = (tasks ?? []).filter((task) => matchesRelativeDate(task.dueDate, filters.dueDate));
     return sortItems(filtered, sort.field, sort.direction, {
@@ -231,27 +241,39 @@ export default function TasksPage({
     }
   }
 
+  const counts = taskCounts(visibleTasks, localDayKey());
+  const summary = isLoading ? (
+    "Loading your tasks"
+  ) : (
+    <SummaryLine
+      parts={[
+        { strong: counts.open || "Nothing", text: "open" },
+        counts.overdue > 0 && { strong: counts.overdue, text: "overdue", tone: "danger" },
+        counts.today > 0 && { strong: counts.today, text: "due today" },
+        counts.critical > 0 && { strong: counts.critical, text: "critical" },
+      ]}
+    />
+  );
+
   return (
     <div>
       <PageHeader
         title="Tasks"
-        description="Every task across every project and area."
+        description={summary}
         actions={
-          <Button onClick={() => setNewTaskOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New Task
+          <Button size="lg" aria-label="New task" onClick={() => setNewTaskOpen(true)} className="max-sm:w-11 max-sm:px-0 max-sm:[&_svg]:size-5">
+            <Plus />
+            <span className="max-sm:hidden">New task</span>
           </Button>
         }
       />
 
-      <TaskMetricStrip tasks={visibleTasks} isLoading={isLoading} />
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <ViewToggle value={view} onChange={setView} options={VIEW_OPTIONS} />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:contents">
           {view === "kanban" && (
             <Select value={quickAddTarget ?? undefined} onValueChange={chooseQuickAddTarget}>
-              <SelectTrigger aria-label="Quick add to" className="h-9 w-44 sm:w-56">
+              <SelectTrigger aria-label="Quick add to" className="spotlight w-full px-3 font-medium max-lg:h-11 max-lg:rounded-xl max-sm:order-last sm:w-48">
                 <SelectValue placeholder="Quick add to…" />
               </SelectTrigger>
               <SelectContent>
@@ -268,8 +290,23 @@ export default function TasksPage({
               </SelectContent>
             </Select>
           )}
-          <SectionFilter sections={sectionNames(areas ?? [])} value={section ?? null} onChange={chooseSection} />
-          <FilterPopover fields={filterFields} value={filters} onChange={setFilters} />
+          {/* Phones: the section is one of the filters instead, so the views, filter and sort share a row */}
+          <div className="max-sm:hidden">
+            <SectionFilter sections={sections} value={section ?? null} onChange={chooseSection} />
+          </div>
+          <div className="max-sm:hidden">
+            <FilterPopover fields={filterFields} value={filters} onChange={setFilters} />
+          </div>
+          <div className="sm:hidden">
+            <FilterPopover
+              fields={sections.length ? [sectionField, ...filterFields] : filterFields}
+              value={{ ...filters, section }}
+              onChange={({ section: next, ...rest }) => {
+                setFilters(rest);
+                if (next !== section) chooseSection(next ?? null);
+              }}
+            />
+          </div>
           <SortPopover fieldOptions={SORT_FIELDS} value={sort} onChange={setSort} />
         </div>
       </div>
@@ -296,7 +333,7 @@ export default function TasksPage({
                 status={status}
                 onAdd={handleQuickAdd}
                 disabled={createTask.isPending || !quickAddDestination}
-                disabledLabel={quickAddDestination ? undefined : "Choose where quick-add goes"}
+                disabledLabel={quickAddDestination ? undefined : "Set “Quick add to” first"}
               />
             )}
           />,
@@ -324,11 +361,9 @@ export default function TasksPage({
               moveTaskTo(id, dayKey(end), { startDate: start });
             }}
             onScheduleToday={(id) => moveTaskTo(id, localDayKey())}
-            onNew={() => setNewTaskOpen(true)}
-            newLabel="New task"
           />,
           // Fills the viewport so day cells get real height
-          <TaskMonthCalendar key="calendar" className="h-[calc(100vh-15rem)] min-h-[560px]" />,
+          <TaskMonthCalendar key="calendar" hideNew className="h-[calc(100dvh-14rem)] min-h-[560px]" />,
         ]}
       </AnimatedViewSwitch>
 

@@ -55,7 +55,7 @@ export function KanbanCardShell({
       }}
     >
       <div
-        className="prio-strip-label flex h-6 items-center justify-center text-[11px] font-medium"
+        className="prio-strip-label flex h-6.5 items-center justify-center text-xs font-semibold"
         style={{ color: "color-mix(in srgb, var(--prio) 75%, white)" }}
       >
         {STRIP_LABEL[priority]}
@@ -106,8 +106,8 @@ function KanbanCardImpl({ id, priority, breathing, onOpen, onDelete, children }:
               onClick={(e) => e.stopPropagation()}
               {...noDrag}
               className={cn(
-                "touch-hit absolute right-2 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity duration-(--dur-fast) hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
-                priority ? "top-8" : "top-2",
+                "touch-hit absolute right-2 rounded-lg p-1.5 text-muted-foreground opacity-0 transition-opacity duration-(--dur-fast) hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100",
+                priority ? "top-7.5" : "top-1.5",
               )}
               aria-label="More actions"
             >
@@ -117,7 +117,7 @@ function KanbanCardImpl({ id, priority, breathing, onOpen, onDelete, children }:
           <DropdownMenuContent align="end">
             {onOpen && <DropdownMenuItem onClick={onOpen}>Open</DropdownMenuItem>}
             {onDelete && (
-              <DropdownMenuItem onClick={onDelete} className="text-destructive">
+              <DropdownMenuItem onClick={onDelete} className="text-danger-text focus:text-danger-text">
                 Delete
               </DropdownMenuItem>
             )}

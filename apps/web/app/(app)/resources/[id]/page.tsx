@@ -2,7 +2,7 @@
 
 import { use, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowLeft, Folder, FolderKanban, Link as LinkIcon, Tag as TagIcon, Trash2 } from "lucide-react";
+import { Activity, ArrowLeft, Folder, FolderKanban, Link as LinkIcon, Tag as TagIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { ResourceStatus, TipTapDocument } from "@mogoj/shared";
@@ -12,8 +12,8 @@ import { useAreas } from "@/hooks/useAreas";
 import { useNotes, useLinkNoteToResource } from "@/hooks/useNotes";
 import { getApiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/shared/Button";
+import { DeleteButton } from "@/components/shared/DeleteButton";
 import { Input } from "@/components/shared/Input";
-import { Label } from "@/components/shared/Label";
 import { Loader } from "@/components/shared/Loader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/shared/Popover";
@@ -29,7 +29,7 @@ import { NewNoteModal } from "@/components/notes/NewNoteModal";
 import { useResources } from "@/hooks/useResources";
 import { RESOURCE_TYPE_ICONS } from "@/lib/resourceIcons";
 
-const RESOURCE_ICON_COLOR = "#525252";
+const RESOURCE_ICON_COLOR = "#9499a6";
 
 const STATUS_OPTIONS: { label: string; value: ResourceStatus }[] = [
   { label: "Open", value: "open" },
@@ -105,28 +105,19 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ml-2 mb-2 h-8 text-xs text-muted-foreground"
-        onClick={() => router.back()}
-      >
-        <ArrowLeft className="mr-1 h-3.5 w-3.5" />
-        Back
-      </Button>
-
-      <div className="mb-2 flex justify-end">
-        <Button variant="destructive" size="sm" onClick={() => setConfirmOpen(true)}>
-          <Trash2 className="h-4 w-4" />
-          Delete
+      <div className="mb-1.5 flex items-center justify-between">
+        <Button variant="ghost" size="sm" className="-ml-2 px-2 font-medium text-muted-foreground" onClick={() => router.back()}>
+          <ArrowLeft />
+          Back
         </Button>
+        <DeleteButton label="Delete resource" onClick={() => setConfirmOpen(true)} />
       </div>
 
       <div className="mb-3 flex items-center gap-2">
         <IconPicker
           icon={resource.icon ?? ""}
           color={RESOURCE_ICON_COLOR}
-          triggerSize={32}
+          triggerSize={36}
           fallback={RESOURCE_TYPE_ICONS[resource.type]}
           onChange={(next) => next.icon !== undefined && updateResource.mutate({ icon: next.icon || null })}
         />
@@ -134,12 +125,13 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => title.trim() && title !== resource.title && updateResource.mutate({ title: title.trim() })}
-          className="border-none px-0 text-lg font-semibold shadow-none focus-visible:ring-0"
+          aria-label="Title"
+          className="border-none bg-transparent px-1 text-2xl font-semibold tracking-[-0.02em] shadow-none focus-visible:ring-0"
         />
       </div>
 
-      <div className="mb-4 divide-y divide-border/60 glass rounded-2xl">
-        <div className="flex items-center justify-between p-3">
+      <div className="row-lines glass mb-4 rounded-xl p-1.5" style={{ "--line-start": "36px" } as React.CSSProperties}>
+        <div className="flex min-h-10 items-center justify-between gap-3 px-3 py-1">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <LinkIcon className="h-4 w-4" />
             URL
@@ -148,11 +140,11 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
             value={url}
             onChange={(e) => handleUrlChange(e.target.value)}
             placeholder="https://…"
-            className="h-8 max-w-[280px] border-none bg-transparent text-right text-sm shadow-none focus-visible:ring-0"
+            className="h-8 max-w-[320px] border-none px-1 bg-transparent text-right text-sm shadow-none focus-visible:ring-0"
           />
         </div>
 
-        <div className="flex items-center justify-between p-3">
+        <div className="flex min-h-10 items-center justify-between gap-3 px-3 py-1">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <TagIcon className="h-4 w-4" />
             Tags
@@ -164,7 +156,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
           />
         </div>
 
-        <div className="flex items-center justify-between p-3">
+        <div className="flex min-h-10 items-center justify-between gap-3 px-3 py-1">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <FolderKanban className="h-4 w-4" />
             Projects
@@ -178,7 +170,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
           />
         </div>
 
-        <div className="flex items-center justify-between p-3">
+        <div className="flex min-h-10 items-center justify-between gap-3 px-3 py-1">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <Folder className="h-4 w-4" />
             Areas
@@ -191,7 +183,7 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
           />
         </div>
 
-        <div className="flex items-center justify-between p-3">
+        <div className="flex min-h-10 items-center justify-between gap-3 px-3 py-1">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             <Activity className="h-4 w-4" />
             Status
@@ -216,20 +208,20 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
 
       <div className="mb-4 space-y-1.5">
         <div className="flex items-center justify-between">
-          <Label>Linked notes</Label>
+          <h2 className="text-base font-semibold tracking-tight">Linked notes</h2>
           <div className="flex gap-1">
             <button
               type="button"
               onClick={() => setNewNoteOpen(true)}
-              className="h-6 rounded px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="h-7.5 rounded-md px-2 text-sm font-medium text-brand hover:bg-brand/[0.1]"
             >
-              + New
+              New note
             </button>
             <Popover open={linkPopoverOpen} onOpenChange={(open) => { setLinkPopoverOpen(open); setLinkSearch(""); }}>
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="h-6 rounded px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="h-7.5 rounded-md px-2 text-sm font-medium text-brand hover:bg-brand/[0.1]"
                 >
                   Link
                 </button>
@@ -272,13 +264,13 @@ export default function ResourceDetailPage({ params }: { params: Promise<{ id: s
             </Popover>
           </div>
         </div>
-        <div className="space-y-1.5">
+        <div className="grid gap-2">
           {notes && notes.length > 0 ? (
             notes.map((note) => (
               <NoteCard key={note.id} note={note} onClick={() => setActiveNoteId(note.id)} />
             ))
           ) : (
-            <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
               No linked notes
             </p>
           )}
@@ -351,7 +343,7 @@ function EntityLinkPicker({
             selected.map((o) => (
               <span
                 key={o.id}
-                className="flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                className="flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground"
               >
                 <EntityIcon icon={o.icon} color={o.color} size={10} fallback={fallback} />
                 {o.name}

@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { useJournalList } from "@/hooks/useJournal";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Loader } from "@/components/shared/Loader";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Input } from "@/components/shared/Input";
+import { SummaryLine } from "@/components/shared/SummaryLine";
 import { LogbookTable } from "@/components/journal/LogbookTable";
 import { JournalEntryModal } from "@/components/journal/JournalEntryModal";
 import { formatJournalTitle } from "@/lib/journalDay";
@@ -26,25 +26,23 @@ export default function LogbookPage() {
     );
   }, [entries, query]);
 
+  const words = (entries ?? []).reduce((sum, e) => sum + e.wordCount, 0);
+
   return (
     <div>
       <PageHeader
         title="Logbook"
-        description="Every day you wrote, newest first."
-        actions={
+        description={
           entries?.length ? (
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search entries"
-                aria-label="Search entries"
-                className="w-56 pl-8"
-              />
-            </div>
-          ) : undefined
+            <SummaryLine
+              parts={[
+                { strong: entries.length, text: entries.length === 1 ? "day written" : "days written" },
+                { strong: words.toLocaleString("en-US"), text: words === 1 ? "word" : "words" },
+              ]}
+            />
+          ) : (
+            "Every day you wrote, newest first."
+          )
         }
       />
 
@@ -62,7 +60,7 @@ export default function LogbookPage() {
           }
         />
       ) : (
-        <LogbookTable rows={rows} total={entries.length} query={query} onOpen={setOpenDay} />
+        <LogbookTable rows={rows} total={entries.length} query={query} onQuery={setQuery} onOpen={setOpenDay} />
       )}
 
       <JournalEntryModal day={openDay} onClose={() => setOpenDay(null)} />

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { animate, m, useReducedMotion } from "motion/react";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { sectionNames, type DashboardQuery } from "@mogoj/shared";
@@ -10,9 +9,12 @@ import { useDashboard } from "@/hooks/useDashboard";
 import { useAreas } from "@/hooks/useAreas";
 import { withSectionParam } from "@/lib/sectionParam";
 import { SectionFilter } from "@/components/areas/SectionFilter";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { HEADER_CONTROL, Kbd, PageHeader } from "@/components/shared/PageHeader";
+import { PANEL_ACTION, PanelAction } from "@/components/shared/PanelAction";
+import { SummaryLine } from "@/components/shared/SummaryLine";
 import { Loader } from "@/components/shared/Loader";
 import { TodayTasks } from "@/components/dashboard/TodayTasks";
+import { ActiveProjects } from "@/components/dashboard/ActiveProjects";
 import { HQWorkspace } from "@/components/dashboard/HQWorkspace";
 import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { ProjectActivityCard } from "@/components/dashboard/ThroughputChart";
@@ -23,59 +25,6 @@ import { useQuickCaptureShortcut } from "@/hooks/useQuickCaptureShortcut";
 import { useUIStore } from "@/store/useUIStore";
 import { formatShortcut, isMacPlatform } from "@/lib/shortcut";
 import { cn, formatDate, isOverdue } from "@/lib/utils";
-import { staggerIn } from "@/lib/motion";
-
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-/** Counts up from 0 on first render, then tweens between values. */
-function AnimatedNumber({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const from = useRef(0);
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    const controls = animate(from.current, value, {
-      duration: reduce ? 0 : 0.6,
-      ease: EASE,
-      onUpdate: (v) => {
-        if (ref.current) ref.current.textContent = Math.round(v).toString();
-      },
-    });
-    from.current = value;
-    return () => controls.stop();
-  }, [value, reduce]);
-  return <span ref={ref}>0</span>;
-}
-
-function Stat({
-  label,
-  value,
-  href,
-  note,
-  tone,
-  i = 0,
-}: {
-  label: string;
-  value: number;
-  href: string;
-  note?: string;
-  tone?: "danger";
-  i?: number;
-}) {
-  return (
-    <m.div {...staggerIn(i)} className="h-full">
-      <Link
-        href={href}
-        className="glass spotlight block h-full rounded-2xl p-4 outline-none transition-[border-color,scale] duration-(--dur-fast) ease-soft hover:border-white/[0.16] focus-visible:ring-1 focus-visible:ring-ring active:scale-[0.985]"
-      >
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={cn("mt-1.5 text-3xl font-medium tabular-nums", tone === "danger" && value > 0 && "text-red-400")}>
-          <AnimatedNumber value={value} />
-        </p>
-        {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
-      </Link>
-    </m.div>
-  );
-}
 
 export function Section({
   title,
@@ -91,11 +40,11 @@ export function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("glass rounded-2xl p-4", className)}>
-      <div className="mb-3 flex items-center gap-2">
-        <h2 className="flex items-baseline gap-2 text-sm font-medium">
+    <section className={cn("glass @container rounded-xl p-4", className)}>
+      <div className="mb-1 flex min-h-7.5 items-center gap-2">
+        <h2 className="flex items-baseline gap-2 text-base font-semibold tracking-tight">
           {title}
-          {count !== undefined && <span className="font-mono text-xs tabular-nums text-muted-foreground">{count}</span>}
+          {count !== undefined && <span className="text-sm font-medium tabular-nums text-muted-foreground">{count}</span>}
         </h2>
         {action && <div className="ml-auto flex items-center gap-2">{action}</div>}
       </div>
@@ -104,31 +53,34 @@ export function Section({
   );
 }
 
-function changeNote(current: number, previous: number): string {
+/** "3 finished this week, 2 more than last week" */
+function weekNote(current: number, previous: number): string {
   const diff = current - previous;
-  if (diff === 0) return "Same as last week";
-  return `${diff > 0 ? "+" : ""}${diff} vs last week`;
+  const compared = diff === 0 ? "same as last week" : `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than last week`;
+  return `${current || "Nothing"} finished this week, ${compared}`;
 }
 
+/** Phones have the + in the bottom bar for this. */
 function QuickCaptureButton() {
   const open = useUIStore((s) => s.setQuickCaptureOpen);
   const { shortcut } = useQuickCaptureShortcut();
   return (
-    <button
-      type="button"
-      onClick={() => open(true)}
-      className="glass spotlight flex h-9 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground outline-none transition-[color,border-color,scale] duration-(--dur-fast) ease-soft hover:border-white/[0.16] hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring active:scale-[0.97]"
-    >
-      <Plus className="h-4 w-4" />
+    <button type="button" onClick={() => open(true)} className={cn(HEADER_CONTROL, "max-lg:hidden")}>
+      <Plus className="h-4.5 w-4.5" strokeWidth={1.75} />
       Quick capture
-      <span className="flex gap-0.5 pointer-coarse:hidden">
-        {formatShortcut(shortcut, isMacPlatform()).map((k) => (
-          <kbd key={k} className="rounded border border-white/10 bg-white/[0.04] px-1 font-mono text-[10px]">
-            {k}
-          </kbd>
-        ))}
-      </span>
+      <Kbd keys={formatShortcut(shortcut, isMacPlatform())} />
     </button>
+  );
+}
+
+/** The date, shortened on phones so it stays on one line. */
+function Today() {
+  const now = new Date();
+  return (
+    <>
+      <span className="sm:hidden">{formatDate(now, "EEE, MMMM d")}</span>
+      <span className="max-sm:hidden">{formatDate(now, "EEEE, MMMM d")}</span>
+    </>
   );
 }
 
@@ -149,7 +101,7 @@ export function HQDashboard({ section }: { section: string | null }) {
   if (isLoading || !data) {
     return (
       <div>
-        <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} actions={sectionFilter} />
+        <PageHeader title={<Today />} actions={sectionFilter} />
         <Loader label="Loading your dashboard…" />
       </div>
     );
@@ -162,78 +114,58 @@ export function HQDashboard({ section }: { section: string | null }) {
   const weeks = data.weeklyThroughput;
   const thisWeek = weeks.at(-1)?.completed ?? 0;
   const lastWeek = weeks.at(-2)?.completed ?? 0;
-  const summary = [
-    `${dueToday} due today`,
-    overdue > 0 && `${overdue} overdue`,
-    data.inboxUnprocessedCount > 0 && `${data.inboxUnprocessedCount} in inbox`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const blocks = [
-    <div key="stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat i={0} label="Due today" value={dueToday} href="/tasks?dueDate=today" />
-      <Stat i={1} label="Overdue" value={overdue} tone="danger" href="/tasks?dueDate=overdue" />
-      <Stat i={2} label="Active projects" value={data.activeProjectCount} href="/projects" />
-      <Stat
-        i={3}
-        label="Completed this week"
-        value={thisWeek}
-        note={changeNote(thisWeek, lastWeek)}
-        href="/tasks?status=done"
-      />
-    </div>,
-    <div key="main" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <ProjectActivityCard className="lg:col-span-2" />
-      <Section
-        title="Today"
-        count={openToday.length}
-        action={
-          <button
-            type="button"
-            onClick={() => setNewTask({ dueDate: formatDate(new Date(), "yyyy-MM-dd") })}
-            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground transition-colors duration-(--dur-fast) hover:bg-accent hover:text-foreground"
-          >
-            <Plus className="h-3 w-3" />
-            Add task
-          </button>
-        }
-      >
-        <TodayTasks tasks={data.todayTasks} upcoming={data.upcomingTasks ?? []} inboxCount={data.inboxUnprocessedCount} />
-      </Section>
-    </div>,
-    <div key="lists" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-      <HQWorkspace data={data} section={section} onAddTask={(projectId) => setNewTask({ projectId })} className="lg:col-span-2" />
-      <HQCalendarWidget />
-    </div>,
-    <Section key="activity" title="Recent activity">
-      <ActivityFeed activity={data.recentActivity} className="sm:grid-cols-2 lg:grid-cols-3" />
-    </Section>,
-  ];
+  const addToday = () => setNewTask({ dueDate: formatDate(new Date(), "yyyy-MM-dd") });
+  const addToProject = (projectId: string) => setNewTask({ projectId });
 
   return (
     <div>
-      <PageHeader title={formatDate(new Date(), "EEEE, MMMM d")} description={summary}
+      <PageHeader
+        title={<Today />}
+        description={
+          <SummaryLine
+            parts={[
+              { strong: dueToday || "Nothing", text: "due today", href: "/tasks?dueDate=today" },
+              overdue > 0 && { strong: overdue, text: "overdue", tone: "danger", href: "/tasks?dueDate=overdue" },
+              data.inboxUnprocessedCount > 0 && { strong: data.inboxUnprocessedCount, text: "waiting in your inbox", href: "/inbox" },
+            ]}
+          />
+        }
         actions={
-          <div className="flex items-center gap-2">
-            {sectionFilter}
+          <>
+            <div className="max-sm:hidden">{sectionFilter}</div>
             <QuickCaptureButton />
-          </div>
+          </>
         }
       />
-      <RangReminders className="mb-3" />
-      <div className="space-y-3">
-        {blocks.map((block, i) => (
-          // One entrance on load: rows fade and rise with a small stagger
-          <m.div
-            key={i}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: EASE, delay: 0.05 * i }}
-          >
-            {block}
-          </m.div>
-        ))}
+      <div className="mb-3.5 empty:hidden sm:hidden">{sectionFilter}</div>
+      <RangReminders className="mb-3.5" />
+      {/* Container query, not a viewport one: the sidebar takes 60 or 228px */}
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-3.5 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid min-w-0 gap-3.5">
+            <Section title="Today" action={<PanelAction onClick={addToday}>Add task</PanelAction>}>
+              <TodayTasks tasks={data.todayTasks} upcoming={data.upcomingTasks ?? []} inboxCount={data.inboxUnprocessedCount} />
+            </Section>
+            <ProjectActivityCard note={weekNote(thisWeek, lastWeek)} />
+            <HQWorkspace data={data} section={section} onAddTask={addToProject} />
+          </div>
+          <div className="grid min-w-0 gap-3.5">
+            <HQCalendarWidget />
+            <Section
+              title="Active projects"
+              action={
+                <Link href="/projects" className={PANEL_ACTION}>
+                  See all
+                </Link>
+              }
+            >
+              <ActiveProjects projects={data.activeProjects} onAddTask={addToProject} />
+            </Section>
+            <Section title="Recent activity">
+              <ActivityFeed activity={data.recentActivity} />
+            </Section>
+          </div>
+        </div>
       </div>
       {newTask && (
         <NewTaskModal

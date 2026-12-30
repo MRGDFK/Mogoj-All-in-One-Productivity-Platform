@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { JournalListItem } from "@mogoj/shared";
 import { useSession } from "../../lib/session";
 import { fullDay } from "../../lib/agenda";
+import { logbookSummary } from "../../lib/pageSummary";
 import { colors, space } from "../../lib/theme";
 import { OptionRow, placeOf, SkeletonRows } from "../../components/list";
 import { TextInput } from "../../components/Text";
@@ -26,7 +27,7 @@ export default function Logbook() {
   const rows = q ? written.filter((e) => [dayName(e.day), e.preview, e.highlight ?? ""].some((x) => x.toLowerCase().includes(q))) : written;
 
   return (
-    <Screen title="Logbook" onBack>
+    <Screen title="Logbook" subtitle={logbookSummary(written) || undefined} onBack>
       {written.length ? (
         <TextInput value={text} onChangeText={setText} placeholder="Search entries" placeholderTextColor={colors.muted} returnKeyType="search" accessibilityLabel="Search entries" style={[styles.input, { marginBottom: space.md }]} />
       ) : null}

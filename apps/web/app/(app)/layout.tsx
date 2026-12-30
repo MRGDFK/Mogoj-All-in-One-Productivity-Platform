@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useUIStore } from "@/store/useUIStore";
 import { useAuthContext } from "@/providers/AuthProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/shared/Button";
@@ -10,6 +11,11 @@ import { Loader } from "@/components/shared/Loader";
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading, isError, retry } = useAuthContext();
   const router = useRouter();
+
+  // Before the shell mounts, so a collapsed sidebar doesn't open and then slide shut on every load
+  useEffect(() => {
+    void useUIStore.persist.rehydrate();
+  }, []);
 
   useEffect(() => {
     if (!isLoading && !isError && !user) {

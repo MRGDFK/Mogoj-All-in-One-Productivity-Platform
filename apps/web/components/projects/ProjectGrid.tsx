@@ -1,11 +1,14 @@
 "use client";
 
-import type { Project } from "@mogoj/shared";
+import { useMemo } from "react";
+import type { Project, Task } from "@mogoj/shared";
 import { m } from "motion/react";
 import { staggerIn } from "@/lib/motion";
 import { FolderKanban } from "lucide-react";
 import { Loader } from "@/components/shared/Loader";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { useTasks } from "@/hooks/useTasks";
+import { openTaskQueue } from "@/lib/openTasks";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { EntityIcon } from "@/components/shared/EntityIcon";
 
@@ -15,7 +18,29 @@ interface AreaGroup {
   projects: Project[];
 }
 
-export function ProjectGrid({ projects, isLoading }: { projects: Project[] | undefined; isLoading: boolean }) {
+const NEXT_SHOWN = 2;
+
+export function ProjectGrid({
+  projects,
+  isLoading,
+  onAddTask,
+}: {
+  projects: Project[] | undefined;
+  isLoading: boolean;
+  onAddTask: (projectId: string) => void;
+}) {
+  const { data: tasks } = useTasks();
+  // Each project's next open tasks, in the order you'd work them
+  const nextByProject = useMemo(() => {
+    const map = new Map<string, Task[]>();
+    for (const task of openTaskQueue(tasks ?? [], Infinity)) {
+      if (!task.projectId) continue;
+      const list = map.get(task.projectId) ?? [];
+      if (list.length < NEXT_SHOWN) map.set(task.projectId, [...list, task]);
+    }
+    return map;
+  }, [tasks]);
+
   if (isLoading) return <Loader label="Loading projects…" />;
 
   if (!projects || projects.length === 0) {
@@ -38,17 +63,17 @@ export function ProjectGrid({ projects, isLoading }: { projects: Project[] | und
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {[...groups.values()].map((group) => (
-        <div key={group.areaId} className="flex flex-col gap-3">
-          <div className="flex items-center gap-1.5 text-sm font-semibold">
-            <EntityIcon icon={group.area?.icon} color={group.area?.color} size={14} />
+        <div key={group.areaId} className="flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <EntityIcon icon={group.area?.icon} color={group.area?.color} size={17} />
             {group.area?.name ?? "No area"}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3">
             {group.projects.map((project, i) => (
-              <m.div key={project.id} {...staggerIn(i)}>
-                <ProjectCard project={project} />
+              <m.div key={project.id} {...staggerIn(i)} className="min-w-0">
+                <ProjectCard project={project} next={nextByProject.get(project.id) ?? []} onAddTask={onAddTask} />
               </m.div>
             ))}
           </div>

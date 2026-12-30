@@ -14,7 +14,7 @@ export interface TagStyle {
   border: string;
 }
 
-const GRAY: TagStyle = { bg: "rgba(255,255,255,0.05)", text: "#8b8f99", border: "rgba(255,255,255,0.08)" };
+const GRAY: TagStyle = { bg: "rgba(255,255,255,0.05)", text: "#a3a8b4", border: "rgba(255,255,255,0.08)" };
 
 // The web's Tailwind tag colours: <c>-500 at 10% fill / 20% border, <c>-400 text.
 const TAG_COLORS: Record<string, TagStyle> = {

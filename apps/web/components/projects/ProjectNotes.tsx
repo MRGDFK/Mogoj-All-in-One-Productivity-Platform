@@ -20,10 +20,10 @@ export function ProjectNotes({ projectId }: ProjectNotesProps) {
 
   return (
     <>
-      <div className="mb-4 flex justify-end">
-        <Button size="sm" onClick={() => setNewNoteOpen(true)}>
+      <div className="mb-3 flex justify-end">
+        <Button variant="outline" size="sm" onClick={() => setNewNoteOpen(true)}>
           <Plus className="h-4 w-4" />
-          New Note
+          New note
         </Button>
       </div>
 

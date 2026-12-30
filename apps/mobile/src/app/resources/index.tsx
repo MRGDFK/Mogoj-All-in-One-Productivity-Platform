@@ -1,5 +1,6 @@
 import { FlatList } from "react-native";
 import { useResources } from "../../lib/useData";
+import { resourcesSummary } from "../../lib/pageSummary";
 import { space } from "../../lib/theme";
 import { useActions } from "../../components/Actions";
 import { placeOf, SkeletonRows } from "../../components/list";
@@ -13,7 +14,7 @@ export default function Resources() {
   const refreshControl = useRefresh();
   const { query, resources } = useResources();
   return (
-    <Screen title="Resources" onBack right={<IconButton icon="plus" label="New resource" onPress={() => actions.create("resource")} />}>
+    <Screen title="Resources" subtitle={resourcesSummary(resources) || undefined} onBack right={<IconButton icon="plus" label="New resource" onPress={() => actions.create("resource")} />}>
       <FlatList
         data={resources}
         keyExtractor={(r) => r.id}

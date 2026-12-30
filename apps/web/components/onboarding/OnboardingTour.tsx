@@ -302,7 +302,7 @@ function Capture({ captured, onCaptured }: { captured: string | null; onCaptured
       <p className="mt-4 text-xs text-muted-foreground">
         From anywhere in Mogoj, press{" "}
         {keys.map((k) => (
-          <kbd key={k} className="mx-0.5 rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+          <kbd key={k} className="mx-0.5 rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-foreground">
             {k}
           </kbd>
         ))}{" "}

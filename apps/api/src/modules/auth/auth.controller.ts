@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { refreshTokenBodySchema } from "@mogoj/shared";
+import { refreshTokenBodySchema, signupClosedMessage } from "@mogoj/shared";
 import type {
   RegisterInput,
   LoginInput,
@@ -13,7 +13,6 @@ import type {
 import * as authService from "./auth.service.js";
 import * as accountService from "./account.service.js";
 import { sendSuccess } from "../../utils/ApiResponse.js";
-import { env } from "../../config/env.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import {
@@ -25,6 +24,7 @@ import {
   csrfTokenCookieOptions,
 } from "../../utils/cookieOptions.js";
 import type { IssuedTokens } from "./auth.service.js";
+import { currentSignupStatus } from "./signupGate.js";
 import { isMobileClient } from "../../utils/clientAuth.js";
 
 // X-Client-Type: mobile gets tokens in the JSON body and no cookies.
@@ -48,8 +48,13 @@ function clearAuthCookies(res: Response): void {
   res.clearCookie(CSRF_TOKEN_COOKIE, { path: csrfTokenCookieOptions.path });
 }
 
+export const signupStatus = asyncHandler(async (_req: Request, res: Response) => {
+  sendSuccess(res, 200, "Signup status", currentSignupStatus());
+});
+
 export const register = asyncHandler(async (req: Request, res: Response) => {
-  if (!env.ALLOW_REGISTRATION) throw ApiError.forbidden("Registration is disabled");
+  const signup = currentSignupStatus();
+  if (!signup.open) throw ApiError.forbidden(signupClosedMessage(signup));
   const input = req.body as RegisterInput;
   const { user, tokens } = await authService.registerUser(input);
   if (isMobile(req)) {
