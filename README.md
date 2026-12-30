@@ -12,7 +12,7 @@ A calm home for your projects, responsibilities and ideas, on the web and on And
 
 </div>
 
-![HQ: today's numbers, project activity, today's tasks and a month calendar](docs/media/hq.webp)
+![HQ: today's tasks, the project activity chart, a month calendar and active projects](docs/media/hq.webp)
 
 ## What it does
 
@@ -29,7 +29,7 @@ In front of them sits the **Inbox**, where every new thought lands first.
 
 ## Capture at the speed of typing
 
-![Typing "Send invoice to Northwind tomorrow at 2pm !high @Northwind rebrand" into Quick Capture, saving it, and processing it with every detail filled in](docs/media/quick-capture.gif)
+![Typing "Send invoice to Northwind tomorrow at 2pm !high @Northwind rebrand" into Quick Capture, saving it, and processing it with every detail filled in](docs/media/quick-capture.webp)
 
 Press <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd> on Windows and Linux) anywhere and write the way you think. Mogoj highlights what it understands as you type.
 
@@ -46,19 +46,20 @@ Did it read something you meant literally? Click the highlight on the web, or ta
 
 ## See your work the way you think
 
-![Dragging a card across the Kanban board, then switching to the timeline and the calendar](docs/media/views.gif)
+![Dragging a card across the Kanban board, then switching to the list, the timeline and the calendar](docs/media/views.webp)
 
 - **Five views of your tasks:** Kanban, list, cards, timeline and calendar. Drag to move, reschedule or resize.
-- **HQ:** what's due, what's overdue, and how your projects are moving.
+- **HQ:** what's due, what's late, and how your projects are moving, over two weeks or all time.
 - **Reminders and repeats:** any task can remind you at an exact time and come back daily, weekly, monthly or yearly.
 - **Search everything:** <kbd>⌘</kbd> <kbd>K</kbd> finds any task, project, area or resource by name.
 - **Rich notes:** headings, lists, quotes, colours, links and tags.
+- **Room to focus:** fold the sidebar down to icons with <kbd>⌘</kbd> <kbd>\\</kbd>.
 
 ## Start and end the day in one place
 
-![My Day: a greeting, today's tasks, active projects and the journal](docs/media/my-day.webp)
+![My Day: a greeting, today's tasks, active projects, the journal and its streak](docs/media/my-day.webp)
 
-**My Day** gathers today's tasks, your active projects and a short journal. Past entries live in the **Logbook**, with a streak to keep you going.
+**My Day** gathers today's tasks, your active projects and a short journal, with your writing streak right beside it. Past entries live in the **Logbook**.
 
 ## In your pocket
 
@@ -82,6 +83,7 @@ The **Android app** adds home-screen widgets, a floating capture box you can ope
 | <kbd>⌘</kbd> <kbd>↵</kbd> | Save to the Inbox |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>↵</kbd> | Save and add another |
 | <kbd>⌘</kbd> <kbd>K</kbd> | Search and jump |
+| <kbd>⌘</kbd> <kbd>\\</kbd> | Fold or unfold the sidebar |
 
 **Good to know about reminders:** the web shows them while a Mogoj tab is open. The Android app shows them even when it's closed, once it has been opened since the reminder was set.
 

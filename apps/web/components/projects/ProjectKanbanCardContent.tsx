@@ -8,7 +8,7 @@ import { cn, formatDate, isOverdue } from "@/lib/utils";
 
 export function ProjectKanbanCardContent({ project }: { project: Project }) {
   const openProjectDetail = useUIStore((s) => s.openProjectDetail);
-  const overdue = isOverdue(project.endDate);
+  const overdue = project.status !== "completed" && isOverdue(project.endDate);
   const totalTasks = project.totalTasks ?? 0;
   const completedTasks = project.completedTasks ?? 0;
   const progressPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;

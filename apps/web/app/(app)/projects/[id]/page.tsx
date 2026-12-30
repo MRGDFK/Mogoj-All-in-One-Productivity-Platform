@@ -198,7 +198,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const progressPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
   const startDateValue = project.startDate ? project.startDate.slice(0, 10) : "";
   const endDateValue = project.endDate ? project.endDate.slice(0, 10) : "";
-  const deadline = getDeadlineDisplay(project.endDate);
+  const deadline = project.status === "completed" ? null : getDeadlineDisplay(project.endDate);
 
   return (
     <div>

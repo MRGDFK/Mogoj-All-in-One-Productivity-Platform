@@ -124,7 +124,7 @@ function NextTask({ task }: { task: Task }) {
       >
         {task.title}
       </button>
-      <DeadlineBadge dueDate={task.dueDate} />
+      {!done && <DeadlineBadge dueDate={task.dueDate} />}
     </li>
   );
 }

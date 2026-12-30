@@ -24,12 +24,13 @@ interface TaskCardContentProps {
 }
 
 function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskCardContentProps) {
-  const deadline = getDeadlineDisplay(task.dueDate);
   const excerpt = docToText(task.description).trim();
   const subtasks = task.subtasks ?? [];
   const subtasksDone = subtasks.filter((s) => s.status === "done").length;
   const resourceCount = task._count?.resources ?? 0;
   const done = task.status === "done";
+  // Finished work can't be late
+  const deadline = done ? null : getDeadlineDisplay(task.dueDate);
 
   return (
     <div className="flex flex-col gap-2">
@@ -95,7 +96,7 @@ function TaskCardContentImpl({ task, onTitleClick, hidePriority = false }: TaskC
           )}
           <RepeatMark rule={task.recurrence} className="ml-auto" />
           {deadline && (
-            <span className={cn("inline-flex items-center gap-1", !task.recurrence && "ml-auto", !done && DEADLINE_COLOR[deadline.color])}>
+            <span className={cn("inline-flex items-center gap-1", !task.recurrence && "ml-auto", DEADLINE_COLOR[deadline.color])}>
               <CalendarClock className="h-3.5 w-3.5" />
               {deadline.label}
             </span>

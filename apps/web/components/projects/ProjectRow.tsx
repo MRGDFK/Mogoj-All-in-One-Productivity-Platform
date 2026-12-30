@@ -87,7 +87,11 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
       </div>
 
       <div className={cn("max-sm:order-3", !project.endDate && "max-sm:hidden")}>
-        {project.endDate ? <DeadlineBadge dueDate={project.endDate} /> : <span className="text-xs text-muted-foreground">No date</span>}
+        {!project.endDate ? (
+          <span className="text-xs text-muted-foreground">No date</span>
+        ) : (
+          project.status !== "completed" && <DeadlineBadge dueDate={project.endDate} />
+        )}
       </div>
 
       <div className="row-actions flex items-center justify-end gap-0.5 max-sm:order-2 max-sm:ml-auto">
