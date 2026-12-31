@@ -70,6 +70,7 @@ apps/
     app/(app)/                  # authenticated shell: HQ, my-day, logbook, inbox, tasks, projects, areas, resources, archive, settings
     app/(app)/template.tsx      # page-transition wrapper (fade + rise)
     components/<domain>/        # feature components
+    components/landing/         # welcome page demos (thought sorter, capture on the real parser, four task views); coloured like the logo: one thing lit blue, the rest graphite
     components/shared/          # primitives: Button, Modal, Sheet, Select, Badge, EditableTitle, …
     hooks/use<Domain>.ts        # one TanStack Query hook file per domain
     lib/                        # api client, utils, colors, entityName, priorityBreath, tiptap, deadline,

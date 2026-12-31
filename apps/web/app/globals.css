@@ -37,6 +37,11 @@ html {
   --brand: #7c9cff;
   /* Text on a brand-tinted (selected) surface, and red text that stays readable when small */
   --brand-soft: #c9d6ff;
+  /* The logo's other three quadrants run from light to dark graphite; white text on both */
+  --graphite-light: #555864;
+  --graphite: #3a3d46;
+  /* Dark text on brand areas */
+  --ink: #0a0b10;
   --danger-text: #ff8285;
   --radius: 0.625rem;
   /* Type sizes. Compact beside a mouse; one step up on phones and tablets (below), where the screen is held. */
@@ -99,6 +104,9 @@ html {
   --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-graphite-light: var(--graphite-light);
+  --color-graphite: var(--graphite);
+  --color-ink: var(--ink);
   --color-danger-text: var(--danger-text);
   --color-prio-low: var(--prio-low);
   --color-prio-medium: var(--prio-medium);
@@ -315,6 +323,25 @@ body::after {
 .spotlight:hover::before,
 .spotlight:hover::after {
   opacity: 1;
+}
+/* On a coloured surface (landing page) the brand-blue sheen can't be seen, so it's white and wider */
+.spotlight-bright {
+  isolation: isolate;
+}
+.spotlight-bright::before {
+  z-index: -1; /* under the text, or it would wash it out */
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.16), transparent 70%);
+}
+
+/* Landing page: the loose thoughts pop onto the pile. Uses `scale`, so Motion keeps `transform` for itself. */
+.thought-in {
+  animation: thought-in 0.6s var(--ease-soft) backwards;
+}
+@keyframes thought-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
 }
 
 /*
