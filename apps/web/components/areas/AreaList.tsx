@@ -28,6 +28,7 @@ export function AreaList({ areas }: { areas: Area[] }) {
           return (
             <Link
               key={area.id}
+              data-morph={area.id}
               href={`/areas/${area.id}`}
               className={cn(ROW_GRID, "list-row spotlight group min-h-10 rounded-lg px-3 py-1 max-sm:py-2.5 outline-none focus-visible:ring-1 focus-visible:ring-ring")}
               style={{ "--row-accent": area.color } as React.CSSProperties}

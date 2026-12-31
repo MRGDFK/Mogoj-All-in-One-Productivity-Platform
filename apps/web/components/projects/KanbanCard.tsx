@@ -81,6 +81,7 @@ function KanbanCardImpl({ id, priority, breathing, onOpen, onDelete, children }:
   return (
     <div
       ref={setNodeRef}
+      data-morph={id}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}

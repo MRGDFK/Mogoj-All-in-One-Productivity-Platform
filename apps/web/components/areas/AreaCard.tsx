@@ -11,6 +11,7 @@ export function AreaCard({ area }: { area: Area }) {
   return (
     <Link
       href={`/areas/${area.id}`}
+      data-morph={area.id}
       className="surface-card spotlight flex h-full flex-col gap-2.5 rounded-xl p-4 transition-[translate,scale,border-color] duration-(--dur-fast) ease-soft hover:-translate-y-0.5 hover:border-white/[0.14] active:scale-[0.985]"
       // Faint wash in the area's own color, matching the Kanban column tint
       style={{ backgroundImage: `linear-gradient(160deg, ${area.color}1a, transparent 55%)` }}

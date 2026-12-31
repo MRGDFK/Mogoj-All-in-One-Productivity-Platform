@@ -32,6 +32,7 @@ function TaskListRowImpl({ task, hideDue = false, onClick, onMenuClick }: TaskLi
 
   return (
     <li
+      data-morph={task.id}
       className={cn(
         "list-row spotlight group flex min-h-10 items-center gap-3 rounded-lg px-3 py-1 @max-3xl:py-2.5",
         rang && "border border-brand/35 bg-brand/[0.06]",

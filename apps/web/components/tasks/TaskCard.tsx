@@ -17,7 +17,7 @@ export function TaskCard({ task, onClick, onMenuClick }: TaskCardProps) {
   const handleOpen = () => (onClick ? onClick() : openTaskDetail(task.id));
 
   return (
-    <div className="surface-card spotlight group relative rounded-xl p-3 transition-[border-color] duration-(--dur-fast) hover:border-white/[0.14]">
+    <div data-morph={task.id} className="surface-card spotlight group relative rounded-xl p-3 transition-[border-color] duration-(--dur-fast) hover:border-white/[0.14]">
       <div className="absolute right-1.5 top-1.5">
         <DropdownMenu.Root>
           <DropdownMenu.Trigger aria-label="More actions" className="touch-hit relative rounded-lg p-1.5 text-muted-foreground opacity-0 transition-opacity hover:text-muted-foreground group-hover:opacity-100 [@media(hover:none)]:opacity-100">

@@ -1,26 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-/** A signed-in browser with one project that has enough tasks to make its page scroll. */
-async function openApp(page: Page) {
-  const send = (method: "POST" | "PATCH", path: string, data: object, csrf = "") =>
-    page.request.fetch(`/api/v1${path}`, { method, data, headers: { "X-CSRF-Token": csrf } });
-  const res = await send("POST", "/auth/register", {
-    name: "Pill",
-    email: `pill-${Date.now()}-${Math.round(Math.random() * 1e6)}@example.test`,
-    password: "Correct-horse-battery",
-  });
-  expect(res.ok()).toBe(true);
-  const csrf = (await page.context().cookies()).find((c) => c.name === "mogoj_csrf_token")!.value;
-  await send("PATCH", "/auth/profile", { preferences: {} }, csrf); // no welcome tour
-  const created = async (path: string, data: object) =>
-    ((await (await send("POST", path, data, csrf)).json()) as { data: { id: string } }).data.id;
-  const areaId = await created("/areas", { name: "Work" });
-  const projectId = await created("/projects", { name: "Launch", areaId });
-  for (let i = 0; i < 12; i++) {
-    expect((await send("POST", "/tasks", { title: `Task ${i}`, projectId }, csrf)).ok()).toBe(true);
-  }
-  return projectId;
-}
+import { openApp } from "./openApp";
 
 /** Taps an option and follows the pill frame by frame: its distance from the switcher's top, and from the option at the end. */
 async function tap(page: Page, name: RegExp) {

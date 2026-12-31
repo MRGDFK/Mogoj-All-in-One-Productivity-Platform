@@ -92,7 +92,7 @@ describe("view switches never bleed into each other", () => {
   it("each AnimatedViewSwitch panel clips its own horizontal overflow", () => {
     const panelLine = read("components/shared/AnimatedViewSwitch.tsx")
       .split("\n")
-      .find((l) => l.includes("inert={i !== index}"));
+      .find((l) => l.includes("inert={i !== shown}"));
     assert.ok(panelLine, "panel element not found");
     assert.match(panelLine, /overflow-x-clip/);
   });

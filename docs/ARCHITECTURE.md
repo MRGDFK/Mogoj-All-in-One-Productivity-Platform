@@ -159,7 +159,7 @@ erDiagram
 - Completing a repeating task creates the next one with its reminder shifted (`spawnNextOccurrence`). The date picker moves a reminder along with the day, and so do calendar drags, timeline drags and "Schedule today" (`lib/reschedule.ts`).
 
 ### Tasks (`/tasks`)
-- Five always-mounted views: **Kanban**, list, cards, **Timeline** and **Calendar** (switching never unmounts — see `AnimatedViewSwitch`, which takes N panels and marks inactive ones `inert`).
+- Five always-mounted views: **Kanban**, list, cards, **Timeline** and **Calendar** (switching never unmounts — see `AnimatedViewSwitch`, which takes N panels and marks inactive ones `inert`). Items with `data-morph={id}` in two views travel from one place to the other through the View Transitions API (`lib/viewMorph.ts`, "View morph" in `globals.css`); an item only one view shows shrinks away or grows in, and without browser support the panels slide.
 - Filters (also set from HQ links via `?dueDate=` / `?status=`), sort, quick add per column with an explicit destination, subtasks, due-date badges (Today / Tomorrow / N days late). A work-log API exists (`POST /tasks/:id/worklogs`) but no UI yet.
 - Task detail opens as a cross-page slide-over via `useUIStore.openTaskDetail(id)`; `/tasks?taskId=` deep-links to it.
 - **Calendar view** (`TaskMonthCalendar`, shared with the HQ modal): Monday-start 6-week grid, filter pills (All, areas, Overdue), per-day hover "+" to add a task due that day, task chips with an inline checkbox and project/area tag, click a chip to open the task, drag a chip to another day to reschedule (noon-UTC due date, optimistic).

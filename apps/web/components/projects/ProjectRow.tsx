@@ -30,6 +30,7 @@ export function ProjectRow({ project, onDelete }: { project: Project; onDelete: 
 
   return (
     <div
+      data-morph={project.id}
       role="button"
       tabIndex={0}
       onClick={open}

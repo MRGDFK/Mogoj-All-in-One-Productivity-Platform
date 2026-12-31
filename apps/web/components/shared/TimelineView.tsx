@@ -370,6 +370,7 @@ export function TimelineView({ items, fallbackIcon, onOpen, onReschedule, onSche
                           // Off-screen: a jump button on the side the bar lives on
                           <button
                             type="button"
+                            data-morph={item.id}
                             onClick={() => setAnchor(keyFromIndex(span.start))}
                             aria-label={`Jump to ${item.title}`}
                             className={cn(
@@ -437,6 +438,7 @@ function Bar({
     <div
       role="button"
       tabIndex={0}
+      data-morph={item.id}
       aria-label={`${item.title}, drag to reschedule`}
       onPointerDown={(e) => onPointerDown(e, item, "move")}
       onPointerMove={onPointerMove}

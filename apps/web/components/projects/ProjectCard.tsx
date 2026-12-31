@@ -26,7 +26,7 @@ export function ProjectCard({ project, next, onAddTask }: { project: Project; ne
   const status = STATUS[project.status];
 
   return (
-    <article className="surface-card spotlight relative flex h-full flex-col rounded-xl p-4 transition-[translate,border-color] duration-(--dur-base) ease-soft hover:-translate-y-0.5 hover:border-white/[0.14]">
+    <article data-morph={project.id} className="surface-card spotlight relative flex h-full flex-col rounded-xl p-4 transition-[translate,border-color] duration-(--dur-base) ease-soft hover:-translate-y-0.5 hover:border-white/[0.14]">
       <div className="flex items-center gap-3">
         <EntityIcon icon={project.icon} color={project.color} size={17} background fallback={FolderKanban} className="rounded-lg" />
         <div className="min-w-0 flex-1">

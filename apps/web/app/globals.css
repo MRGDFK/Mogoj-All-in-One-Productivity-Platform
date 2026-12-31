@@ -345,6 +345,66 @@ body::after {
 }
 
 /*
+ * View morph (AnimatedViewSwitch): switching between board, list, timeline and so on moves each
+ * item from its old place to its new one. Contents keep their real size and are uncovered or
+ * cropped by the travelling box, because scaling a wide row into a narrow card smears its text.
+ * Only the panel and its items animate; the rest of the page stays live and clickable.
+ */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-old(tab-bar) {
+  display: none;
+}
+::view-transition-new(root),
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+/* The landing page demo's spring (stiffness 210, damping 27): a soft start, so short trips are seen too */
+::view-transition-group(view-panel),
+::view-transition-group(.morph) {
+  animation-duration: 520ms;
+  animation-timing-function: linear(0, 0.083, 0.251, 0.429, 0.586, 0.711, 0.805, 0.872, 0.919, 0.95, 0.97, 0.983, 0.991, 0.995, 0.998, 0.999, 1);
+}
+::view-transition-group(.morph) {
+  overflow: clip;
+  border-radius: 12px;
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+::view-transition-old(view-panel) {
+  animation-duration: 160ms;
+}
+::view-transition-new(view-panel) {
+  animation-duration: 260ms;
+}
+/* Both sides swap at the same pace, so a travelling item never dims on the way */
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  animation-duration: 240ms;
+  animation-timing-function: linear;
+}
+/* Items the other view doesn't show: no date on the timeline, or hidden in a full calendar day */
+::view-transition-old(.morph):only-child {
+  animation: morph-leave 200ms var(--ease-soft) both;
+}
+::view-transition-new(.morph):only-child {
+  animation: morph-leave 320ms var(--ease-soft) reverse both;
+}
+@keyframes morph-leave {
+  to {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+/*
  * List rows (pair with .spotlight): a priority edge grows in from the left, the title
  * nudges right and quick actions fade in. Pure CSS, so long lists cost no re-renders.
  * Set --row-accent inline to tint the edge.

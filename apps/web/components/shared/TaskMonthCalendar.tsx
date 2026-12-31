@@ -239,7 +239,7 @@ function DayCell({
 function TaskChip({ task, todayKey }: { task: Task; todayKey: string }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id });
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} className={cn("touch-manipulation select-none outline-none [-webkit-touch-callout:none]", isDragging && "opacity-30")}>
+    <div ref={setNodeRef} data-morph={task.id} {...attributes} {...listeners} className={cn("touch-manipulation select-none outline-none [-webkit-touch-callout:none]", isDragging && "opacity-30")}>
       <ChipBody task={task} todayKey={todayKey} />
     </div>
   );
